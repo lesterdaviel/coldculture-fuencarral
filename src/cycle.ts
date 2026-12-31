@@ -26,7 +26,7 @@ export function crearCiclo(
   const proyectar = () => {
     ultima.copy(dir);
     luces.encajar(dir, recibe, e.elevacion);
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = sol.shadow.needsUpdate = true;
   };
 
   // En la portada la maqueta está en un estudio: de día, un relleno suave abre las caras en sombra. Es la misma luz de cielo, inclinada.

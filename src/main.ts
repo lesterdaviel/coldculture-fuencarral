@@ -86,7 +86,7 @@ async function iniciar() {
     e.onBeforeRender = function (...a) {
       // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
       if (e === interior.espejoPared) {
-        if (vista.equals(a[2].matrixWorld) && ++quieta % 8) return;
+        if (vista.equals(a[2].matrixWorld) && ++quieta % (interior.fisica.viva ? 3 : 8)) return;
         vista.copy(a[2].matrixWorld);
       }
       const ocultos = [...espejos, ...(e === interior.espejoPared ? [exterior.raiz] : [])].filter((o) => o !== e && o.visible);
@@ -216,7 +216,8 @@ async function iniciar() {
     rec.actualizar(dt);
     situar();
     interior.animar(ahora / 1000);
-    if (!calma.matches) interior.mecer(brisa.value = ahora / 1000);
+    if (!calma.matches) brisa.value = ahora / 1000;
+    if (rec.progreso > 0.3 && interior.mecer(dt, rec.camara, interaccion.suelto, interaccion.alcanza, rec.elegida, rec.mando, calma.matches)) renderer.shadowMap.needsUpdate = true;
     Object.assign(post.lente, rec.lente);
     post.dibujar(rec.camara, ahora / 1000);
     if (rec.quieto && !horneada) horneada = !hornear(renderer, 1, 1, MAPA_MAX);

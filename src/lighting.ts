@@ -16,6 +16,7 @@ export const RECIBE = {
 export function crearLuces(escena: THREE.Scene, movil: boolean) {
   const sol = new THREE.DirectionalLight('#fff', 1);
   sol.castShadow = true;
+  sol.shadow.autoUpdate = false; // solo cuando se mueve: las sombras de la tienda se rehacen aparte
   sol.shadow.mapSize.setScalar(movil ? 1024 : 2048);
   sol.target.position.set(0, 3, -4);
   // Rebote del cielo y de la calle al sol: cubre de forma continua lo que el entorno actualiza a pasos

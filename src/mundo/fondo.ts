@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { int } from '../materials';
-import { mecer, tela } from '../tejidos';
+import { tela } from '../tejidos';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { Barras, caja, instancias, malla, matriz } from '../recursos';
-import { COLGADA, GANCHO, GROSOR, HERRAJE, HOMBROS, PINZAS, type EnBarra } from './colgadas';
+import { GROSOR, type EnBarra } from './colgadas';
+import type { Fisica, Pieza } from './fisica';
 import { DOBLADA, GORRA } from './prendas';
 
 const PI2 = Math.PI / 2;
@@ -47,7 +48,7 @@ const camuflaje = () => {
   return t;
 };
 
-export function expositor(raiz: THREE.Group, pared: number, techo: number) {
+export function expositor(raiz: THREE.Group, pared: number, techo: number, fisica: Fisica) {
   const [x0Ropa, x1Ropa] = [MONTANTES[0][0] + 0.07, PLUMIFERO.x - 0.29];
   const r = azar(41), zBarra = pared + VUELO;
 
@@ -67,8 +68,7 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
   raiz.add(perfil.crear(int.perfil), instancias(new THREE.BoxGeometry(1, 1, 1), int.perfil, placas));
 
   /* ---- Ropa ---- */
-  const lotes = new Map<string, { corte: EnBarra; de: 'punto' | 'denim' | 'borrego'; m: THREE.Matrix4[]; tono: string[] }>();
-  const perchas: THREE.Matrix4[] = [], ganchos: THREE.Matrix4[] = [], pinzas: THREE.Matrix4[] = [];
+  const ropa: Pieza[] = [];
   // La foto da el orden y el sitio aproximado; el grueso real de cada prenda, la separación
   const xs = COLECCION.map(([dx]) => Math.min(X0 + dx, x1Ropa)), gordo = COLECCION.map(([, corte]) => GROSOR[corte] + 0.004);
   for (let k = 0; k < 400; k++) for (let i = 1; i < xs.length; i++) {
@@ -77,16 +77,9 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
   }
   for (const [i, [, corte, de, color, mira = 1]] of COLECCION.entries()) {
     const x = xs[i], y = BARRA - CUELLO, recta = matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.08);
-    ganchos.push(recta);
-    (de === 'denim' ? pinzas : perchas).push(recta);
-    const k = `${corte}${de}`, lote = lotes.get(k) ?? { corte, de, m: [], tono: [] };
-    lote.m.push(matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.06, 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 1]));
-    lote.tono.push(color);
-    lotes.set(k, lote);
+    ropa.push({ corte, de, tono: color, percha: recta, m: matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.06, 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 1]) });
   }
-  const telas = { punto: mecer(tela.punto({ vertexColors: true })), denim: mecer(tela.denim({ vertexColors: true })), borrego: mecer(tela.borrego({ vertexColors: true })) };
-  for (const { corte, de, m, tono } of lotes.values()) raiz.add(instancias(COLGADA[corte], telas[de], m, tono), instancias(HERRAJE[corte], int.herraje, m));
-  raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.perfil, ganchos), instancias(PINZAS, int.perfil, pinzas));
+  fisica.perchero(raiz, ropa, int.perfil, new THREE.Vector3(0, 0, -1));
 
   /* ---- Rótulo: caja lacada de 10 cm separada del muro, con el logotipo hacia la derecha ---- */
   const logo = malla(new THREE.PlaneGeometry(1.3, 0.244), new THREE.MeshBasicMaterial({

@@ -315,3 +315,14 @@ export const dprMaqueta = (ancho: number, alto: number, nativo: number) => {
 
 export type P2 = [number, number];
 
+/** Un paso de muelle amortiguado hacia `meta`. `e` = [posición, velocidad]; `w` en rad/s y `z` de amortiguación (1 = sin rebote). */
+export function muelle(e: number[], meta: number, w: number, z: number, dt: number) {
+  e[1] += (w * w * (meta - e[0]) - 2 * z * w * e[1]) * dt;
+  e[0] += e[1] * dt;
+}
+
+/** Dos vecinas desplazadas `a` y `b` con `hueco` entre ellas: si se cruzan, la mitad de la corrección para cada una. */
+export const separar = (a: number, b: number, hueco: number): P2 | null => {
+  const e = a - b - hueco;
+  return e > 0 ? [a - e / 2, b + e / 2] : null;
+};

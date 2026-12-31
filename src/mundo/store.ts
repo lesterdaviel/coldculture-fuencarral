@@ -5,12 +5,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
 import { int } from '../materials';
-import { cremallera, mecer, tela } from '../tejidos';
+import { tela } from '../tejidos';
 import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
-import { COLGADA, GANCHO, GROSOR, HERRAJE, HOMBROS, type EnBarra } from './colgadas';
+import { FIBRA, GANCHO, GROSOR, HOMBROS, type EnBarra } from './colgadas';
+import { crearFisica, type CuerpoColgado, type Pieza } from './fisica';
 import { PLUMIFERO, expositor } from './fondo';
 import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
 import { DOBLADA, crearPrenda, niveles, type Producto } from './prendas';
@@ -27,6 +28,9 @@ const Z_ROJO = -6, Z_HORMIGON = -12, Z_FIN = -16.65;
 export interface Expuesta {
   producto: Producto;
   malla: THREE.Mesh;
+  /** Lo que ocupa en reposo: el encuadre no depende del vaivén. */
+  caja: THREE.Box3;
+  cuerpo: CuerpoColgado;
   /** Volumen invisible para el puntero, más generoso que la prenda. */
   zona: THREE.Mesh;
   centro: THREE.Vector3;
@@ -45,6 +49,9 @@ const SITIOS: Record<string, Sitio> = {
   // Se mira algo desde la izquierda, sin que las prendas vecinas lo tapen
   'fondo': { pos: [PLUMIFERO.x, PLUMIFERO.y, Z_FIN + PLUMIFERO.vuelo], giro: PLUMIFERO.giro, vista: [-0.7, 1.5, -14.3] },
 };
+
+/** Cuánto se deja girar cada prenda elegida, en radianes: en los brazos y en el fondo hay otras justo detrás. */
+const GIRO: Record<string, number> = { escaparate: 0.7, banco: Math.PI, fondo: 0.04 };
 
 export function crearTienda(colisiones: Caja[]) {
   const raiz = new THREE.Group();
@@ -182,14 +189,9 @@ export function crearTienda(colisiones: Caja[]) {
   /* ---- Percheros: costillas de acero sobre panel cóncavo, barra, espejo y ropa por familias de color ---- */
   const espejoPared = percheros(raiz, X, panelMat);
   const rail = new Barras();
-  const relleno = new Map<EnBarra, { m: THREE.Matrix4[]; tono: string[] }>();
-  const perchas: THREE.Matrix4[] = [];
+  const fisica = crearFisica(), relleno: Pieza[] = [];
   const uno = <T>(lista: readonly T[]) => lista[Math.floor(r() * lista.length)];
-  const colgar = (corte: EnBarra, m: THREE.Matrix4, tono: string) => {
-    const lote = relleno.get(corte) ?? { m: [], tono: [] };
-    lote.m.push(m); lote.tono.push(tono); perchas.push(m);
-    relleno.set(corte, lote);
-  };
+  const colgar = (corte: EnBarra, m: THREE.Matrix4, tono: string) => { relleno.push({ corte, de: corte === 'pufferB' ? 'nailon' : 'punto', m, tono }); };
   /** Cuelga un módulo: cada prenda ocupa su grueso real y el hueco que sobra se reparte. Si no caben, las más gordas pasan a camiseta. */
   const llenar = (x: number, y: number, zc: number, giro: number, ropa: string) => {
     const piezas = [...ropa].map((f) => {
@@ -237,7 +239,7 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(caja(X * 2 - 1, 0.6, 0.4, int.hormigon, 0, TECHO - 0.6, Z_HORMIGON));
   solido(-X, -X + 0.5, Z_HORMIGON - 0.2, Z_HORMIGON + 0.2, 4);
   solido(X - 0.5, X, Z_HORMIGON - 0.2, Z_HORMIGON + 0.2, 4);
-  expositor(raiz, Z_FIN, TECHO);
+  expositor(raiz, Z_FIN, TECHO, fisica);
   solido(-3.45, 1.55, Z_FIN, Z_FIN + 0.8, 2, false);
 
   // Mesa de cemento
@@ -258,9 +260,7 @@ export function crearTienda(colisiones: Caja[]) {
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
-  const punto = mecer(tela.punto({ vertexColors: true })), nailon = mecer(tela.nailon({ vertexColors: true }));
-  for (const [t, { m, tono }] of relleno) raiz.add(instancias(COLGADA[t], t === 'pufferB' ? nailon : punto, m, tono), instancias(HERRAJE[t], t === 'pufferB' ? cremallera : int.herraje, m));
-  raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.cromo, perchas));
+  for (const lado of [-1, 1]) fisica.perchero(raiz, relleno.filter((p) => p.m.elements[12] * lado > 0), int.cromo, new THREE.Vector3(lado, 0, 0));
 
   /* ---- Colección con ficha ---- */
   const expuestas: Expuesta[] = (productos as Producto[]).map((producto) => {
@@ -276,13 +276,15 @@ export function crearTienda(colisiones: Caja[]) {
       prenda.scale.setScalar(1.35);
       raiz.add(malla(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 24), int.cromo, sitio.pos[0], 0.95, sitio.pos[2]));
     }
+    prenda.updateMatrixWorld(true);
+    const caja = new THREE.Box3().setFromObject(prenda), cuerpo = fisica.exponer(prenda, producto.tipo === 'gorra' ? null : FIBRA[producto.tipo], GIRO[producto.lugar] ?? 0.1, producto.lugar === 'fondo');
     const zona = new THREE.Mesh(gorra ? new THREE.BoxGeometry(0.4, 0.34, 0.45) : new THREE.BoxGeometry(0.9, 0.95, 0.4));
     const centro = new THREE.Vector3(...sitio.pos).add(new THREE.Vector3(0, gorra ? 0.05 : -0.36, 0));
     zona.position.copy(centro);
     zona.rotation.y = sitio.giro;
     zona.visible = false; // el raycaster lo sigue viendo
     raiz.add(prenda, zona);
-    return { producto, malla: prenda, zona, centro, vista: new THREE.Vector3(...sitio.vista) };
+    return { producto, malla: prenda, caja, cuerpo, zona, centro, vista: new THREE.Vector3(...sitio.vista) };
   });
 
   /* ---- Luces: superficies luminosas del techo y del mural, y focos en raíl ---- */
@@ -331,7 +333,11 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(carril.crear(int.negro, true));
 
   fundir(raiz, expuestas.map((e) => e.malla));
-  const colgadas = expuestas.filter((e) => e.producto.tipo !== 'gorra');
+  // Las sombras de la tienda están fijas: se rehace solo la del foco que ilumina una prenda en movimiento, una cada tres fotogramas.
+  // El aire mueve la tela tan despacio que basta con la del foco más cercano, cinco veces por segundo
+  const conSombra = luces.map(({ l }) => l).filter((l): l is THREE.SpotLight => l.castShadow), pendientes = new Set<THREE.SpotLight>(), haz = new THREE.Vector3(), rumbo = new THREE.Vector3();
+  const desfase = (p: THREE.Vector3) => { for (const l of conSombra) if (haz.subVectors(p, l.position).angleTo(rumbo.subVectors(l.target.position, l.position)) < l.angle + 0.1 && haz.length() < 6) pendientes.add(l); };
+  let turno = 0;
 
   return {
     raiz, espejo, espejoPared, expuestas,
@@ -346,8 +352,21 @@ export function crearTienda(colisiones: Caja[]) {
       for (const { l, i } of luces) l.intensity = i * k * (1 + 0.14 * realce);
       panelMat.color.setScalar(1.6 * k);
     },
-    /** Las prendas con ficha cuelgan enteras, bordado incluido: oscilan desde la percha. */
-    mecer(t: number) { for (const e of colgadas) e.malla.rotation.x = 0.009 * Math.sin(t * 0.8 + e.centro.z * 7 + e.centro.x * 5); },
+    fisica,
+    /** Un fotograma de la ropa. Devuelve si hay que rehacer alguna sombra. */
+    mecer(dt: number, camara: THREE.Camera, raton: THREE.Vector2 | null, libre: (p: THREE.Vector3) => boolean, elegida: Expuesta | null, mando: number, calma: boolean) {
+      fisica.avanzar(dt, camara, raton, libre, elegida?.cuerpo ?? null, mando, calma, desfase);
+      if (++turno % 3) return false;
+      if (!calma && turno % 12 === 0) {
+        const lejos = (l: THREE.SpotLight) => l.target.position.distanceTo(camara.position);
+        const cerca = conSombra.reduce((a, b) => (lejos(b) < lejos(a) ? b : a));
+        if (lejos(cerca) < 6) pendientes.add(cerca);
+      }
+      const [l] = pendientes;
+      if (!l) return false;
+      pendientes.delete(l);
+      return (l.shadow.needsUpdate = true);
+    },
     animar(t: number) { pantallaMat.uniforms.uTiempo.value = t; },
   };
 }

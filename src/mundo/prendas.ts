@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { int } from '../materials';
-import { aplique, cremallera, tela, type Tinta } from '../tejidos';
+import { aplique, tela, type Tinta } from '../tejidos';
+import { METAL, mecer } from './fisica';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { malla } from '../recursos';
-import { HERRAJE, SUELTA, lejanas } from './colgadas';
+import { HERRAJE, SUELTA, lejanas, pesar } from './colgadas';
 
 export interface Producto {
   id: string; nombre: string; tipo: Tipo; precio: number; estado: string; descripcion: string;
@@ -208,18 +208,18 @@ function marcar(o: THREE.Mesh, p: Producto) {
   // La tela manda: la marca se apoya donde el pliegue haya quedado
   const apoyo = new THREE.Raycaster(new THREE.Vector3(pos[0], pos[1], 1), new THREE.Vector3(0, 0, -1)).intersectObject(o, false)[0];
   const geo = new DecalGeometry(o, apoyo?.point ?? new THREE.Vector3(...pos), new THREE.Euler(g[0], g[1], 0), new THREE.Vector3(w, w * 0.1875, p.tipo === 'puffer' ? 0.1 : 0.05));
-  const d = malla(geo, aplique[de]({ map, bumpMap }));
+  const mat = aplique[de]({ map, bumpMap }), d = malla(p.tipo === 'gorra' ? geo : pesar(geo, p.tipo), p.tipo === 'gorra' ? mat : mecer(mat));
   d.castShadow = false;
   o.add(d);
 }
 
 /** La geometría sale simulada de Blender con el origen en el cuello; los herrajes van en su propio metal. */
 export function crearPrenda(p: Producto) {
-  const mat = p.tipo === 'puffer' ? tela.nailon({ color: p.color, vertexColors: true })
+  const mat = p.tipo === 'puffer' ? mecer(tela.nailon({ color: p.color, vertexColors: true }))
     : p.tipo === 'gorra' ? tela.lona({ color: p.color })
-      : tela.punto({ color: p.color, vertexColors: true }, estampado(p));
+      : mecer(tela.punto({ color: p.color, vertexColors: true }, estampado(p)));
   const o = malla(p.tipo === 'gorra' ? GORRA : SUELTA[p.tipo], mat);
-  if (p.tipo !== 'gorra') o.add(malla(HERRAJE[p.tipo], p.tipo === 'puffer' ? cremallera : int.herraje));
+  if (p.tipo !== 'gorra') o.add(malla(HERRAJE[p.tipo], p.tipo === 'puffer' ? METAL.cremallera : METAL.herraje));
   o.name = p.id;
   marcar(o, p);
   return o;

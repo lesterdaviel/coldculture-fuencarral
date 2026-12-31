@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, separar, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
@@ -247,4 +247,21 @@ test('resolución de la maqueta: doble exacto en pantallas corrientes, con tope 
   assert.equal(dprMaqueta(2560, 1440, 1), 1.5);
   assert.equal(dprMaqueta(1728, 1117, 2), 2);
   assert.equal(dprMaqueta(3840, 2160, 1), 1);
+});
+
+test('el muelle de la ropa vuelve al reposo sin ganar energía', () => {
+  for (const [w, z] of [[4.4, 0.16], [3.7, 0.3], [14, 0.4], [5.5, 0.6]]) {
+    const e = [0, 1];
+    let pico = 0;
+    for (let i = 0; i < 60 * 12; i++) { muelle(e, 0, w, z, 1 / 60); pico = Math.max(pico, Math.abs(e[0])); }
+    assert.ok(pico < 1 / w, `pico ${pico} con w=${w}`);
+    assert.ok(Math.abs(e[0]) < 1e-3 && Math.abs(e[1]) < 4e-3, `sigue moviéndose con w=${w}`);
+  }
+});
+
+test('dos prendas vecinas nunca se cruzan', () => {
+  assert.equal(separar(0.01, 0.005, 0.01), null);
+  const [a, b] = separar(0.03, -0.01, 0.01)!;
+  assert.ok(Math.abs(a - b - 0.01) < 1e-9);
+  assert.ok(Math.abs(a + b - 0.02) < 1e-9);
 });

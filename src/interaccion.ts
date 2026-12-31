@@ -28,10 +28,10 @@ export function crearInteraccion(
   const muros = cajas.filter((c) => c.opaca).map((c) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0 ?? 0, c.z0), new THREE.Vector3(c.x1, c.alto, c.z1)));
 
   /** ¿Se ve este punto desde la cámara, sin un muro delante? */
-  const visible = (p: THREE.Vector3) => {
+  const visible = (p: THREE.Vector3, margen = 0.25) => {
     const o = rec.camara.position, d = v.copy(p).sub(o), l = d.length();
     rayo.ray.set(o, d.divideScalar(l));
-    return !muros.some((b) => rayo.ray.intersectBox(b, corte) && corte.distanceTo(o) < l - 0.25);
+    return !muros.some((b) => rayo.ray.intersectBox(b, corte) && corte.distanceTo(o) < l - margen);
   };
 
   const apuntar = (e: PointerEvent) => {
@@ -60,6 +60,14 @@ export function crearInteraccion(
   /* ---- La entrada responde al puntero con su propia luz ---- */
   let acceso = false;
   const apuntado = (entra: boolean) => { if (acceso !== entra) resaltar(acceso = entra); };
+
+  /** Puntero suelto sobre la escena, para que la ropa lo note. Los hotspots tapan el centro de cada prenda: también cuentan. */
+  const suelto = new THREE.Vector2();
+  let roza = false;
+  addEventListener('pointermove', (e) => {
+    roza = e.pointerType !== 'touch' && !e.buttons && (e.target === lienzo || !!(e.target as Element).closest?.('.hotspot'));
+    suelto.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+  });
 
   /* ---- Etiqueta ---- */
   const mostrar = (o: Objetivo & { tipo: 'prenda' } | null, x: number, y: number) => {
@@ -101,6 +109,9 @@ export function crearInteraccion(
   });
 
   return {
+    /** Igual para la ropa de los percheros, que cuelga metida en el volumen de su pared. */
+    alcanza: (p: THREE.Vector3) => visible(p, 0.6),
+    get suelto() { return roza && !rec.volando ? suelto : null; },
     pulsar(e: PointerEvent) {
       if (rec.volando || rec.prenda) return;
       const o = buscar(e);
