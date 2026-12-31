@@ -3,16 +3,19 @@ import '@fontsource-variable/inter/index.css';
 import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
+import { compilados, compilar, compilarPlanos } from './compilar';
 import { crearCiclo } from './cycle';
 import { crearInteraccion } from './interaccion';
 import { crearLuces } from './lighting';
 import { suave, type Caja } from './logica';
+import { Reloj } from './reloj';
+import { DIA_ESCENA, diaSolar } from './solar';
 import { int } from './materials';
 import { crearTienda } from './mundo/store';
 import { crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
-import { hornear } from './proceduralTextures';
+import { hornear, recetas } from './proceduralTextures';
 import { Recorrido } from './recorrido';
 import { HITO, VOLUMENES } from './trayectoria';
 import { crearUI } from './ui';
@@ -27,24 +30,35 @@ async function iniciar() {
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // PCF suave: desde r182 sustituye a PCFSoftShadowMap
-  renderer.shadowMap.autoUpdate = false;        // la escena es estática: solo se recalcula al cambiar la hora
+  renderer.shadowMap.autoUpdate = false;        // la escena es estática: solo se recalcula cuando se mueve el sol
 
   const escena = new THREE.Scene();
   const colisiones: Caja[] = [...VOLUMENES];
-  const exterior = crearExterior(colisiones);
+  const movil = matchMedia('(pointer: coarse)').matches;
+  const exterior = crearExterior(colisiones, !movil);
   const interior = crearTienda(colisiones);
-  hornear(renderer, 0.5); // versión ligera; la de 1024 px se hornea ya con la escena en pantalla
   escena.add(exterior.raiz, interior.raiz);
 
-  const sombras = () => { renderer.shadowMap.needsUpdate = true; };
-  const entorno = crearEntorno(renderer, escena);
-  const luces = crearLuces(escena);
-  const aplicarHora = crearCiclo(renderer, escena, entorno, luces, (n) => { exterior.luces(n); interior.luces(n); });
+  // ?fecha=2027-12-21 enseña otra estación; sin ella, el día de primavera de la maqueta
+  const pedida = new Date(`${new URLSearchParams(location.search).get('fecha')}T12:00:00Z`);
+  const reloj = new Reloj(18.5, diaSolar(isNaN(+pedida) ? new Date(`${new Date().getUTCFullYear()}-${DIA_ESCENA}T12:00:00Z`) : pedida));
+  const entorno = crearEntorno(renderer, escena, movil);
+  const luces = crearLuces(escena, movil);
+  const ciclo = crearCiclo(renderer, escena, entorno, luces, (n) => { exterior.luces(n); interior.luces(n); }, movil);
+
+  const post = crearPost(renderer, escena);
+
+  /* ---- Shaders: todos a la vez y antes del primer dibujo ---- */
+  ciclo.aplicar(22, reloj.dia); // el entorno forma parte de cada variante: tiene que existir ya
+  exterior.precompilar(renderer, escena);
+  compilar(renderer, escena);
+  compilarPlanos(renderer, [...recetas(), ...post.materiales]);
+  await compilados(renderer);
+  const MAPA_MAX = movil ? 1024 : 2048; // el muro lateral, el único de 2048, no llega a verse a esa resolución en un móvil
+  hornear(renderer, 0.5, Infinity, MAPA_MAX); // versión ligera; la de 1024 px se hornea ya con la escena en pantalla
 
   /* ---- Entornos de reflejo ---- */
-  aplicarHora(21);
   interior.espejo.visible = false;
-  sombras();
   // El interior se refleja a sí mismo: una captura desde la zona roja y otra desde la sala blanca
   const capturar = (z: number) => entorno.pmrem.fromScene(escena, 0.01, 0.1, 40, { position: new THREE.Vector3(0.6, 1.9, z) }).texture;
   const zonaRoja = capturar(-3.4), salaBlanca = capturar(-10.9);
@@ -63,24 +77,25 @@ async function iniciar() {
     e.onBeforeRender = function (...a) {
       const v = otro.visible;
       otro.visible = false;
+      // En el agua de la calle la ropa del fondo es un borrón: basta con la versión ligera
+      const lejos = e === exterior.espejo ? interior.lejos(true) : null;
       pasada.apply(this, a);
+      if (lejos !== null) interior.lejos(lejos);
       otro.visible = v;
     };
   }
 
   /* ---- Estado: la hora y el recorrido no se tocan entre sí ---- */
-  const post = crearPost(renderer, escena);
-  let hora = 19.5;
-
-  const ponerHora = (h: number) => {
-    hora = THREE.MathUtils.clamp(h, 0, 24);
-    aplicarHora(hora);
-    ui.ponerHora(hora);
-    sombras();
+  let pintada = -1;
+  /** Lleva la hora del reloj a toda la escena y a la interfaz, una vez por fotograma y solo si ha cambiado. */
+  const pintarHora = () => {
+    if (pintada === reloj.version) return;
+    pintada = reloj.version;
+    ciclo.aplicar(reloj.hora, reloj.dia);
+    ui.ponerHora(reloj.hora, reloj.dia);
   };
 
-  const ui = crearUI({
-    hora: ponerHora,
+  const ui = crearUI(reloj, {
     ir: (p) => rec.ir(p),
     fijar: (p) => rec.fijar(p),
     cerrada(devolverFoco) {
@@ -100,7 +115,8 @@ async function iniciar() {
       const d = ui.abrir(o.prenda.producto);
       rec.encuadrar(d.x, d.y);
     });
-  });
+  }, (si) => gsap.to(neon, { k: +si, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: () => exterior.acceso(neon.k) }));
+  const neon = { k: 0 };
 
   /* ---- Tamaño y resolución adaptativa ---- */
   const maxDpr = Math.min(devicePixelRatio, 2);
@@ -115,7 +131,7 @@ async function iniciar() {
   }
   addEventListener('resize', redimensionar);
   redimensionar();
-  ponerHora(hora);
+  pintarHora();
 
   /** Todo lo que depende del punto del recorrido: detalle, reflejos, lente e interfaz. */
   const reflejo = (e: typeof interior.espejo, k: number) => {
@@ -126,6 +142,9 @@ async function iniciar() {
   let dibujado = -1;
   const situar = () => {
     const p = rec.progreso, z = rec.camara.position.z;
+    ciclo.ver(p < 0.38 ? 'maqueta' : p < 0.56 ? 'fachada' : 'tienda');
+    interior.lejos(p < 0.3);
+    exterior.sombrear(1 - suave(0.18, 0.34, p));
     exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
     // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));
@@ -134,7 +153,7 @@ async function iniciar() {
     dibujado = p;
   };
 
-  // Con el lienzo aún oculto se dibuja una vez cada reflejo: sus shaders quedan compilados antes de llegar a la puerta
+  // Con el lienzo aún oculto se dibuja una vez cada reflejo: sus texturas y sombras quedan listas antes de llegar a la puerta
   for (const p of [0.47, 0.6, 0]) {
     rec.progreso = rec.meta = p;
     rec.actualizar(0);
@@ -142,7 +161,7 @@ async function iniciar() {
     if (p) post.dibujar(rec.camara, 0);
   }
 
-  let antes = performance.now(), suma = 0, cuadros = 0;
+  let antes = performance.now(), suma = 0, cuadros = 0, lentas = 0, horneada = false, completa = movil;
   renderer.setAnimationLoop((ahora) => {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
     antes = ahora;
@@ -150,39 +169,48 @@ async function iniciar() {
     const nueva = zonas[+(rec.progreso > 0.42)];
     if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; suma = cuadros = 0; if (!igual) redimensionar(); }
     // Resolución adaptativa: baja un escalón si va lento y lo deshace si no sirvió (navegador limitado a 30 fps, CPU...)
-    if (ms < 100) { suma += ms; cuadros++; }
+    // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos y bajarían la nitidez para siempre
+    if (ms < 100 && completa && (horneada || ahora > 20000)) { suma += ms; cuadros++; }
     if (cuadros === 45) {
       const media = suma / 45, { previo } = zona;
       zona.previo = null;
       if (previo && media > previo.media * 0.93) { zona.dpr = previo.dpr; zona.fija = true; redimensionar(); }
       else if (!zona.fija && media > 21 && zona.dpr > 0.7) { zona.previo = { media, dpr: zona.dpr }; zona.dpr = Math.max(0.7, zona.dpr * 0.8); redimensionar(); }
+      // Las sombras solo se aligeran si la lentitud dura: los tirones del arranque no cuentan
+      lentas = media > 21 && zona.dpr <= 1 ? lentas + 1 : 0;
+      if (lentas === 5) { luces.aligerar(); ciclo.proyectar(); }
       suma = cuadros = 0;
     }
+    // La hora usa el tiempo real, no el recortado de la cámara: a 10 o a 144 fps el día dura lo mismo
+    if (!document.hidden) reloj.avanzar(Math.min(ms / 1000, 1));
+    pintarHora();
     rec.actualizar(dt);
     situar();
+    if (rec.progreso < 0.37) ui.paralaje(rec.puntero.x, rec.puntero.y);
     interior.animar(ahora / 1000);
     Object.assign(post.lente, rec.lente);
     post.dibujar(rec.camara, ahora / 1000);
-    if (cuadros > 2 && rec.quieto) hornear(renderer, 1, 1);
+    if (rec.quieto && !horneada) horneada = !hornear(renderer, 1, 1, MAPA_MAX);
     interaccion.actualizar();
   });
   document.body.classList.add('lista');
-  rec.presentar();
-
-  // Compila en segundo plano los materiales del interior; hasta entonces la cámara no pasa de la puerta
-  void renderer.compileAsync(escena, rec.camara).finally(() => { rec.tope = 1; });
+  // El día echa a andar cuando termina la presentación
+  rec.presentar(() => { reloj.activo = true; ui.refrescar(); });
+  // Al volver a la pestaña el reloj sigue donde estaba, sin cobrarse el tiempo oculto
+  document.addEventListener('visibilitychange', () => { antes = performance.now(); });
 
   // En móvil se queda la versión procedural: el modelo pesa demasiado para su conexión y su memoria
-  if (!matchMedia('(pointer: coarse)').matches) void exterior.mejorar(renderer).then((si) => {
+  if (!movil) void exterior.mejorar(renderer, escena).then((si) => {
+    setTimeout(() => { completa = true; }, 1500); // tras el fundido, en el que se dibujan los dos a la vez
     if (!si) return;
-    sombras();
+    ciclo.proyectar();
     gsap.to(carga, { k: 0, duration: 1, delay: 0.1 });
   });
 
   if (import.meta.env.DEV) {
     const { depurar } = await import('./depuracion');
-    depurar({ escena, renderer, rec, colisiones, hora: () => hora });
-    Object.assign(window, { cc: { rec, renderer, escena, ponerHora, post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
+    depurar({ escena, renderer, rec, colisiones, hora: () => reloj.hora });
+    Object.assign(window, { cc: { rec, renderer, escena, reloj, ciclo, ponerHora: (h: number) => reloj.fijar(h), post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
   }
 }
 

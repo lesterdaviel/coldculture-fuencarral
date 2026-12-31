@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { apartar, calcar, estadoHora, formatoHora, holgura, kelvin, pista, pixelesRueda, type Caja } from './logica.ts';
+import { Reloj } from './reloj.ts';
+import { acimut, diaSolar, posicionSol } from './solar.ts';
+import { apartar, calcar, estadoHora, formatoHora, momento, holgura, kelvin, pista, pixelesRueda, type Caja } from './logica.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
@@ -48,20 +50,80 @@ for (const [nombre, aspecto] of [['escritorio', 16 / 9], ['móvil', 390 / 844], 
     }
   });
 }
-test('las 24 horas: sol unitario y sobre el horizonte, luces solo de noche', () => {
-  for (let h = 0; h <= 24; h += 0.25) {
-    const e = estadoHora(h);
-    assert.ok(Math.abs(Math.hypot(...e.dir) - 1) < 1e-9 && e.dir[1] >= 0, `sol a las ${h}`);
-    assert.ok([...e.fondo, ...e.letra].every((v) => v >= 0 && v <= 255) && [...e.sol, ...e.alto, ...e.horizonte].every((v) => v >= 0 && v <= 1), `color a las ${h}`);
+const dia = (f: string) => diaSolar(new Date(`${f}T10:00:00Z`));
+const abril = dia('2027-04-23'), min = (h: number, m: number) => h + m / 60;
+const cerca = (a: number, b: number, e: number, q = '') => assert.ok(Math.abs(a - b) <= e, `${q} ${a} ≠ ${b}`);
+
+test('sol de Madrid: solsticios, equinoccio y altura al mediodía', () => {
+  // Valores de efemérides para Madrid, con dos o tres minutos de margen
+  for (const [f, alba, ocaso, alto] of [['2027-06-21', min(6, 45), min(21, 49), 73], ['2027-12-21', min(8, 34), min(17, 51), 26.1]] as const) {
+    const d = dia(f), v = [0, 0, 0];
+    cerca(d.alba, alba, 0.06, `alba ${f}`); cerca(d.ocaso, ocaso, 0.06, `ocaso ${f}`);
+    cerca(posicionSol(d.mediodia, d, v), alto, 0.5, `culminación ${f}`); cerca(acimut(v), 180, 0.01, 'acimut a mediodía');
+    cerca(posicionSol(d.ocaso, d, v), -0.833, 0.01);
+    assert.ok(d.albaAstro < d.albaCivil && d.albaCivil < d.alba && d.ocaso < d.ocasoCivil && d.ocasoCivil < d.ocasoAstro && d.ocasoAstro < 24);
   }
-  assert.equal(estadoHora(0).luces, 1);
-  assert.equal(estadoHora(24).luces, 1);
-  assert.equal(estadoHora(13).luces, 0);
-  assert.deepEqual(estadoHora(0).fondo, estadoHora(24).fondo);
+  // En el equinoccio el día dura doce horas (más unos minutos por la refracción) y el sol sale por el este
+  const e = dia('2027-03-21'), w = [0, 0, 0];
+  cerca(e.ocaso - e.alba, 12.15, 0.05); posicionSol(e.alba, e, w); cerca(acimut(w), 90, 1.5);
+  assert.ok(abril.huso === 2 && dia('2027-01-10').huso === 1);
+  // La fachada (+z) mira al este y +x es el norte: sol de cara por la mañana y a la espalda por la tarde
+  const v = [0, 0, 0];
+  posicionSol(9, abril, v); assert.ok(v[2] > 0.5 && acimut(v) > 80 && acimut(v) < 110);
+  posicionSol(18.5, abril, v); assert.ok(v[2] < -0.5 && acimut(v) > 240 && acimut(v) < 280);
+  posicionSol(abril.mediodia, abril, v); assert.ok(v[0] < -0.3, 'a mediodía el sol está al sur, en -x');
+});
+
+test('la luz del día es continua, también a medianoche, y la sombra se acorta hasta mediodía', () => {
+  for (const f of ['2027-04-23', '2027-06-21', '2027-12-21']) {
+    const d = dia(f), n = 24 * 60;
+    let a = estadoHora(24 - 1 / 60, d);
+    for (let i = 0; i <= n; i++) {
+      const e = estadoHora((i % n) / 60, d), q = `${f} ${formatoHora(i / 60)}`;
+      cerca(Math.hypot(...e.dir), 1, 1e-3, q);
+      assert.ok(e.intensidad === 0 || e.dir[1] > -0.02, `luz desde abajo ${q}`);
+      cerca(e.intensidad, a.intensidad, 0.12, q); cerca(e.dia, a.dia, 0.02, q); cerca(e.luces, a.luces, 0.02, q);
+      if (e.intensidad > 0.02 && a.intensidad > 0.02) cerca(e.dir[0] * a.dir[0] + e.dir[1] * a.dir[1] + e.dir[2] * a.dir[2], 1, 1e-4, `salto de dirección ${q}`);
+      for (const c of ['alto', 'horizonte'] as const) for (let j = 0; j < 3; j++) cerca(e[c][j], a[c][j], 0.03, `${c} ${q}`);
+      for (let j = 0; j < 3; j++) { cerca(e.fondo[j], a.fondo[j], 6, `fondo ${q}`); assert.ok(e.fondo[j] >= 0 && e.fondo[j] <= 255); }
+      a = e;
+    }
+  }
+  const larga = [8, 10, 12, 14.2].map((h) => 1 / Math.tan((estadoHora(h, abril).elevacion * Math.PI) / 180));
+  assert.ok(larga.every((l, i) => !i || l < larga[i - 1]) && larga[0] > 4 && larga[3] < 0.6, larga.join());
+  assert.equal(estadoHora(3, abril).luces, 1);
+  assert.equal(estadoHora(13, abril).luces, 0);
+});
+
+test('reloj: 240 s por día, a cualquier tasa de refresco, y pasa de 23:59 a 00:00', () => {
+  for (const fps of [10, 60, 144]) {
+    const r = new Reloj(18.5, abril); r.activo = true;
+    for (let i = 0; i < 60 * fps; i++) r.avanzar(1 / fps);
+    cerca(r.hora, 0.5, 1e-6, `${fps} fps`);
+    r.velocidad = 4; for (let i = 0; i < 60 * fps; i++) r.avanzar(1 / fps);
+    cerca(Math.min(r.hora, 24 - r.hora), 0.5, 1e-6);
+  }
+  const r = new Reloj(12, abril); r.avanzar(5); assert.equal(r.hora, 12, 'en pausa no avanza');
+  r.fijar(24); assert.equal(formatoHora(r.hora), '23:59'); r.fijar(-1); assert.equal(r.hora, 0);
+  r.activo = r.sujeto = true; r.avanzar(5); assert.equal(r.hora, 0, 'arrastrando espera');
+});
+
+test('directo: hora y fecha de Madrid, y vuelta al día de la escena', () => {
+  let t = Date.parse('2027-12-21T22:59:00Z'); // 23:59 en Madrid
+  const r = new Reloj(18.5, abril, () => t);
+  r.sincronizar(true);
+  r.avanzar(0.6); assert.ok(r.dia.decl < abril.decl && r.dia.decl > dia('2027-12-21').decl, 'a medio camino');
+  r.avanzar(0.7); assert.equal(formatoHora(r.hora), '23:59'); cerca(r.dia.ocaso, dia('2027-12-21').ocaso, 1e-9);
+  t += 60_000; r.avanzar(0.016); assert.equal(formatoHora(r.hora), '00:00');
+  r.fijar(9); assert.ok(!r.directo && r.hora === 9); r.sujeto = true; r.avanzar(2); assert.ok(r.hora === 9); cerca(r.dia.ocaso, abril.ocaso, 1e-9);
 });
 test('formato de reloj', () => {
-  assert.equal(formatoHora(24), '24:00');
+  assert.equal(formatoHora(24), '00:00');
   assert.equal(formatoHora(9.0833), '09:05');
+});
+test('momento del día sigue al sol de la fecha', () => {
+  assert.deepEqual([0, 7.2, 9, 16, 20, 23].map((h) => momento(h, abril)), ['Madrugada', 'Amanecer', 'Mañana', 'Tarde', 'Atardecer', 'Noche']);
+  assert.equal(momento(18.5, dia('2027-12-21')), 'Noche');
 });
 test('kelvin: cálido abajo, neutro a 6600 y frío arriba', () => {
   const [r, , b] = kelvin(2000);

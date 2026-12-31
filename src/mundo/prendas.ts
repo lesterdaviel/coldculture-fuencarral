@@ -16,15 +16,17 @@ export interface Producto {
 const PI2 = Math.PI / 2;
 export type Tipo = 'camiseta' | 'hoodie' | 'gorra' | 'puffer';
 
-/** Densidad de malla: 1 para las prendas con ficha, menos para el relleno de los percheros. */
+/** Densidad de malla: 1 para las prendas con ficha, 0,3 para el relleno de los percheros y 0,12 para verlas desde la calle. */
 let detalle = 1;
+/** Segmentos de las piezas sueltas: solo se recortan en la versión lejana. */
+const seg = (n: number) => (detalle < 0.2 ? Math.max(4, Math.round(n * 0.25)) : n);
 
 /** Sección elíptica: centro (x,y,z), semiejes ancho/fondo y caída de la manga: el ancho queda perpendicular a ella. */
 type Seccion = [x: number, y: number, z: number, ancho: number, fondo: number, angulo?: number];
 type Pliegue = (ang: number, t: number) => number;
 
 function loft(claves: Seccion[], pasosBase: number, pliegue: Pliegue) {
-  const pasos = Math.round(pasosBase * detalle), lados = detalle === 1 ? 88 : 26;
+  const pasos = Math.max(claves.length - 1, Math.round(pasosBase * detalle)), lados = detalle === 1 ? 88 : detalle < 0.2 ? 12 : 26;
   const pos: number[] = [], uv: number[] = [], uv1: number[] = [], idx: number[] = [];
   const tramos = claves.length - 1, ancho = lados + 1;
   const sube = claves[tramos][1] > claves[0][1]; // el torso se cose hacia arriba y la manga hacia abajo
@@ -109,7 +111,7 @@ function geometriaCamiseta() {
   const manga: Seccion[] = [
     [0.13, -0.12, 0, 0.07, 0.07, -0.75], [0.215, -0.165, 0, 0.1, 0.078, -0.75], [0.29, -0.225, 0, 0.108, 0.075, -0.7], [0.36, -0.3, 0, 0.112, 0.07, -0.65], [0.365, -0.306, 0, 0.108, 0.066, -0.65], [0.335, -0.27, 0, 0.1, 0.058, -0.65],
   ];
-  const cuello = pieza(new THREE.TorusGeometry(0.095, 0.011, 12, 48).rotateX(Math.PI / 2).scale(1, 1.2, 0.68).translate(0, -0.008, 0));
+  const cuello = pieza(new THREE.TorusGeometry(0.095, 0.011, seg(12), seg(48)).rotateX(Math.PI / 2).scale(1, 1.2, 0.68).translate(0, -0.008, 0));
   return unir(torso, loft(manga, 30, caida(0.05)), loft(espejo(manga), 30, caida(0.05)), cuello);
 }
 
@@ -123,14 +125,14 @@ function geometriaHoodie() {
     [0.375, -0.65, 0.02, 0.082, 0.074, -0.05], [0.377, -0.68, 0.02, 0.052, 0.046, 0], [0.378, -0.75, 0.02, 0.05, 0.044, 0], [0.378, -0.72, 0.02, 0.042, 0.037, 0],
   ];
   // Capucha con volumen: bolsa caída a la espalda y doble borde que abraza el cuello
-  const bolsa = new THREE.SphereGeometry(0.155, 40, 26).scale(0.98, 0.94, 0.56).translate(0, -0.03, -0.09);
+  const bolsa = new THREE.SphereGeometry(0.155, seg(40), seg(26)).scale(0.98, 0.94, 0.56).translate(0, -0.03, -0.09);
   const pb = bolsa.attributes.position;
   for (let i = 0; i < pb.count; i++) {
     const x = pb.getX(i), y = pb.getY(i), z = pb.getZ(i), k = 1 + 0.035 * Math.sin(x * 34 + y * 22) + 0.03 * Math.sin(y * 58 - Math.abs(x) * 30);
     pb.setXYZ(i, x * k, y * k, -0.09 + (z + 0.09) * k);
   }
   bolsa.computeVertexNormals();
-  const borde = (r: number, g: number, y: number) => pieza(new THREE.TorusGeometry(r, g, 14, 48).rotateX(2.15).scale(1.05, 1, 0.95).translate(0, y, -0.012));
+  const borde = (r: number, g: number, y: number) => pieza(new THREE.TorusGeometry(r, g, seg(14), seg(48)).rotateX(2.15).scale(1.05, 1, 0.95).translate(0, y, -0.012));
   const forma = new THREE.Shape([
     new THREE.Vector2(-0.17, 0), new THREE.Vector2(0.17, 0), new THREE.Vector2(0.17, 0.07),
     new THREE.Vector2(0.11, 0.18), new THREE.Vector2(-0.11, 0.18), new THREE.Vector2(-0.17, 0.07),
@@ -138,7 +140,7 @@ function geometriaHoodie() {
   const canguro = pieza(new THREE.ExtrudeGeometry(forma, { depth: 0.012, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 3 }).translate(0, -0.61, 0.122));
   const cordon = (s: number) => pieza(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
     [0.045, -0.02, 0.085], [0.05, -0.07, 0.118], [0.052, -0.15, 0.134], [0.047, -0.24, 0.138], [0.05, -0.285, 0.138],
-  ].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), 20, 0.0038, 7));
+  ].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), seg(20), 0.0038, seg(7)));
   return unir(torso, loft(manga, 60, caida(0.06)), loft(espejo(manga), 60, caida(0.06)), pieza(bolsa), borde(0.108, 0.026, 0.005), borde(0.122, 0.022, -0.02), canguro, cordon(1), cordon(-1));
 }
 
@@ -162,13 +164,13 @@ function geometriaPuffer() {
   const manga: Seccion[] = [
     [0.13, -0.14, 0, 0.07, 0.09, -0.75], [0.22, -0.19, 0, 0.112, 0.11, -0.75], [0.33, -0.31, 0, 0.115, 0.11, -0.4], [0.385, -0.5, 0.01, 0.1, 0.1, -0.1], [0.39, -0.64, 0.02, 0.07, 0.07, 0],
   ];
-  const tapeta = seguir(new THREE.BoxGeometry(0.046, 0.655, 0.014, 1, 80, 1).translate(0, -0.268, 0));
-  const cremallera = seguir(new THREE.BoxGeometry(0.009, 0.65, 0.01, 1, 80, 1).translate(0, -0.268, 0.006));
+  const tapeta = seguir(new THREE.BoxGeometry(0.046, 0.655, 0.014, 1, seg(80), 1).translate(0, -0.268, 0));
+  const cremallera = seguir(new THREE.BoxGeometry(0.009, 0.65, 0.01, 1, seg(80), 1).translate(0, -0.268, 0.006));
   return unir(torso, loft(manga, 112, acolchado(8, 0.21)), loft(espejo(manga), 112, acolchado(8, 0.21)), tapeta, cremallera);
 }
 
 function geometriaGorra() {
-  const copa = new THREE.SphereGeometry(0.1, 72, 28, 0, Math.PI * 2, 0, Math.PI / 2);
+  const copa = new THREE.SphereGeometry(0.1, seg(72), seg(28), 0, Math.PI * 2, 0, Math.PI / 2);
   const c = copa.attributes.position;
   for (let i = 0; i < c.count; i++) {
     // Seis paneles: cada costura hunde la copa un milímetro y medio
@@ -176,9 +178,9 @@ function geometriaGorra() {
     c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
   }
   copa.scale(0.93, 1.12, 1.1).computeVertexNormals();
-  const boton = new THREE.SphereGeometry(0.011, 14, 10).translate(0, 0.113, 0);
+  const boton = new THREE.SphereGeometry(0.011, seg(14), seg(10)).translate(0, 0.113, 0);
   // Visera: media luna curvada hacia abajo por los lados, con pespuntes
-  const visera = new THREE.CylinderGeometry(0.1, 0.1, 0.006, 64, 8);
+  const visera = new THREE.CylinderGeometry(0.1, 0.1, 0.006, seg(64), seg(8));
   const p = visera.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
@@ -187,7 +189,7 @@ function geometriaGorra() {
   visera.computeVertexNormals();
   const ojales = [0, 1, 2, 3, 4, 5].map((i) => {
     const a = (i + 0.5) * (Math.PI / 3);
-    return pieza(new THREE.TorusGeometry(0.0045, 0.0016, 6, 14).rotateX(-0.75).translate(0, 0.0735, 0.0685).rotateY(a).scale(0.93, 1.12, 1.1));
+    return pieza(new THREE.TorusGeometry(0.0045, 0.0016, seg(6), seg(14)).rotateX(-0.75).translate(0, 0.0735, 0.0685).rotateY(a).scale(0.93, 1.12, 1.1));
   });
   return unir(pieza(copa), pieza(boton), pieza(visera), ...ojales);
 }
@@ -198,11 +200,13 @@ const coser = (d: number): Record<Tipo, THREE.BufferGeometry> => {
 };
 const GEOMETRIA = coser(1);
 export const RELLENO = coser(0.3);
+const LEJANA = coser(0.12);
 
 /** Prenda doblada en tres: dos capas con el canto vencido y el cuello encima. */
-export const DOBLADA = (() => {
+const doblar = (d: number) => {
+  detalle = d;
   const capa = (w: number, h: number, d: number, y: number, z: number, fase: number) => {
-    const suelta = new RoundedBoxGeometry(w, h, d, 5, h * 0.48);
+    const suelta = new RoundedBoxGeometry(w, h, d, seg(5) === 5 ? 5 : 1, h * 0.48);
     suelta.deleteAttribute('uv').deleteAttribute('normal'); // sin aristas duplicadas, la normal sale suave
     const g = mergeVertices(suelta);
     const p = g.attributes.position;
@@ -213,16 +217,39 @@ export const DOBLADA = (() => {
     g.translate(0, y, 0).computeVertexNormals();
     return pieza(g);
   };
-  return unir(capa(0.34, 0.027, 0.27, -0.013, 0, 0), capa(0.334, 0.026, 0.255, 0.012, -0.004, 2), pieza(new THREE.TorusGeometry(0.055, 0.005, 8, 28).rotateX(Math.PI / 2).scale(1, 1, 0.62).translate(0, 0.026, -0.065)));
-})();
+  return unir(capa(0.34, 0.027, 0.27, -0.013, 0, 0), capa(0.334, 0.026, 0.255, 0.012, -0.004, 2), pieza(new THREE.TorusGeometry(0.055, 0.005, seg(8), seg(28)).rotateX(Math.PI / 2).scale(1, 1, 0.62).translate(0, 0.026, -0.065)));
+};
+export const DOBLADA = doblar(1);
 
 /** Gancho y hombros de percha; el gancho abraza una barra que corre por el eje z. */
-export const PERCHA = (() => {
+const doblarPercha = (d: number) => {
+  detalle = d;
   const pts = [new THREE.Vector3(0, -0.03, 0), new THREE.Vector3(0, 0.06, 0)];
   for (let i = 0; i <= 12; i++) { const a = -PI2 + (i / 12) * 4.1; pts.push(new THREE.Vector3(Math.cos(a) * 0.024, 0.123 + Math.sin(a) * 0.024, 0)); }
   const hombros = new THREE.CatmullRomCurve3([[-0.19, -0.095, 0], [-0.08, -0.045, 0], [0, -0.022, 0], [0.08, -0.045, 0], [0.19, -0.095, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  return unir(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.0028, 7), new THREE.TubeGeometry(hombros, 24, 0.006, 8));
-})();
+  return unir(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg(36), 0.0028, seg(7)), new THREE.TubeGeometry(hombros, seg(24), 0.006, seg(8)));
+};
+export const PERCHA = doblarPercha(1);
+
+const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>([[DOBLADA, doblar(0.12)], [PERCHA, doblarPercha(0.12)]]);
+for (const t of Object.keys(LEJANA) as Tipo[]) lejanas.set(GEOMETRIA[t], LEJANA[t]).set(RELLENO[t], LEJANA[t]);
+
+/** Dos niveles de detalle para toda la ropa de un grupo: de lejos, cada prenda ocupa unos pocos píxeles. */
+export function niveles(grupo: THREE.Object3D) {
+  const pares: { o: THREE.Mesh; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }[] = [];
+  grupo.traverse((x) => {
+    const o = x as THREE.Mesh, lejos = lejanas.get(o.geometry);
+    if (lejos) pares.push({ o, cerca: o.geometry, lejos });
+  });
+  let ahora = false;
+  /** Cambia de nivel y devuelve el que había. */
+  return (lejos: boolean) => {
+    const antes = ahora;
+    if (lejos !== ahora) for (const p of pares) p.o.geometry = lejos ? p.lejos : p.cerca;
+    ahora = lejos;
+    return antes;
+  };
+}
 
 /* ---------- Estampados y bordados ---------- */
 

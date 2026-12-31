@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HORNEADAS } from './mundo/horneado';
+import { HORNEADAS } from './mundo/street';
 import { exportarSuperficies } from './proceduralTextures';
 
 /** Piezas que no se hornean, pero que dan sombra, rebote o luz dentro de Cycles. */

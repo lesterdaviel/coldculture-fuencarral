@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { apartar, pista, pixelesRueda, type Caja } from './logica';
 import type { Expuesta } from './mundo/store';
-import { ANTESALA, HITO, Trayectoria, campo, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre } from './trayectoria';
+import { HITO, Trayectoria, campo, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre } from './trayectoria';
 
 /** Ajustes de tacto del recorrido. */
 export const AJUSTES = {
@@ -34,8 +34,6 @@ export class Recorrido {
   readonly tray: Trayectoria;
   progreso = 0;
   meta = 0;
-  /** Tope mientras el interior no está compilado: la cámara espera ante la puerta, sin cortes. */
-  tope = ANTESALA;
   prenda: Expuesta | null = null;
   girado = false;
 
@@ -72,6 +70,8 @@ export class Recorrido {
     this.escuchar();
   }
 
+  /** Puntero suavizado, de -1 a 1. */
+  get puntero() { return { x: this.raton.xs, y: this.raton.ys }; }
   get dentro() { return this.progreso >= HITO.umbral; }
   get quieto() { return Math.abs(this.meta - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
@@ -84,10 +84,11 @@ export class Recorrido {
   }
 
   /** Entrada de 1,5 s; cualquier gesto la absorbe al momento. */
-  presentar() {
-    if (calma.matches || this.progreso > 0) return;
+  presentar(fin: () => void) {
+    if (calma.matches) return; // quien pide menos movimiento arranca el día a mano
+    if (this.progreso > 0) return fin();
     this.intro.v = 1;
-    gsap.to(this.intro, { v: 0, duration: 1.5, ease: 'power3.out' });
+    gsap.to(this.intro, { v: 0, duration: 1.5, ease: 'power3.out', onComplete: fin });
   }
 
   /** Viaja por la trayectoria completa hasta `p`. */
@@ -97,7 +98,7 @@ export class Recorrido {
     this.viaje = null;
     if (p < 0.1) { this.recentrar(); this.girado = false; }
     // Con movimiento reducido no hay vuelo automático
-    if (calma.matches) { this.meta = this.progreso = Math.min(p, this.tope); return; }
+    if (calma.matches) { this.meta = this.progreso = p; return; }
     this.viaje = gsap.to(this, {
       meta: p, duration: clamp(Math.abs(p - this.meta) * 11, 1, 9), ease: 'sine.inOut', onComplete: () => { this.viaje = null; },
     });
@@ -157,7 +158,7 @@ export class Recorrido {
   actualizar(dt: number) {
     const cam = this.camara, o = this.orbita, v = this.vista, r = this.raton;
     const antes = this.progreso;
-    const destino = Math.min(this.meta, this.tope), 
+    const destino = this.meta,
       // Si la cámara está detrás del edificio, avanza más despacio mientras lo rodea
       tope = (AJUSTES.velocidadMax(antes) * dt) / (1 + (libertadOrbita(antes) > 0 ? Math.abs(o.giro) * 0.5 : 0));
     if (calma.matches) this.progreso = clamp(destino, antes - tope * 3, antes + tope * 3);

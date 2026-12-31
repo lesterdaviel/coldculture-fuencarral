@@ -31,12 +31,12 @@ const CIELO = /* glsl */ `
     return c;
   }`;
 
-export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
+export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene, movil: boolean) {
   const color = () => ({ value: new THREE.Color() });
   const uniforms = {
     uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSol: color(), uAlto: color(), uHorizonte: color(), uSuelo: color(), uNoche: { value: 0 },
   };
-  const equi = new THREE.WebGLRenderTarget(1024, 512, {
+  const equi = new THREE.WebGLRenderTarget(movil ? 512 : 1024, movil ? 256 : 512, {
     type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping,
   });
   equi.texture.mapping = THREE.EquirectangularReflectionMapping;
@@ -52,10 +52,15 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene)
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   let destino: THREE.WebGLRenderTarget | undefined;
-  let ultima = -9, reloj = 0;
+  // El reflejo del cielo se rehace a pasos cortos: como mucho cada `ESPERA`, y siempre una última vez al detenerse
+  const ESPERA = movil ? 500 : 200;
+  let ultima = -1e9, reloj = 0;
+  const rebote = new THREE.Color(0.34, 0.27, 0.22);
 
-  function regenerar(h: number) {
-    ultima = h;
+  function regenerar() {
+    clearTimeout(reloj);
+    reloj = 0;
+    ultima = performance.now();
     const rt = renderer.getRenderTarget(), tono = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.setRenderTarget(equi);
@@ -68,17 +73,16 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene)
 
   return {
     pmrem,
-    aplicar(h: number, e: EstadoHora) {
+    aplicar(e: EstadoHora) {
       uniforms.uSolDir.value.set(...e.dir);
       uniforms.uSol.value.setRGB(...e.sol).multiplyScalar(Math.min(1.6, e.intensidad * 0.5));
       uniforms.uAlto.value.setRGB(...e.alto);
       uniforms.uHorizonte.value.setRGB(...e.horizonte);
-      uniforms.uSuelo.value.setRGB(...e.horizonte).multiply(new THREE.Color(0.34, 0.27, 0.22));
+      uniforms.uSuelo.value.setRGB(...e.horizonte).multiply(rebote);
       uniforms.uNoche.value = 1 - e.dia;
-      // Al arrastrar la hora el PMREM se rehace como mucho 8 veces por segundo, y siempre al soltar
-      clearTimeout(reloj);
-      if (Math.abs(h - ultima) > 0.4) regenerar(h);
-      else if (h !== ultima) reloj = window.setTimeout(() => regenerar(h), 120);
+      const falta = ultima + ESPERA - performance.now();
+      if (falta <= 0) regenerar();
+      else if (!reloj) reloj = window.setTimeout(regenerar, falta);
     },
   };
 }

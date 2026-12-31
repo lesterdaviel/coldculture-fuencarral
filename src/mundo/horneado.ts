@@ -5,9 +5,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-/** Materiales de `ext` que el GLB sustituye. El resto (forja, vidrio, rótulos) sigue siendo procedural. */
-export const HORNEADAS = ['granito', 'sillar', 'ladrillo', 'moldura', 'revoco', 'teja', 'losas', 'adoquin', 'bordillo', 'estratos', 'hormigon', 'azulejo'];
-
 /**
  * El mapa emisivo ya trae la luz nocturna difusa de Cycles: de las luces puntuales solo se queda el brillo.
  * El canal azul del ORM no es metal sino agua, y decide dónde hay barniz de charco.

@@ -8,7 +8,7 @@ import { int, tela } from '../materials';
 import { RUIDO_GLSL, azar, texturaLogo } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
-import { DOBLADA, PERCHA, RELLENO, crearPrenda, type Producto } from './prendas';
+import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
@@ -334,6 +334,8 @@ export function crearTienda(colisiones: Caja[]) {
 
   return {
     raiz, espejo, expuestas,
+    /** Ropa ligera (`true`) o completa. */
+    lejos: niveles(raiz),
     luces(n: number) {
       // De día el local sigue encendido, pero con menos peso frente al sol
       for (const { l, i } of luces) l.intensity = i * (0.7 + 0.3 * n);
