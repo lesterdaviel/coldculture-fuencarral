@@ -136,10 +136,16 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       avance.value = String(Math.round(p * 1000));
       avance.setAttribute('aria-valuetext', `${Math.round(p * 100)} %`);
       avance.style.setProperty('--p', `${p * 100}%`);
-      // El título y la acción se retiran antes de que la maqueta crezca hasta ellos
-      const a = 1 - suave(0.015, 0.07, p);
+      // El título y la acción se retiran con el avance real de la cámara, antes de que la maqueta crezca hasta ellos
+      const a = 1 - suave(0.004, 0.075, p), fuera = a < 0.5;
       portada.style.opacity = a.toFixed(3);
       portada.style.visibility = a > 0 ? 'visible' : 'hidden';
+      portada.style.setProperty('--sale', (1 - a).toFixed(3));
+      // A medio desvanecer ya no recibe clics ni foco; si lo tenía, pasa al mismo destino de la cabecera
+      if (portada.inert !== fuera) {
+        if (fuera && portada.contains(document.activeElement)) botones[1].focus({ preventScroll: true });
+        portada.inert = fuera;
+      }
       document.body.dataset.zona = p < 0.09 ? 'maqueta' : p < HITO.umbral ? 'fachada' : 'tienda';
       volver.hidden = p < HITO.umbral;
       for (const b of botones) b.setAttribute('aria-pressed', String((b.dataset.ir === 'tienda') === p >= HITO.umbral));
