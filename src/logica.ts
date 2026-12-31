@@ -256,8 +256,9 @@ export function calcar(alfa: (x: number, y: number) => number, w: number, h: num
     return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
   };
   for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const d = alfa(x, y) >= corte; // casi todas las celdas son lisas: se descartan sin reservar memoria
+    if (d === alfa(x + 1, y) >= corte && d === alfa(x + 1, y + 1) >= corte && d === alfa(x, y + 1) >= corte) continue;
     const v = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as P2[], den = v.map(([a, b]) => alfa(a, b) >= corte);
-    if (den.every((d) => d === den[0])) continue;
     // Se recorre la celda: se entra al relleno por una arista y se sale por la siguiente
     const cortes = v.flatMap((a, i) => { const j = (i + 1) % 4; return den[i] === den[j] ? [] : [{ p: cruce(...a, ...v[j]), entra: !den[i] }]; });
     for (let i = 0; i < cortes.length; i++) if (!cortes[i].entra) sig.set(clave(cortes[i].p), cortes[(i + cortes.length - 1) % cortes.length].p);

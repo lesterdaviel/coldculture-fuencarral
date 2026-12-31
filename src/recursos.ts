@@ -14,6 +14,13 @@ export function malla(g: THREE.BufferGeometry, m: THREE.Material | THREE.Materia
 /** Extrusión con las curvas alisadas y las aristas vivas intactas. */
 export const alisar = (g: THREE.BufferGeometry) => toCreasedNormals(g, 0.6);
 
+/** Extrusión con el bisel suave y las tapas planas: al alisar, el bisel tuerce las normales de la cara y el reflejo sale a triángulos. */
+export function alisarBisel(e: THREE.ExtrudeGeometry) {
+  const g = alisar(e), n = g.attributes.normal;
+  for (const { start, count, materialIndex } of e.groups) if (!materialIndex) for (let i = start; i < start + count; i++) n.setXYZ(i, 0, 0, Math.sign(n.getZ(i)));
+  return g;
+}
+
 /** UV en metros proyectadas según la cara dominante, para geometría extruida o torneada. */
 export function uvCaja<G extends THREE.BufferGeometry>(g: G): G {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;

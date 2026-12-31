@@ -47,7 +47,7 @@ const GRANITO = /* glsl */ `
     d += (fbm(uv, vec2(40.0), 3) - 0.5) * 0.007;                       // aristas mordidas
     float junta = smoothstep(0.002, 0.009, d), filo = junta * smoothstep(0.03, 0.009, d);
     // Cada celda es un cristal: feldespato claro, cuarzo gris o mica negra
-    vec3 w = worley(uv, vec2(280.0)), w2 = worley(uv, vec2(46.0)); float veta = w.z + (nube - 0.5) * 0.5;
+    vec3 w = worley(uv, vec2(520.0, 455.0)), w2 = worley(uv, vec2(46.0)); float veta = w.z + (nube - 0.5) * 0.5;
     float mica = step(0.86, veta), cuarzo = step(0.42, veta) - mica;
     float poro = smoothstep(0.3, 0.05, worley(uv + 0.4, vec2(150.0)).x) * step(0.55, h21(floor(uv * 150.0)));
     float desconchon = smoothstep(0.24, 0.1, w2.x) * step(0.93, w2.z);
@@ -62,7 +62,7 @@ const GRANITO = /* glsl */ `
 const RECETAS = {
   granito: { metros: [2.4, 2.1], glsl: 'vec2 id, f; float d = aparejo(uv, vec2(2.0, 3.0), M, 0.5, id, f);' + GRANITO },
   // El mismo granito sin juntas pintadas, para los sillares que ya son piezas sueltas
-  sillar: { metros: [2.4, 2.1], glsl: 'vec2 id = vec2(0.0); float d = 1.0;' + GRANITO },
+  sillar: { metros: [2.4, 2.1], lado: 2048, glsl: 'vec2 id = vec2(0.0); float d = 1.0;' + GRANITO },
   azulejo: { metros: [1.2, 0.6], lado: 512, glsl: /* glsl */ `
     vec2 id, f; float d = aparejo(uv, vec2(8.0), M, 0.5, id, f), l = smoothstep(0.0012, 0.003, d), mugre = fbm(uv, vec2(6.0), 5);
     h = l * 0.003 * smoothstep(0.0, 0.012, d); col = mix(S(120., 114., 104.), mix(S(232., 230., 222.), S(206., 200., 186.), h21(id) * 0.5 + smoothstep(0.5, 0.8, mugre)), l);

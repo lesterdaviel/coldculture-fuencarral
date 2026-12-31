@@ -131,7 +131,7 @@ async function iniciar() {
   /* ---- Tamaño y resolución adaptativa ---- */
   const nativo = Math.min(devicePixelRatio, 2);
   // La maqueta y el interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
-  // La maqueta tiene hierros y tejas de menos de un píxel: en pantallas corrientes se dibuja a 1,5 y nunca baja de la nativa a 1x
+  // La calle entera, hasta la puerta, tiene hierros, tejas y letras finas: en pantallas corrientes se dibuja a 1,5 y nunca baja de la nativa a 1x
   const zonas = [{ dpr: movil ? nativo : Math.max(1.5, nativo), min: Math.min(1, nativo) }, { dpr: nativo, min: 0.7 }].map((z) => ({ ...z, fija: false, previo: null as { media: number; dpr: number } | null }));
   let zona = zonas[0];
   function redimensionar() {
@@ -191,7 +191,7 @@ async function iniciar() {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
     antes = ahora;
     const dt = Math.min(ms / 1000, 0.05);
-    const nueva = zonas[+(rec.progreso > 0.42)];
+    const nueva = zonas[+(rec.progreso > 0.56)];
     if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; suma = cuadros = 0; if (!igual) redimensionar(); }
     // Resolución adaptativa: baja un escalón si va lento y lo deshace si no sirvió (navegador limitado a 30 fps, CPU...)
     // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos y bajarían la nitidez para siempre

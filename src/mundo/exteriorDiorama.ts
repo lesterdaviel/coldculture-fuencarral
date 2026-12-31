@@ -6,8 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MEDIDAS } from '../logica';
 import { PALETA, envejecer, ext, int } from '../materials';
 import { azar, lienzo } from '../proceduralTextures';
-import { Barras, alisar, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
-import { geometriaRotulo } from './rotulo';
+import { Barras, alisar, alisarBisel, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
+import { ejeRotulo, geometriaRotulo } from './rotulo';
 import { pano } from './ventanas';
 
 const { ancho: W, bajo: BAJO, fondo: FONDO, fondoAlto: ALTO_Z, vano, luz, niveles: NIVELES, cornisa: CORNISA } = MEDIDAS;
@@ -38,10 +38,13 @@ function muroConArcos(alto: number, medio: number, a: Arco) {
   return s;
 }
 
-const extruir = (s: THREE.Shape, depth: number, bisel = 0) =>
-  uvCaja(alisar(new THREE.ExtrudeGeometry(s, {
-    depth, curveSegments: 24, bevelEnabled: bisel > 0, bevelSize: bisel, bevelThickness: bisel, bevelSegments: 3,
-  })));
+/** `mete`: parte del bisel que se come la pieza, para redondear más el canto sin agrandar el contorno. */
+const extruir = (s: THREE.Shape, depth: number, bisel = 0, mete = 0) => {
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth, curveSegments: 24, bevelEnabled: bisel > 0, bevelSize: bisel, bevelOffset: -mete, bevelThickness: bisel, bevelSegments: mete ? 6 : 3,
+  });
+  return uvCaja(mete ? alisarBisel(g) : alisar(g));
+};
 
 function placa(txt: string[], w: number, h: number) {
   const m = envejecer(new THREE.MeshPhysicalMaterial({
@@ -528,6 +531,8 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
   /* ---- Planta baja: granito y dos arcos ---- */
   raiz.add(malla(extruir(muroConArcos(BAJO, X, vano), 0.36, 0.02), ext.granito, 0, 0, -0.42));
   silleria(raiz);
+  // Mortero a 2 cm del haz: sin él, las juntas eran ranuras negras
+  raiz.add(malla(new THREE.ShapeGeometry(muroConArcos(BAJO, X, vano), 24), ext.sillar, 0, 0, -0.005));
   // Trasdós de la fachada, visto desde dentro
   const trasdos = malla(extruir(muroConArcos(3.95, X - 0.32, vano), 0.03), int.rojo, 0, 0, -0.45);
   trasdos.castShadow = false;
@@ -543,9 +548,11 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
     raiz.add(malla(new RoundedBoxGeometry(b - a - 0.02, 0.52, 0.1, 2, 0.02), ext.bordillo, (a + b) / 2, 0.25, 0.04));
 
   /* ---- Carpintería roja, lunas y rótulos ---- */
-  const rotulos = new THREE.MeshBasicMaterial({ color: '#fff' }), tiraMat = new THREE.MeshBasicMaterial({ color: '#fff' });
-  const canto = envejecer(new THREE.MeshStandardMaterial({ color: '#e9e2da', roughness: 0.45, emissive: '#ff5a48', emissiveIntensity: 0 }), 'liso');
-  const letras = geometriaRotulo(2.3, 0.36, 0.055);
+  // Metacrilato opal: lo modela la luz de la calle y, encendido, brilla por debajo del umbral del halo. El canto, más apagado, dibuja la letra
+  const rotulos = envejecer(new THREE.MeshStandardMaterial({ color: '#dedad3', roughness: 0.35, emissive: '#fffaf4' }), 'liso');
+  const tiraMat = new THREE.MeshBasicMaterial({ color: '#fff' });
+  const cantos = envejecer(new THREE.MeshStandardMaterial({ color: '#bdb6ad', roughness: 0.4, emissive: '#ffd9cc' }), 'liso');
+  const letras = geometriaRotulo(2.44, 0.05);
   const haloMat = new THREE.MeshBasicMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     map: lienzo(128, 128, (c, w, h) => {
@@ -560,18 +567,14 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
     arco(s, cx, { ...vano, w: vano.w - 0.04 });
     arco(s, cx, luz, true);
     s.closePath();
-    raiz.add(malla(extruir(s, 0.44, 0.025), ext.rojo, 0, 0, -0.38));
-
-    const r = malla(letras, [rotulos, canto], cx, 2.93, 0.125);
-    raiz.add(r);
-    for (const l of [-0.8, 0, 0.8]) { // separadores que despegan las letras del marco
-      const y = 2.93 + 4 * 0.36 * (0.5 + l / 2.3) * (0.5 - l / 2.3);
-      raiz.add(malla(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8).rotateX(PI2), ext.forja, cx + l, y, 0.1));
-    }
-    // Tira led en el intradós: perfila el arco por dentro
+    raiz.add(malla(extruir(s, 0.44, 0.045, 0.02), ext.rojo, 0, 0, -0.38));
+    raiz.add(malla(letras, [rotulos, cantos], cx, 0, 0.125));
+    for (const l of [-0.62, 0.23, 0.69]) // separadores que despegan las letras del marco, detrás de tres palos
+      raiz.add(malla(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8).rotateX(PI2), ext.rojo, cx + l, ejeRotulo(l) - 0.05, 0.1));
+    // Tira led en el intradós: perfila el arco por dentro. Solo la curva: en las jambas queda dentro del marco y su esquina asomaba como un pico blanco
     const tira = new THREE.Path();
-    tira.moveTo(cx - luz.w / 2 + 0.012, 0.2); tira.lineTo(cx - luz.w / 2 + 0.012, luz.h);
-    tira.quadraticCurveTo(cx, luz.h + luz.flecha * 2 - 0.024, cx + luz.w / 2 - 0.012, luz.h); tira.lineTo(cx + luz.w / 2 - 0.012, 0.2);
+    tira.moveTo(cx - luz.w / 2 + 0.012, luz.h);
+    tira.quadraticCurveTo(cx, luz.h + luz.flecha * 2 - 0.024, cx + luz.w / 2 - 0.012, luz.h);
     const led = malla(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tira.getSpacedPoints(70).map((p) => new THREE.Vector3(p.x, p.y, -0.2))), 90, 0.011, 6), tiraMat);
     led.castShadow = led.receiveShadow = false;
     raiz.add(led);
@@ -657,5 +660,5 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
 
 
   const luzTren = subsuelo(raiz);
-  return { medianera, corte, trasdos, rotulos, haloMat, tiraMat, lucernario, luzTren };
+  return { medianera, corte, trasdos, rotulos, cantos, haloMat, tiraMat, lucernario, luzTren };
 }
