@@ -9,9 +9,11 @@ const RUIDO = /* glsl */ `
   float h21(vec2 p) { vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
   vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 71.7)); }
   vec3 h23(vec2 p) { return vec3(h21(p), h21(p + 71.7), h21(p + 143.1)); }
+  // El medio de margen es por la GPU: mod(110., 110.) puede dar 110 en vez de 0, y la textura no cerraría
+  vec2 vuelta(vec2 i, vec2 per) { return floor(mod(i + 0.5, per)); }
   float vn(vec2 p, vec2 per) {
     vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec2 a = mod(i, per), b = mod(i + 1.0, per);
+    vec2 a = vuelta(i, per), b = vuelta(i + 1.0, per);
     return mix(mix(h21(a), h21(vec2(b.x, a.y)), f.x), mix(h21(vec2(a.x, b.y)), h21(b), f.x), f.y);
   }
   float fbm(vec2 uv, vec2 per, int oct) {
@@ -23,7 +25,7 @@ const RUIDO = /* glsl */ `
   vec3 worley(vec2 uv, vec2 per) {
     vec2 p = uv * per, i = floor(p), f = fract(p); vec3 r = vec3(8.0, 8.0, 0.0);
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 g = vec2(x, y), c = mod(i + g, per); vec2 o = g + h22(c) - f; float d = dot(o, o);
+      vec2 g = vec2(x, y), c = vuelta(i + g, per); vec2 o = g + h22(c) - f; float d = dot(o, o);
       if (d < r.x) r = vec3(d, r.x, h21(c + 5.0)); else if (d < r.y) r.y = d;
     }
     return vec3(sqrt(r.xy), r.z);
@@ -41,18 +43,20 @@ const RUIDO = /* glsl */ `
 interface Receta { metros: [number, number]; lado?: number; glsl: string }
 
 const GRANITO = /* glsl */ `
-    float macro = fbm(uv, vec2(5.0), 6), fino = fbm(uv, vec2(60.0), 4);
-    d += (fbm(uv, vec2(40.0), 3) - 0.5) * 0.012;                       // aristas mordidas
-    float junta = smoothstep(0.004, 0.017, d);
-    vec3 w = worley(uv, vec2(150.0)), w2 = worley(uv, vec2(46.0));
-    float poro = smoothstep(0.32, 0.05, w.x) * step(0.45, w.z);
-    float desconchon = smoothstep(0.28, 0.1, w2.x) * step(0.84, w2.z);
-    h = junta * 0.014 + (h21(id) - 0.5) * 0.002 + macro * 0.004 + fino * 0.0012 - poro * 0.0022 - desconchon * 0.0035;
-    float mica = smoothstep(0.78, 0.9, vn(uv * 330.0, vec2(330.0))), cuarzo = smoothstep(0.74, 0.88, vn(uv * 260.0 + 9.0, vec2(260.0)));
-    col = mix(S(112., 109., 105.), S(156., 152., 145.), macro * 0.7 + h21(id + 3.0) * 0.45);
-    col = mix(col, S(34., 33., 34.), mica * 0.75); col = mix(col, S(205., 199., 190.), cuarzo * 0.55);
-    col *= 1.0 - 0.45 * poro - 0.25 * desconchon; col = mix(S(46., 43., 40.), col, junta);
-    ru = mix(0.96, 0.5 + 0.34 * fino + 0.25 * poro, junta); ru -= mica * 0.18;`;
+    float macro = fbm(uv, vec2(5.0), 6), fino = fbm(uv, vec2(60.0), 4), nube = fbm(uv + 0.23, vec2(17.0), 4);
+    d += (fbm(uv, vec2(40.0), 3) - 0.5) * 0.007;                       // aristas mordidas
+    float junta = smoothstep(0.002, 0.009, d), filo = junta * smoothstep(0.03, 0.009, d);
+    // Cada celda es un cristal: feldespato claro, cuarzo gris o mica negra
+    vec3 w = worley(uv, vec2(280.0)), w2 = worley(uv, vec2(46.0)); float veta = w.z + (nube - 0.5) * 0.5;
+    float mica = step(0.86, veta), cuarzo = step(0.42, veta) - mica;
+    float poro = smoothstep(0.3, 0.05, worley(uv + 0.4, vec2(150.0)).x) * step(0.55, h21(floor(uv * 150.0)));
+    float desconchon = smoothstep(0.24, 0.1, w2.x) * step(0.93, w2.z);
+    h = junta * 0.009 + (h21(id) - 0.5) * 0.0016 + macro * 0.003 + fino * 0.0009 + w.z * 0.0004 - poro * 0.0009 - desconchon * 0.002;
+    col = mix(S(138., 135., 130.), S(172., 168., 160.), macro * 0.55 + h21(id + 3.0) * 0.45);
+    col *= mix(1.08, 0.86, cuarzo); col = mix(col, S(62., 60., 61.), mica * 0.45);
+    col *= (0.9 + 0.2 * nube) * (1.0 - 0.25 * poro - 0.16 * desconchon); col = mix(col, S(190., 186., 178.), filo * 0.22 * fino * 2.0);
+    col = mix(S(86., 81., 74.) * (0.8 + 0.4 * fino), col, junta);
+    ru = mix(0.95, 0.6 + 0.24 * fino + 0.12 * poro, junta) - mica * 0.2 - cuarzo * 0.06;`;
 
 /** Cuerpo de cada superficie. Variables de salida: col, h, ru, me, ao. `uv` va de 0 a 1 y `M` son los metros. */
 const RECETAS = {
@@ -78,6 +82,106 @@ const RECETAS = {
     col = mix(col, S(222., 214., 200.), smoothstep(0.62, 0.85, macro) * 0.3);  // eflorescencias
     ru = mix(0.97, 0.78 + 0.16 * fino, l);`,
   },
+  /**
+   * Azulejo de las viviendas: piezas de 20 cm. Dos forman un octógono alargado con tres rombos, y cada hilada se traba
+   * media pieza. El paño lleva 8 × 8 para que el tono y los defectos de cada una no se repitan enseguida.
+   */
+  ceramica: { metros: [1.6, 1.6], lado: 2048, glsl: /* glsl */ `
+    vec2 p = uv * 8.0, id = floor(p), f = p - id; vec3 r = h23(id), r2 = h23(id + 31.0);
+    float fino = fbm(uv, vec2(110.0), 3), nube = fbm(uv, vec2(24.0), 4);
+    vec2 e = min(f, 1.0 - f) * 0.2; float d = min(e.x, e.y) + (fbm(uv, vec2(90.0), 2) - 0.5) * 0.0011;
+    float l = smoothstep(0.0009, 0.0021, d);
+    // El dibujo va estarcido a mano: en cada pieza cae unas décimas fuera de sitio
+    vec2 q = vec2(mod(p.x + id.y, 2.0) - 1.0, f.y - 0.5) * 0.2 + (r.xy - 0.5) * 0.0013, a = abs(q);
+    float t = -max(max(a.x - 0.2, a.y - 0.1), (a.x + a.y - 0.262) * 0.7071);
+    vec3 marfil = S(229., 220., 201.), ocre = S(199., 170., 129.), barro = S(152., 104., 84.), oliva = S(112., 117., 95.), azul = S(118., 128., 139.), linea = S(78., 72., 70.);
+    #define AA(x) smoothstep(-0.0005, 0.0005, x)
+    #define TRAZO(x, g) (1.0 - smoothstep(g - 0.0005, g + 0.0005, abs(x)))
+    col = mix(marfil, ocre, AA(t - 0.0175));
+    col = mix(col, mix(ocre, barro, 0.35), AA(t - 0.0175) * AA(0.0225 - t));
+    col = mix(col, linea, max(TRAZO(t - 0.0068, 0.0011), TRAZO(t - 0.0168, 0.0010)));
+    // Rombos anidados: barro en los extremos, oliva en el centro, que cae justo sobre la junta
+    float lado = step(0.0565, a.x), dx = abs(a.x - 0.113 * lado), k = dx / 0.0565 + a.y / 0.064, m = 0.03;
+    float dentro = AA(t - 0.0185);
+    // Hojas gris azulado en los huecos que dejan los rombos
+    vec2 g = vec2(abs(a.x - 0.0565), a.y - 0.059); float hoja = AA(0.0125 - g.x * 1.15 - abs(g.y) * 0.9);
+    vec2 g2 = vec2(a.x - 0.166, a.y - 0.036); hoja = max(hoja, AA(0.0085 - length(g2 * vec2(1.0, 0.7))));
+    col = mix(col, azul, hoja * dentro); col = mix(col, marfil, AA(0.0036 - g.x - abs(g.y)) * dentro);
+    col = mix(col, linea, smoothstep(1.06 + m, 1.06, k) * dentro); col = mix(col, marfil, smoothstep(1.0, 1.0 - m, k));
+    col = mix(col, linea, smoothstep(0.76, 0.76 - m, k)); col = mix(col, mix(oliva, barro, lado), smoothstep(0.7, 0.7 - m, k));
+    col = mix(col, marfil, smoothstep(0.42, 0.42 - m, k)); col = mix(col, mix(barro, azul, lado), smoothstep(0.27, 0.27 - m, k));
+    // Tacos oscuros en los encuentros de tres octógonos
+    vec2 c = vec2(min(a.x, 0.2 - a.x), 0.1 - a.y); float taco = c.x + c.y;
+    col = mix(col, marfil, AA(0.0245 - taco)); col = mix(col, mix(oliva, S(52., 58., 56.), 0.6), AA(0.0165 - taco));
+    // Vidriado: aguas dentro de la pieza, tono propio de cada una y craquelado que solo se ve de cerca
+    float agua = vn(uv * vec2(64.0, 96.0) + r.z * 7.0, vec2(4096.0)); vec3 cr = worley(uv + 0.17, vec2(170.0));
+    float craq = smoothstep(0.05, 0.0, cr.y - cr.x) * step(0.55, r2.x) * smoothstep(0.45, 0.65, nube);
+    col *= 0.93 + 0.1 * r.x + 0.06 * agua; col *= mix(vec3(1.0), vec3(1.03, 0.99, 0.92), r.y * 0.8); col *= 1.0 - 0.13 * craq;
+    // Canto mellado: salta el vidriado y asoma el bizcocho
+    vec3 s = worley(uv, vec2(58.0)); float mella = smoothstep(0.012, 0.004, d + s.x * 0.016) * step(0.8, s.z);
+    col = mix(col, S(186., 150., 122.) * (0.8 + 0.4 * fino), mella);
+    col = mix(S(168., 158., 141.) * (0.7 + 0.5 * fino) * (0.85 + 0.3 * nube), col, l);
+    float canto = 1.0 - exp(-max(d - 0.0009, 0.0) / 0.0016);
+    h = l * canto * 0.0017 + (r.z - 0.5) * 0.0005 + dot(f - 0.5, r2.yz - 0.5) * 0.0016 + agua * 0.00022 - mella * 0.0009 + (1.0 - l) * fino * 0.0004;
+    ru = mix(0.93, 0.36 + 0.1 * r2.y + 0.16 * nube * fino + 0.06 * craq, l); ru = mix(ru, 0.88, mella);`,
+  },
+  /**
+   * Tiras cerámicas, en columnas de una misma textura: cenefa de los huecos (0-24 cm: cadeneta de barro, roleo y listel azul)
+   * y friso de la cornisa (32-72 cm: panel de estrella y panel de roseta). Entre columnas hay margen para los mipmaps.
+   */
+  cenefa: { metros: [0.84, 0.84], glsl: /* glsl */ `
+    float x = uv.x * 0.84, s = uv.y * 0.84, fino = fbm(uv, vec2(70.0), 3), nube = fbm(uv, vec2(12.0), 4), d = 1.0;
+    vec3 marfil = S(229., 220., 201.), ocre = S(204., 160., 102.), barro = S(148., 88., 68.), oliva = S(119., 126., 101.), azul = S(155., 163., 172.), tinta = S(84., 100., 128.), linea = S(72., 68., 68.);
+    #define AA(x) smoothstep(-0.0006, 0.0006, x)
+    #define TRAZO(x, g) (1.0 - smoothstep(g - 0.0006, g + 0.0006, abs(x)))
+    if (x > 0.28 && x < 0.76) {
+      float y = clamp(x - 0.32, 0.0, 0.4) - 0.2, pz = floor(s / 0.42 + 0.5), u = s - pz * 0.42, roseta = mod(pz, 2.0); vec2 a = abs(vec2(u, y));
+      float marco = min(0.21 - a.x, 0.158 - a.y);
+      col = mix(ocre, mix(marfil, ocre, 0.4), AA(marco - 0.014) * (1.0 - roseta * 0.75));
+      col = mix(col, barro, max(TRAZO(marco - 0.014, 0.0022), TRAZO(marco - 0.022, 0.0012)));
+      float estrella = sqrt(a.x) + sqrt(a.y); // cuatro puntas, de lados cóncavos
+      float est = (1.0 - roseta) * smoothstep(0.372, 0.366, estrella);
+      col = mix(col, barro, est); col = mix(col, ocre, (1.0 - roseta) * smoothstep(0.236, 0.23, estrella));
+      col = mix(col, marfil, (1.0 - roseta) * AA(0.007 - length(a)));
+      vec2 q = a - vec2(0.155, 0.103); col = mix(col, mix(barro, oliva, 0.4), AA(0.021 - abs(q.x) - abs(q.y))); col = mix(col, marfil, AA(0.008 - abs(q.x) - abs(q.y)));
+      // Ovas y dardos en los dos bordes
+      vec2 o = vec2(mod(s, 0.042) - 0.021, a.y - 0.181); float borde = AA(a.y - 0.162);
+      col = mix(col, mix(ocre, barro, 0.35), borde); float ova = AA(0.0155 - length(o * vec2(1.15, 1.0))); col = mix(col, mix(marfil, ocre, 0.35), ova * borde);
+      h = est * 0.0012 + ova * borde * 0.005 + AA(marco - 0.014) * -0.0012; d = min(min(0.21 - a.x, a.x + 1.0), abs(a.y - 0.16));
+    } else {
+      float y = x > 0.5 ? 0.0 : min(x, 0.24);
+      if (y < 0.0485) {
+        vec2 q = abs(vec2(y - 0.022, mod(s, 0.042) - 0.021)); float k = q.x / 0.017 + q.y / 0.021;
+        col = mix(barro, marfil, smoothstep(1.0, 0.94, k)); col = mix(col, linea, smoothstep(0.62, 0.56, k)); col = mix(col, ocre, smoothstep(0.5, 0.44, k));
+      } else if (y < 0.1615) {
+        float c = y - 0.105, w = s / 0.21 * 6.28318; col = mix(marfil, oliva, 0.16);
+        col = mix(col, oliva, TRAZO(c - 0.026 * sin(w), 0.0034));
+        for (int i = 0; i < 4; i++) { // roleo: una hoja por cuarto de onda, a uno y otro lado del tallo
+          float g = float(i) * 0.0525 + 0.026, z = i % 2 == 0 ? 1.0 : -1.0; vec2 q = vec2(c + z * 0.021, mod(s - g + 0.105, 0.21) - 0.105);
+          q = mat2(0.8, 0.6, -0.6, 0.8) * q; float n = length(q * vec2(1.9, 1.0)); col = mix(col, mix(oliva, S(150., 158., 118.), float(i % 2)), AA(0.021 - n)); col = mix(col, marfil, AA(0.0016 - abs(q.x)) * AA(0.013 - n));
+        }
+        vec2 q = vec2(c, mod(s, 0.21) - 0.105); float an = atan(q.y, q.x), ro = length(q);
+        col = mix(col, tinta, AA(0.026 * (0.72 + 0.28 * cos(an * 6.0)) - ro)); col = mix(col, ocre, AA(0.0065 - ro));
+      } else {
+        col = azul; vec2 q = vec2(min(abs(y - 0.169), abs(y - 0.233)), abs(mod(s, 0.105) - 0.0525)); col = mix(col, S(66., 74., 76.), AA(0.0105 - q.x - q.y));
+      }
+      col = mix(col, marfil, max(TRAZO(y - 0.0485, 0.0045), TRAZO(y - 0.1615, 0.0045))); col = mix(col, linea, max(TRAZO(abs(y - 0.0485) - 0.0045, 0.0008), TRAZO(abs(y - 0.1615) - 0.0045, 0.0008)));
+      d = min(min(abs(y - 0.0485), abs(y - 0.1615)), min(mod(s, 0.21), 0.21 - mod(s, 0.21)));
+    }
+    float pieza = h21(vec2(floor(s / 0.21), floor(x / 0.12))), l = smoothstep(0.0009, 0.0021, d);
+    col *= 0.92 + 0.1 * pieza + 0.08 * nube; col = mix(S(168., 158., 141.) * (0.7 + 0.5 * fino), col, l);
+    h += l * (1.0 - exp(-max(d - 0.0009, 0.0) / 0.0016)) * 0.0016 + nube * 0.0004; ru = mix(0.93, 0.38 + 0.1 * pieza + 0.14 * fino, l);`,
+  },
+  /** Piedra de balcones, recercados y molduras: caliza de grano fino, con cantos comidos y algún hueco. */
+  caliza: { metros: [1.6, 1.6], glsl: /* glsl */ `
+    float macro = fbm(uv, vec2(4.0), 6), medio = fbm(uv + 0.31, vec2(15.0), 5), fino = fbm(uv, vec2(130.0), 3), lecho = fbm(uv + 0.6, vec2(3.0, 34.0), 4);
+    vec3 g = worley(uv, vec2(330.0)), v = worley(uv, vec2(130.0)), c = worley(uv + 0.2, vec2(26.0));
+    float poro = smoothstep(0.32, 0.08, v.x) * step(0.72, v.z), hueco = smoothstep(0.2, 0.05, c.x) * step(0.9, c.z), comido = smoothstep(0.56, 0.74, medio);
+    h = macro * 0.003 + fino * 0.0009 + g.z * 0.00025 - poro * 0.0008 - hueco * 0.0022 - comido * 0.0011 - lecho * 0.0008;
+    col = mix(S(160., 155., 144.), S(201., 196., 184.), macro * 0.55 + lecho * 0.45);
+    col *= 0.93 + 0.12 * g.z; col = mix(col, S(120., 112., 100.), step(0.93, g.z) * 0.35); col = mix(col, S(232., 227., 214.), step(g.z, 0.06) * 0.5);
+    col *= 1.0 - 0.22 * poro - 0.3 * hueco - 0.09 * comido; ru = 0.76 + 0.16 * fino + 0.06 * comido;`,
+  },
   revoco: { metros: [8.5, 8.5], lado: 2048, glsl: /* glsl */ `
     float macro = fbm(uv, vec2(6.0), 7), fino = fbm(uv, vec2(140.0), 4), medio = fbm(uv + 0.37, vec2(22.0), 5);
     vec2 id, f; float d = aparejo(uv, vec2(34.0, 106.0), M, 0.5, id, f) + (fbm(uv, vec2(180.0), 2) - 0.5) * 0.008;
@@ -99,15 +203,15 @@ const RECETAS = {
     h = macro * 0.004 + fino * 0.0016 - poro * 0.002;
     col = mix(S(196., 184., 164.), S(226., 217., 200.), macro) * (0.88 + 0.16 * fino) * (1.0 - poro * 0.3); ru = 0.8 + 0.16 * fino;`,
   },
+  /** Hierro forjado con capas de pintura: solo es metal donde la raya la ha levantado, y el óxido nace en sus bordes. */
   forja: { metros: [0.5, 0.5], lado: 512, glsl: /* glsl */ `
-    float macro = fbm(uv, vec2(5.0), 6), fino = fbm(uv, vec2(50.0), 4);
-    float raya = smoothstep(0.8, 0.95, vn(uv * vec2(14.0, 420.0), vec2(14.0, 420.0))) * smoothstep(0.4, 0.7, fbm(uv + 0.2, vec2(7.0), 3));
-    float oxido = smoothstep(0.56, 0.72, macro + 0.16 * (fino - 0.5));
-    vec3 golpe = worley(uv, vec2(16.0));
-    h = golpe.x * 0.0007 + fino * 0.0003 * (1.0 + 4.0 * oxido) - raya * 0.0001;
-    col = mix(S(38., 38., 41.), S(58., 57., 59.), fino); col = mix(col, S(118., 114., 110.), raya * 0.5);
-    col = mix(col, mix(S(104., 52., 26.), S(150., 84., 42.), fino), oxido * 0.75);
-    me = mix(0.92, 0.15, oxido); ru = mix(0.4 + 0.25 * fino, 0.92, oxido) - raya * 0.1;`,
+    float macro = fbm(uv, vec2(5.0), 6), fino = fbm(uv, vec2(50.0), 4), brocha = fbm(uv, vec2(60.0, 5.0), 3); vec3 golpe = worley(uv, vec2(16.0));
+    float raya = smoothstep(0.84, 0.95, vn(uv * vec2(14.0, 380.0), vec2(14.0, 380.0))) * smoothstep(0.5, 0.72, fbm(uv + 0.2, vec2(7.0), 3));
+    float salto = macro + 0.2 * (fino - 0.5), oxido = smoothstep(0.655, 0.7, salto), burbuja = smoothstep(0.6, 0.655, salto) - oxido;
+    h = golpe.x * 0.0006 + brocha * 0.00012 + burbuja * 0.00022 - oxido * 0.0003 + oxido * fino * 0.0005 - raya * 0.0001;
+    col = mix(S(33., 35., 39.), S(48., 50., 54.), brocha * 0.6 + fino * 0.4); col = mix(col, S(128., 125., 121.), raya * 0.7);
+    col = mix(col, mix(S(84., 48., 30.), S(124., 76., 46.), fino), oxido * 0.7);
+    me = raya * 0.85 * (1.0 - oxido); ru = mix(0.4 + 0.2 * fino + 0.08 * brocha, 0.9, oxido) - raya * 0.08;`,
   },
   losas: { metros: [3, 2.5], glsl: /* glsl */ `
     vec2 id, f; float d = aparejo(uv, vec2(4.0, 5.0), M, 0.5, id, f); d += (fbm(uv, vec2(50.0), 3) - 0.5) * 0.007;

@@ -37,7 +37,7 @@ GRUPOS = {
 # material -> (textura base, tipo de envejecido, tinte)
 MATERIALES = {
     "granito": ("granito", "muro", (1, 1, 1)), "sillar": ("sillar", "muro", (1, 1, 1)),
-    "ladrillo": ("ladrillo", "muro", (1, 1, 1)), "moldura": ("cal", "muro", (1, 1, 1)),
+    "ladrillo": ("ladrillo", "muro", (1, 1, 1)), "moldura": ("caliza", "muro", (1, 1, 1)),
     "revoco": ("revoco", "muro", (1, 1, 1)), "teja": ("arcilla", "teja", (1, 1, 1)),
     "losas": ("losas", "suelo", (1, 1, 1)), "adoquin": ("adoquin", "suelo", (1, 1, 1)),
     "bordillo": ("cal", "suelo", (0.376, 0.361, 0.337)),
@@ -230,7 +230,7 @@ def testigo(nombre):
         azar = N.n("ShaderNodeNewGeometry").outputs["Random Per Island"]
         cierre = N.n("ShaderNodeEmission", {"Color": (1, 0.55, 0.24, 1), "Strength": N.op("MULTIPLY", N.rampa(azar, 0.2, 0.9), 0.9)})
     else:
-        color = {"rojo": (0.58, 0.01, 0.005, 1), "plastico": (0.6, 0.6, 0.55, 1)}.get(nombre, (0.06, 0.06, 0.06, 1))
+        color = {"rojo": (0.58, 0.01, 0.005, 1), "plastico": (0.6, 0.6, 0.55, 1), "ceramica": (0.5, 0.4, 0.28, 1), "cenefa": (0.45, 0.38, 0.28, 1)}.get(nombre, (0.06, 0.06, 0.06, 1))
         cierre = N.n("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": 0.5})
     N.a.links.new(cierre.outputs[0], N.n("ShaderNodeOutputMaterial").inputs[0])
     return mat
@@ -261,7 +261,7 @@ def desplegar(grupo, nombres):
     for f in o.data.polygons:
         n, c = f.normal, f.center
         f.select = {
-            "fachada": n.y > 0.9 and 0.2 < c.y < 0.6 and f.area > 0.05 and nombres_mat[f.material_index] in ("ladrillo", "granito"),
+            "fachada": n.y > 0.9 and 0.2 < c.y < 0.6 and f.area > 0.05 and nombres_mat[f.material_index] == "granito",
             "firme": n.z < -0.9,
             "subsuelo": (n.z < -0.9 and c.z < -4.6) or (n.z > 0.9 and c.z > -0.35),
         }.get(grupo, False)
