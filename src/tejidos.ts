@@ -1,7 +1,7 @@
 // Tejidos de la ropa: algodón, nailon, denim, lona y borrego, más lo que va cosido o impreso encima.
 // El dibujo de la fibra sale de `proceduralTextures.ts`; aquí se decide cómo responde a la luz.
 import * as THREE from 'three';
-import { bajoTecho, brisa, pbr, piel } from './materials';
+import { bajoTecho, pbr, piel } from './materials';
 import { superficie, type Superficie } from './proceduralTextures';
 
 type Fis = THREE.MeshPhysicalMaterialParameters;
@@ -55,8 +55,10 @@ type Tela = keyof typeof TELAS;
 
 function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
   const { arruga, color } = TELAS[cual], m = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, fog: false, ...p });
+  m.userData.realce = { value: 0 }; // prenda elegida: sube con suavidad al abrir su ficha
   m.onBeforeCompile = (s) => {
     bajoTecho(s);
+    s.uniforms.uRealce = m.userData.realce;
     const { normalMap, roughnessMap } = superficie('arrugas');
     Object.assign(s.uniforms, { tArrugas: { value: normalMap }, tVeta: { value: roughnessMap } });
     if (tinta) Object.assign(s.uniforms, { tTinta: { value: tinta.mascara }, uTinta: { value: new THREE.Color(tinta.color) } });
@@ -69,7 +71,7 @@ function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
         #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vCostura; varying vec2 vTela, vArruga, vTinta; uniform sampler2D tArrugas, tVeta;
+        varying vec4 vCostura; varying vec2 vTela, vArruga, vTinta; uniform sampler2D tArrugas, tVeta; uniform float uRealce;
         ${tinta ? 'uniform sampler2D tTinta; uniform vec3 uTinta;' : ''}`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         vec4 orm = texelRoughness, veta = texture2D(tVeta, vArruga);
@@ -101,7 +103,8 @@ function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
           #ifdef USE_SHEEN
             outgoingLight -= (1.0 - llega) * (sheenSpecularIndirect + 0.5 * sheenSpecularDirect);
           #endif
-          outgoingLight = max(outgoingLight, 0.0);
+          outgoingLight = max(outgoingLight, 0.0) * (1.0 + 0.16 * uRealce);
+          outgoingLight += uRealce * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * (0.05 + 0.5 * diffuseColor.rgb);
         }
         #include <opaque_fragment>`);
   };
@@ -146,21 +149,6 @@ export const aplique = {
   /** Etiqueta tejida en telar, plana y satinada. */
   etiqueta: (p: Fis) => encima({ roughness: 0.62, bumpScale: 1.6, sheen: 0.3, sheenRoughness: 0.5, sheenColor: '#ffffff', ...p }),
 };
-
-/** Ropa colgada: el bajo se mece unos milímetros y cada percha lleva su compás. La percha está en el origen de la prenda. */
-export function mecer<T extends THREE.Material>(m: T): T {
-  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => {
-    antes(s, r);
-    s.uniforms.uBrisa = brisa;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBrisa;')
-      .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        float fase = instanceMatrix[3].x * 5.0 + instanceMatrix[3].z * 7.0;
-        transformed.z -= 0.014 * min(position.y, 0.0) * (sin(uBrisa * 0.8 + fase) + 0.4 * sin(uBrisa * 1.7 + fase * 2.0 + position.x * 4.0));`);
-  };
-  m.customProgramCacheKey = () => `${clave}mecida`;
-  return m;
-}
 
 // Las prendas llevan dos juegos de UV: el 0 proyecta el estampado y el 1 sigue el hilo del tejido
 for (const t of ['punto', 'nailon', 'lona', 'denim', 'borrego'] satisfies Superficie[]) {

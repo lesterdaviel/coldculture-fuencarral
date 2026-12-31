@@ -34,6 +34,8 @@ export class Recorrido {
   progreso = 0;
   meta = 0;
   prenda: Expuesta | null = null;
+  /** La que se está inspeccionando: deja de serlo al cerrar la ficha, sin esperar a que vuelva la cámara. */
+  elegida: Expuesta | null = null;
 
   // Órbita exterior (radianes y -1..1) y mirada interior (-1..1): valor pedido y valor suavizado
   private orbita = { giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
@@ -75,6 +77,8 @@ export class Recorrido {
     this.escuchar();
   }
 
+  /** Giro que pide el usuario al arrastrar, de -1 a 1. */
+  get mando() { return this.vista.x; }
   get dentro() { return this.progreso >= HITO.umbral; }
   get quieto() { return Math.abs(this.meta - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
@@ -132,7 +136,7 @@ export class Recorrido {
   /* ---------- Prendas ---------- */
 
   private medidas(e: Expuesta) {
-    const t = this.cajaP.setFromObject(e.malla).getSize(this.posP);
+    const t = this.cajaP.copy(e.caja).getSize(this.posP);
     return { alto: t.y, ancho: Math.max(t.x, t.z), vista: e.vista };
   }
 
@@ -140,13 +144,14 @@ export class Recorrido {
   elegir(e: Expuesta, alLlegar: () => void) {
     this.tomar();
     this.meta = this.progreso;
-    this.prenda = e;
+    this.prenda = this.elegida = e;
     Object.assign(this.encP, this.medidas(e));
     this.cajaP.getCenter(this.encP.centro);
     this.vista.xMeta = this.vista.yMeta = 0;
     gsap.to(this.foco, { k: 1, duration: calma.matches ? 0.01 : 1.1, ease: 'power2.inOut', overwrite: true, onComplete: alLlegar });
   }
   soltar() {
+    this.elegida = null;
     this.encuadrar(0, 0);
     this.vista.xMeta = this.vista.yMeta = 0;
     gsap.to(this.foco, { k: 0, duration: calma.matches ? 0.01 : 0.9, ease: 'power2.inOut', overwrite: true, onComplete: () => { this.prenda = null; } });

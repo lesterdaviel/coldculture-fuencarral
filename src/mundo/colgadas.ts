@@ -21,6 +21,36 @@ export const COLGADA = vacias<EnBarra>([...EN_BARRA, 'jersey']);
 export const GROSOR = Object.fromEntries([...EN_BARRA, 'jersey'].map((k) => [k, 0.05])) as Record<EnBarra, number>;
 /** Cremalleras, ojales, botones y remaches de cada corte. */
 export const HERRAJE = vacias<Suelta | EnBarra>([...SUELTAS, ...EN_BARRA, 'jersey']);
+/**
+ * Cómo se mueve cada corte. `aire`: metros que oscila el bajo sin que nadie lo toque. `pendulo` y `freno`: la percha. `tela`, `roce` y `radio`:
+ * la huella del cursor. Frecuencias en rad/s, amortiguación de 0 a 1 y masa en kilos.
+ */
+export interface Fibra { masa: number; aire: number; suelto: number; pendulo: number; freno: number; tela: number; roce: number; radio: number }
+const CAMISETA: Fibra = { masa: 0.25, aire: 0.0105, suelto: 1, pendulo: 4.5, freno: 0.16, tela: 10, roce: 0.4, radio: 0.11 };
+const FELPA: Fibra = { masa: 0.7, aire: 0.0044, suelto: 0.3, pendulo: 4.4, freno: 0.2, tela: 9, roce: 0.5, radio: 0.14 };
+const PLUMAS: Fibra = { masa: 0.6, aire: 0.0032, suelto: 0, pendulo: 4.4, freno: 0.24, tela: 13, roce: 0.45, radio: 0.24 };
+const VAQUERO: Fibra = { masa: 0.85, aire: 0.0024, suelto: 0.5, pendulo: 3.8, freno: 0.32, tela: 8, roce: 0.75, radio: 0.17 };
+export const FIBRA: Record<Suelta | EnBarra, Fibra> = {
+  camiseta: CAMISETA, camisetaB: CAMISETA, hoodie: FELPA, hoodieB: FELPA, hoodieC: FELPA, sudadera: FELPA, jersey: FELPA, puffer: PLUMAS, pufferB: PLUMAS, vaquero: VAQUERO, vaqueroB: VAQUERO,
+};
+
+const tramo = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * Máscaras de movimiento por vértice: bajo, manga, borde suelto y amplitud de la tela. Salen solo de la posición, así que lo que va cosido
+ * encima (cremallera, remaches, bordado) recibe exactamente el mismo movimiento que la tela que pisa.
+ */
+export function pesar(g: THREE.BufferGeometry, k: Suelta | EnBarra) {
+  const p = g.attributes.position, peso = new Uint8Array(p.count * 4), pantalon = k.startsWith('vaquero'), corta = k.startsWith('camiseta'), { aire, suelto } = FIBRA[k];
+  const [y0, largo] = pantalon ? [0.05, 1.08] : [0.1, corta ? 0.75 : 0.68];
+  for (let i = 0; i < p.count; i++) {
+    const y = -p.getY(i), x = Math.abs(p.getX(i));
+    const bajo = Math.min(1, Math.max(0, (y - y0) / (largo - y0)) ** 1.6), manga = pantalon ? 0 : tramo(0.26, 0.37, x) * (corta ? tramo(0.08, 0.3, y) : tramo(0.12, 0.6, y));
+    const borde = suelto * Math.max(tramo(largo - 0.16, largo, y), corta ? 0.6 * tramo(0.3, 0.38, x) * tramo(0.12, 0.25, y) : 0);
+    peso.set([bajo * 255, manga * 255, borde * 255, (aire / 0.02) * 255], i * 4);
+  }
+  return g.setAttribute('peso', new THREE.BufferAttribute(peso, 4, true));
+}
+
 /** De cada geometría, la que la sustituye de lejos. */
 export const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
 
@@ -67,12 +97,12 @@ export async function cargarRopa() {
   try {
     const { scene } = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}modelos/prendas.glb`);
     const de = (n: string) => (scene.getObjectByName(n) as THREE.Mesh).geometry;
-    const metal = (k: Suelta | EnBarra, de_: string = k) => { if (scene.getObjectByName(`${de_}_m`)) lejanas.set(HERRAJE[k] = de(`${de_}_m`), nada()); };
-    for (const k of SUELTAS) { lejanas.set(SUELTA[k] = vestir(de(`${k}_0`), false), vestir(de(`${k}_2`), false)); metal(k); }
+    const metal = (k: Suelta | EnBarra, de_: string = k) => { if (scene.getObjectByName(`${de_}_m`)) lejanas.set(HERRAJE[k] = pesar(de(`${de_}_m`), k), nada()); };
+    for (const k of SUELTAS) { lejanas.set(SUELTA[k] = pesar(vestir(de(`${k}_0`), false), k), pesar(vestir(de(`${k}_2`), false), k)); metal(k); }
     const barra = (k: EnBarra, origen: string, escala = 1) => {
-      const denim = k.startsWith('vaquero'), g = COLGADA[k] = vestir(de(`${origen}_1`), denim, escala), { min, max } = (g.computeBoundingBox(), g.boundingBox!);
+      const denim = k.startsWith('vaquero'), g = COLGADA[k] = pesar(vestir(de(`${origen}_1`), denim, escala), k), { min, max } = (g.computeBoundingBox(), g.boundingBox!);
       GROSOR[k] = Math.max(-min.z, max.z);
-      lejanas.set(g, vestir(de(`${origen}_2`), denim, escala));
+      lejanas.set(g, pesar(vestir(de(`${origen}_2`), denim, escala), k));
       metal(k, origen);
     };
     for (const k of EN_BARRA) barra(k, k);
