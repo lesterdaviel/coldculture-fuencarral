@@ -251,7 +251,7 @@ export const int = sinCalle({
   aro: std({ color: '#131415', roughness: 0.55, side: THREE.DoubleSide, fog: false }),
   soporte: std({ color: '#060607', roughness: 0.42, metalness: 0.5, fog: false }),
   cable: std({ color: '#0a0a0b', roughness: 0.35, fog: false }),
-  rotulo: std({ color: '#d11a12', roughness: 0.5, fog: false }),
+  rotulo: fis({ color: '#a5080f', roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.16, fog: false }),
   rojoMate: std({ ...piel('cal', 0.6), color: '#7d0f0b', fog: false }),
   blanco: std({ ...piel('microcemento'), color: '#e9e6de', roughness: 1.7, fog: false }),
   columna: fis({ ...piel('microcemento'), color: '#dcd6cf', roughness: 1.1, clearcoat: 0.3, clearcoatRoughness: 0.3, fog: false }),
@@ -264,8 +264,10 @@ export const int = sinCalle({
   negro: std({ ...piel('goma'), color: '#0d0d0e', roughness: 0.9, fog: false }),
   goma: std({ ...pbr('goma', 1.4), side: THREE.DoubleSide, fog: false }),
   carbono: fis({ ...pbr('carbono', 1.2), side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.25, fog: false }),
-  hormigon: std({ ...pbr('hormigon', 1.2), fog: false }),
-  cemento: std({ ...pbr('hormigon'), color: '#c9c7c3', roughness: 0.85, fog: false }),
+  hormigon: std({ ...pbr('encofrado', 1.1), fog: false }),
+  perfil: std({ color: '#d2d4d7', roughness: 0.3, metalness: 1, fog: false }),
+  aceroOscuro: fis({ ...metal('cepillado', 0.6), color: '#6a6c70', metalness: 0.95, anisotropy: 0.5, fog: false }),
+  cemento: std({ ...pbr('encofrado'), color: '#c9c7c3', roughness: 0.85, fog: false }),
   microcemento: fis({ ...pbr('microcemento'), roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.16, fog: false }),
 });
 
@@ -305,15 +307,45 @@ int.fundicion.onBeforeCompile = (s, r) => {
 };
 int.fundicion.customProgramCacheKey = () => 'fundicion';
 
+// Hormigón: cada tablero fraguó a su tono y hay aguas verticales de varios metros, así que la textura repetida no se nota
+const interior = int.hormigon.onBeforeCompile;
+int.hormigon.onBeforeCompile = (s, r) => {
+  interior(s, r);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${RUIDO_GLSL}`).replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+    vec3 pH = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition); float aH = pH.x + pH.z;
+    diffuseColor.rgb *= 0.74 + 0.36 * fbm(vec2(aH * 0.13, pH.y * 0.02), vec2(64.0), 5) + 0.16 * fbm(vec2(aH, pH.y) * 0.03, vec2(64.0), 4) + 0.05 * h21(vec2(floor(aH / 1.25) + 40.0, 3.0));`)
+    .replace('#include <opaque_fragment>', 'outgoingLight = mix(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.035, 1.0, 0.95), outgoingLight, 0.3);\n#include <opaque_fragment>');
+};
+int.hormigon.customProgramCacheKey = () => 'encofrado';
+
+// Acero del expositor: las luces de la sala roja no llevan sombra y lo teñían de rosa a través de la pared
+int.perfil.onBeforeCompile = (s, r) => {
+  interior(s, r);
+  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), outgoingLight, 0.12);\n#include <opaque_fragment>');
+};
+int.perfil.customProgramCacheKey = () => 'perfil';
+int.aceroOscuro.onBeforeCompile = int.perfil.onBeforeCompile;
+int.aceroOscuro.customProgramCacheKey = int.perfil.customProgramCacheKey;
+
 const tejido = (p: Fis) => { const m = fis(p); m.onBeforeCompile = (s) => bajoTecho(s); m.customProgramCacheKey = () => 'tejido'; return m; };
 /** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
 export const tela = {
   punto: (p: Fis = {}) => tejido({ ...piel('punto', 0.9), sheen: 0.55, sheenRoughness: 0.55, sheenColor: '#ffffff', side: THREE.DoubleSide, fog: false, ...p }),
   nailon: (p: Fis = {}) => tejido({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
+  denim: (p: Fis = {}) => tejido({ ...pbr('denim', 1.1), sheen: 0.12, sheenRoughness: 0.8, side: THREE.DoubleSide, fog: false, ...p }),
+  borrego: (p: Fis = {}) => tejido({ ...pbr('borrego', 1.3), sheen: 0.7, sheenRoughness: 0.75, side: THREE.DoubleSide, fog: false, ...p }),
   lona: (p: Fis = {}) => tejido({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
 };
+/** Suma al relieve del tejido el de la tela arrugada, desplazado en cada prenda para que no se repita. */
+export function arrugar(s: THREE.WebGLProgramParametersWithUniforms, fuerza: number, desfase = '0.0') {
+  s.uniforms.tArrugas = { value: superficie('arrugas').normalMap };
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vArruga;')
+    .replace('#include <uv_vertex>', `#include <uv_vertex>\nvArruga = uv1 / 0.7 + ${desfase};`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vArruga;\nuniform sampler2D tArrugas;')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3((texture2D(tArrugas, vArruga).xy * 2.0 - 1.0) * ${fuerza.toFixed(2)}, 0.0));`);
+}
 /** Ropa colgada: el bajo se mece unos milímetros y cada percha lleva su compás. La percha está en el origen de la prenda. */
-export function mecer<T extends THREE.Material>(m: T): T {
+export function mecer<T extends THREE.Material>(m: T, arruga = 0): T {
   m.onBeforeCompile = (s) => {
     bajoTecho(s);
     s.uniforms.uBrisa = brisa;
@@ -321,12 +353,14 @@ export function mecer<T extends THREE.Material>(m: T): T {
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         float fase = instanceMatrix[3].x * 5.0 + instanceMatrix[3].z * 7.0;
         transformed.z -= 0.014 * min(position.y, 0.0) * (sin(uBrisa * 0.8 + fase) + 0.4 * sin(uBrisa * 1.7 + fase * 2.0 + position.x * 4.0));`);
+    if (arruga) arrugar(s, arruga, 'instanceMatrix[3].x * 3.7');
   };
-  m.customProgramCacheKey = () => 'mecida';
+  m.customProgramCacheKey = () => `mecida${arruga}`;
   return m;
 }
 // Las prendas llevan dos juegos de UV: el 0 proyecta el estampado y el 1 sigue el hilo del tejido
-for (const t of ['punto', 'nailon', 'lona'] as const) {
+for (const t of ['punto', 'nailon', 'lona', 'denim', 'borrego'] as const) {
   const m = superficie(t);
   m.normalMap.channel = m.roughnessMap.channel = 1;
+  if (t === 'denim' || t === 'borrego') m.map.channel = 1; // pedir el color de las demás obligaría a hornearlo
 }

@@ -259,6 +259,16 @@ const RECETAS = {
     col *= 1.0 - poro * 0.5 - hueco * 0.82 - aro * 0.1; col *= mix(0.5, 1.0, junta);
     ru = 0.7 + 0.2 * fino + 0.1 * poro - churro * 0.12;`,
   },
+  /** Hormigón visto del interior: vetas verticales del encofrado, poro fino y una junta discreta cada 1,25 m. */
+  encofrado: { metros: [1.25, 1.95], glsl: /* glsl */ `
+    float junta = smoothstep(0.0008, 0.0035, min(uv.x, 1.0 - uv.x) * M.x);
+    float macro = fbm(uv, vec2(3.0, 2.0), 5), veta = fbm(uv + 0.02 * fbm(uv, vec2(4.0), 2), vec2(26.0, 3.0), 5), fina = fbm(uv, vec2(210.0, 24.0), 3), grano = fbm(uv, vec2(170.0, 265.0), 3);
+    vec3 b = worley(uv, vec2(64.0, 100.0)); float poro = smoothstep(0.16, 0.06, b.x) * step(0.94, b.z), nube = fbm(uv + 0.37, vec2(9.0, 12.0), 5);
+    h = 0.004 + macro * 0.0016 + veta * 0.0004 + nube * 0.0005 + fina * 0.00012 + grano * 0.00025 - (1.0 - junta) * 0.0022 - poro * 0.0014;
+    col = mix(S(112., 111., 108.), S(160., 159., 155.), 0.26 * veta + 0.3 * macro + 0.3 * nube + 0.14 * fina) * (0.9 + 0.18 * grano);
+    col *= (1.0 - poro * 0.35) * mix(0.68, 1.0, junta);
+    ru = 0.46 + 0.22 * fina + 0.14 * macro + 0.08 * poro;`,
+  },
   microcemento: { metros: [3, 3], glsl: /* glsl */ `
     vec2 w = vec2(fbm(uv, vec2(4.0), 4), fbm(uv + 0.31, vec2(4.0), 4)) - 0.5;
     float llana = fbm(uv + w * 0.22, vec2(5.0, 14.0), 6), macro = fbm(uv, vec2(3.0), 5), fino = fbm(uv, vec2(130.0), 3);
@@ -289,6 +299,24 @@ const RECETAS = {
     vec2 p = uv * vec2(14.0, 18.0); float c = floor(p.x), lado = step(0.5, fract(p.x)); float x = fract(p.x) * 2.0 - lado;
     float y = fract(p.y + (lado > 0.5 ? x : 1.0 - x) * 0.8); float lazo = sin(x * 3.14159) * pow(sin(y * 3.14159), 0.55);
     float pelo = fbm(uv, vec2(60.0), 3); h = lazo * 0.0004 + pelo * 0.00024; col = vec3(0.7 + 0.3 * lazo) * (0.88 + 0.2 * pelo); ru = 0.88 + 0.1 * pelo;`,
+  },
+  /** Sarga: cordoncillo en diagonal con la trama clara asomando y algún hilo más grueso. */
+  denim: { metros: [0.06, 0.06], lado: 512, glsl: /* glsl */ `
+    float d = fract((uv.x + uv.y) * 26.0), hilo = sin(d * 3.14159), grueso = vn(uv * vec2(60.0, 5.0), vec2(60.0, 5.0)), pelo = fbm(uv, vec2(90.0), 2);
+    float trama = smoothstep(0.3, 0.08, d) * step(0.5, fract(uv.x * 52.0));
+    h = hilo * 0.00036 + grueso * 0.0002 + pelo * 0.0001; col = vec3(0.6 + 0.26 * hilo) * (0.82 + 0.3 * grueso) + trama * 0.2; ru = 0.86 + 0.1 * pelo;`,
+  },
+  /** Tela arrugada a gran escala: quiebros largos y finos, sobre todo en diagonal. Se suma al tejido. */
+  arrugas: { metros: [0.7, 0.7], glsl: /* glsl */ `
+    vec2 w = vec2(fbm(uv, vec2(3.0), 4), fbm(uv + 0.41, vec2(3.0), 4)) - 0.5, q = uv + w * 0.34;
+    float a = 1.0 - abs(2.0 * vn(vec2(q.x + q.y, q.y) * vec2(5.0, 6.0), vec2(5.0, 6.0)) - 1.0), b = 1.0 - abs(2.0 * vn(vec2(q.x, q.y - q.x) * vec2(7.0, 11.0) + 0.5, vec2(7.0, 11.0)) - 1.0);
+    float c = 1.0 - abs(2.0 * vn((uv + w * 0.2) * vec2(17.0, 21.0), vec2(17.0, 21.0)) - 1.0);
+    h = 0.010 * a * a * a + 0.0065 * b * b * b * smoothstep(0.3, 0.6, fbm(uv + 0.7, vec2(4.0), 3)) + 0.0016 * c * c + 0.001 * fbm(uv, vec2(40.0), 3);`,
+  },
+  /** Borrego: rizos apretados de unos 6 mm. */
+  borrego: { metros: [0.15, 0.15], lado: 512, glsl: /* glsl */ `
+    vec2 q = uv + 0.012 * (vec2(fbm(uv, vec2(14.0), 2), fbm(uv + 0.4, vec2(14.0), 2)) - 0.5); vec3 w = worley(q, vec2(24.0)); float rizo = 1.0 - smoothstep(0.0, 0.75, w.x), pelo = fbm(uv, vec2(80.0), 3);
+    h = rizo * 0.0034 + pelo * 0.0008; col = vec3(0.4 + 0.7 * rizo) * (0.75 + 0.4 * pelo); ru = 0.92;`,
   },
   nailon: { metros: [0.05, 0.05], lado: 512, glsl: /* glsl */ `
     vec2 p = uv * 34.0, i = floor(p), f = fract(p); float s = mod(i.x + i.y, 2.0);

@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { tela } from '../materials';
+import { arrugar, tela } from '../materials';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { malla } from '../recursos';
+import { COLGADA, COLGADA_LEJOS, type Corte3D } from './colgadas';
 
 export interface Producto {
   id: string; nombre: string; tipo: Tipo; precio: number; estado: string; descripcion: string;
@@ -198,7 +199,8 @@ const coser = (d: number): Record<Tipo, THREE.BufferGeometry> => {
   detalle = d;
   return { camiseta: geometriaCamiseta(), hoodie: geometriaHoodie(), puffer: geometriaPuffer(), gorra: geometriaGorra() };
 };
-const GEOMETRIA = coser(1);
+/** El plumífero con ficha cuelga de canto en el fondo: usa el corte a tamaño real de la ropa colgada. */
+const GEOMETRIA = { ...coser(1), puffer: COLGADA.puffer };
 export const RELLENO = coser(0.3);
 const LEJANA = coser(0.12);
 
@@ -233,6 +235,7 @@ export const PERCHA = doblarPercha(1);
 
 const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>([[DOBLADA, doblar(0.12)], [PERCHA, doblarPercha(0.12)]]);
 for (const t of Object.keys(LEJANA) as Tipo[]) lejanas.set(GEOMETRIA[t], LEJANA[t]).set(RELLENO[t], LEJANA[t]);
+for (const t of Object.keys(COLGADA) as Corte3D[]) lejanas.set(COLGADA[t], COLGADA_LEJOS[t]);
 
 /** Dos niveles de detalle para toda la ropa de un grupo: de lejos, cada prenda ocupa unos pocos píxeles. */
 export function niveles(grupo: THREE.Object3D) {
@@ -296,7 +299,7 @@ function estampado({ color, tinta, grafico }: Producto) {
 const BORDADO: Record<Tipo, { p: [number, number, number]; g: [number, number]; w: number }> = {
   camiseta: { p: [0.17, -0.68, 0.1], g: [0, 0], w: 0.075 },
   hoodie: { p: [0.36, -0.42, 0.1], g: [0, 0], w: 0.07 },
-  puffer: { p: [0.13, -0.2, 0.16], g: [0, 0], w: 0.1 },
+  puffer: { p: [0.13, -0.225, 0.13], g: [0, 0], w: 0.1 },
   gorra: { p: [0, 0.052, 0.1], g: [-0.35, 0], w: 0.1 },
 };
 
@@ -319,9 +322,10 @@ function bordar(o: THREE.Mesh, p: Producto) {
 }
 
 export function crearPrenda(p: Producto) {
-  const mat = p.tipo === 'puffer' ? tela.nailon({ color: p.color })
+  const mat = p.tipo === 'puffer' ? tela.nailon({ color: p.color, vertexColors: true, roughness: 0.7, clearcoat: 0.65, clearcoatRoughness: 0.24 })
     : p.tipo === 'gorra' ? tela.lona({ color: p.color })
       : tela.punto({ map: estampado(p) });
+  if (p.tipo === 'puffer') { const base = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { base(s, r); arrugar(s, 0.36); }; mat.customProgramCacheKey = () => 'plumas'; }
   const o = malla(GEOMETRIA[p.tipo], mat);
   o.name = p.id;
   bordar(o, p);

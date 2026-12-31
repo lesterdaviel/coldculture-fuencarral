@@ -5,10 +5,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
 import { int, mecer, tela } from '../materials';
-import { RUIDO_GLSL, azar, texturaLogo } from '../proceduralTextures';
+import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
+import { GANCHO, HOMBROS } from './colgadas';
+import { PLUMIFERO, expositor } from './fondo';
 import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
 import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
@@ -40,7 +42,8 @@ const SITIOS: Record<string, Sitio> = {
   'perchero-2': { pos: [2.9, 1.81, -7.7], giro: -Math.PI / 2, vista: [1.1, 1.59, -7.9] },
   'perchero-3': { pos: [-2.9, 1.81, -10.4], giro: Math.PI / 2, vista: [-1.1, 1.59, -10.4] },
   'banco': { pos: [0, 0.99, -8.62], giro: 0.35, vista: [0.25, 1.45, -7.45] },
-  'fondo': { pos: [-1.75, 1.66, -16.05], giro: 0, vista: [-1.75, 1.5, -14.25] },
+  // Se mira algo desde la izquierda, sin que las prendas vecinas lo tapen
+  'fondo': { pos: [PLUMIFERO.x, PLUMIFERO.y, Z_FIN + PLUMIFERO.vuelo], giro: PLUMIFERO.giro, vista: [-0.7, 1.5, -14.3] },
 };
 
 export function crearTienda(colisiones: Caja[]) {
@@ -236,36 +239,17 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(caja(X * 2 - 1, 0.6, 0.4, int.hormigon, 0, TECHO - 0.6, Z_HORMIGON));
   solido(-X, -X + 0.5, Z_HORMIGON - 0.2, Z_HORMIGON + 0.2, 4);
   solido(X - 0.5, X, Z_HORMIGON - 0.2, Z_HORMIGON + 0.2, 4);
-  const lineas = new Barras();
-  for (const x of [-2.5, 0, 2.5]) lineas.barra([x, 3.6, -12.6], [x, 3.6, -16.2], 0.05);
-  lineas.barra([-X + 0.03, 0.05, -12.3], [-X + 0.03, 0.05, Z_FIN], 0.03).barra([X - 0.03, 0.05, -12.3], [X - 0.03, 0.05, Z_FIN], 0.03);
-  const lineal = lineas.crear(new THREE.MeshBasicMaterial({ color: new THREE.Color('#e9f1ff').multiplyScalar(3), fog: false }));
-  lineal.castShadow = lineal.receiveShadow = false;
-  raiz.add(lineal);
+  expositor(raiz, Z_FIN, TECHO);
+  solido(-3.45, 1.55, Z_FIN, Z_FIN + 0.8, 2, false);
 
   // Mesa de cemento
   raiz.add(caja(1.7, 0.16, 1.1, int.cemento, 0.5, 0.66, -14.2));
   for (const x of [-0.2, 1.2]) raiz.add(caja(0.18, 0.66, 1.0, int.cemento, x, 0, -14.2));
   solido(-0.35, 1.35, -14.75, -13.65, 0.85);
 
-  // Balda perimetral con cajas y barra del fondo
-  for (const y of [0.75, 1.35, 1.95]) raiz.add(caja(0.42, 0.05, 3, int.acero, X - 0.22, y, -14.4));
-  solido(X - 0.45, X, -15.95, -12.9, 2, false);
-  rail.barra([-3.5, 1.86, -16.25], [1.1, 1.86, -16.25], 0.03);
-  for (const x of [-3.4, -1.1, 1.05]) rail.barra([x, 0, -16.25], [x, 1.86, -16.25], 0.03);
-  rail.barra([-1.75, 1.8, -16.25], [-1.75, 1.8, -16.02], 0.018);
-  for (let i = 0; i < 9; i++) colgar(-3.25 + i * 0.105, 1.74, -16.25, PI2, uno(GAMA));
-  for (let i = 0; i < 22; i++) colgar(-1.18 + i * 0.1, 1.74, -16.25, PI2, uno(GAMA));
-  solido(-3.6, 1.2, -16.6, -15.8, 2, false);
   raiz.add(rail.crear(int.cromo, true));
-
-  // Rótulo rojo interior
-  const cartel = malla(new RoundedBoxGeometry(3.3, 0.62, 0.12, 4, 0.04), int.rotulo, -0.6, 2.75, Z_FIN + 0.1);
-  const logo = malla(new THREE.PlaneGeometry(3, 0.56), new THREE.MeshBasicMaterial({
-    map: texturaLogo('#ffffff'), transparent: true, depthWrite: false, fog: false, color: new THREE.Color(1.7, 1.7, 1.7),
-  }), -0.6, 2.75, Z_FIN + 0.17);
-  logo.castShadow = logo.receiveShadow = false;
-  raiz.add(cartel, logo);
+  // La barra del fondo sorteaba 31 prendas: se consumen esos números para que las pilas del banco conserven sus colores
+  for (let i = 0; i < 31; i++) { r(); for (let k = r() < 0.86 ? 4 : 3; k > 0; k--) r(); }
 
   // Prendas dobladas sobre banco, mesa y baldas
   const dobladas: THREE.Matrix4[] = [], tintes: string[] = [];
@@ -274,7 +258,6 @@ export function crearTienda(colisiones: Caja[]) {
   };
   pila(-0.22, 0.9, -9.4, 3); pila(0.24, 0.9, -9.4, 2); pila(0, 0.9, -10.1, 4);
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
-  for (const y of [0.8, 1.4, 2]) for (const z of [-13.3, -13.85, -14.4, -14.95, -15.5]) pila(X - 0.24, y, z, 1 + Math.floor(r() * 4), PI2);
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
   for (const t of ['camiseta', 'hoodie', 'puffer'] as const)
@@ -289,7 +272,8 @@ export function crearTienda(colisiones: Caja[]) {
     prenda.position.set(...sitio.pos);
     prenda.rotation.y = sitio.giro;
     const gorra = producto.tipo === 'gorra';
-    if (/perchero|fondo/.test(producto.lugar)) prenda.add(malla(PERCHA, int.soporte, 0, 0.015, 0));
+    if (/perchero/.test(producto.lugar)) prenda.add(malla(PERCHA, int.soporte, 0, 0.015, 0));
+    if (producto.lugar === 'fondo') prenda.add(malla(HOMBROS, int.soporte), malla(GANCHO, int.perfil));
     if (gorra) {
       prenda.scale.setScalar(1.35);
       raiz.add(malla(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 24), int.cromo, sitio.pos[0], 0.95, sitio.pos[2]));
@@ -330,12 +314,15 @@ export function crearTienda(colisiones: Caja[]) {
   const luces = [
     area('#ffab95', 6.4, 5, 0, TECHO - 0.06, -3.15, 0.9, [0, 0, -3.15]),
     area('#fff4ec', 6.4, 5, 0, TECHO - 0.06, -9.2, 0.62, [0, 0, -9.2]),
-    area('#dbe8ff', 5.4, 3.8, 0, 3.58, -14.4, 1.25, [0, 0, -14.4]),
+    area('#fff6ec', 5.4, 3.8, 0, 3.58, -14.4, 0.75, [0, 0, -14.4]),
     area('#d8e2ea', 4.6, 2.4, -2.95, 1.7, muroZ, 0.7, [3, 1.5, muroZ]),
     foco('#ffd9c8', 20, 1.1, 3.8, -2.3, [-0.5, 0, -3.4], 1.12, true),
     foco('#fffaf5', 18, 0.15, 3.3, -9, [0, 0, -9.1], 1.18, true),
     foco('#fffaf5', 23, -0.9, 3.34, -9.15, [-3.35, 1.05, -9.15], 0.95, false),
     foco('#fffaf5', 23, 0.9, 3.34, -9.15, [3.35, 1.05, -9.15], 0.95, false),
+    // Expositor del fondo: un foco sobre la ropa y otro sobre las baldas, rasantes para que la sombra caiga en la pared y el suelo
+    foco('#fff5e8', 40, -1.7, 3.68, -14.55, [-1.05, 0.95, -16.3], 0.78, true),
+    foco('#fff5e8', 30, 0.95, 3.68, -14.55, [0.85, 1.05, -16.6], 0.6, true),
   ];
   // Raíl con proyectores
   const carril = new Barras();
