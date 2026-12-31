@@ -7,7 +7,7 @@ export const VELOCIDADES = [0.5, 1, 2, 4] as const;
 /** Segundos que tarda en pasar del día de la escena al de hoy, y al revés. */
 const PASO = 1.2;
 /** Lo que define un día; lo demás se deriva. */
-const DATOS = ['decl', 'ecuacion', 'huso', 'abre', 'cierra'] as const;
+const DATOS = ['decl', 'ecuacion', 'huso', 'abre', 'cierra', 'estudio'] as const;
 const ciclo = (h: number) => ((h % 24) + 24) % 24;
 
 export class Reloj {
@@ -27,7 +27,7 @@ export class Reloj {
   private ahora: () => number;
   private hoy: DiaSolar | null = null;
   private tramo = -1;
-  private viaje = { k: 1, hora: 0, decl: 0, ecuacion: 0, huso: 0, abre: 0, cierra: 0 };
+  private viaje = { k: 1, hora: 0, decl: 0, ecuacion: 0, huso: 0, abre: 0, cierra: 0, estudio: 0 };
 
   constructor(hora: number, base: DiaSolar, ahora: () => number = Date.now) {
     this.hora = hora; this.base = base; this.dia = { ...base }; this.ahora = ahora;

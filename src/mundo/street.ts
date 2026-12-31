@@ -101,15 +101,38 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   fundir(raiz, [medianera, corte, trasdos]);
 
   // La sección del local queda siempre abierta. La medianera no se dibuja, pero sigue dando sombra al interior
-  // Sombra ambiental bajo la peana: una mancha difusa que cae también sobre la tipografía
-  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(46, 54), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uFuerza: { value: 0.62 } },
-    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    // Distancia a la planta de la peana, 10,8 × 25 m
-    fragmentShader: 'uniform float uFuerza; varying vec2 vP; void main() { float d = length(max(abs(vP) - vec2(4.4, 11.5), 0.0)); float k = 1.0 - smoothstep(0.0, 8.5, d); gl_FragColor = vec4(0.0, 0.0, 0.0, uFuerza * k * k); }',
+  // Suelo del estudio, al nivel inferior real de la peana. No se ve: solo recibe la sombra de la luz principal, leída del mismo mapa
+  // que sombrea la maqueta, y el contacto. La penumbra se abre con la distancia, que es lo que hace una luz grande
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(84, 90).rotateX(-PI2), new THREE.ShaderMaterial({
+    name: 'suelo', transparent: true, depthWrite: false, lights: true, defines: { MUESTRAS: conModelo ? 40 : 20 },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uFuerza: { value: 1 }, uLuz: { value: 0 }, uDia: { value: 1 } },
+    vertexShader: 'varying vec3 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `uniform float uFuerza, uLuz, uDia; varying vec3 vP;
+      #if NUM_DIR_LIGHT_SHADOWS > 0
+        uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS]; uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+      #endif
+      void main() {
+        // Distancia a la planta de la peana, 11,4 × 25,3 m
+        float d = length(max(abs(vP.xz - vec2(0.03, -5.21)) - vec2(5.6, 12.55), 0.0)), s = 0.0, lejos = 1.0 - smoothstep(5.0, 27.0, d);
+        #if NUM_DIR_LIGHT_SHADOWS > 0
+          if (uLuz > 0.0 && lejos > 0.0) {
+            // La espiral gira en cada píxel: con una fija, el borde se repite en líneas. El grano que queda es más fino que el del papel
+            float r = min(0.1 + 0.17 * d, 3.2), giro = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            for (int i = 0; i < MUESTRAS; i++) {
+              float a = float(i) * 2.39996 + giro, k = sqrt((float(i) + 0.5) / float(MUESTRAS)) * r;
+              vec4 q = directionalShadowMatrix[0] * vec4(vP + vec3(cos(a) * k, 0.0, sin(a) * k), 1.0);
+              // Fuera del mapa no hay maqueta que tape la luz. El suelo queda más allá de su fondo: basta con tocarlo
+              if (all(greaterThan(q.xy, vec2(0.0))) && all(lessThan(q.xy, vec2(1.0)))) s += 1.0 - texture(directionalShadowMap[0], vec3(q.xy, min(q.z, 0.9999)));
+            }
+            s /= float(MUESTRAS);
+          }
+        #endif
+        float contacto = 0.55 * exp(-d * 3.2) + 0.2 * exp(-d * 0.55);
+        float a = 1.0 - (1.0 - 0.42 * uLuz * s * lejos) * (1.0 - contacto);
+        gl_FragColor = vec4(vec3(0.05, 0.026, 0.014) * uDia, a * uFuerza);
+      }`,
   }));
-  sombra.rotation.x = -PI2;
-  sombra.position.set(0, new THREE.Box3().setFromObject(raiz).min.y - 0.4, -5.2);
+  sombra.position.y = new THREE.Box3().setFromObject(raiz).min.y;
   sombra.renderOrder = -2;
   raiz.add(sombra);
 
@@ -153,7 +176,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
 
   // Con el GLB cargado, la maqueta usa sus mapas horneados. Al acercarse, el detalle procedural, más fino, se funde
   // encima de la misma geometría: los dos se dibujan a la vez solo durante ese tramo.
-  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0, abierta = 0, noche = 0, paso = 0;
+  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0, abierta = 0, noche = 0, paso = 0, lejos = 1;
   const finas = conModelo ? raiz.children.filter((o) => HORNEADAS.includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '')) : [];
   const materiales = [...new Set(finas.map((o) => (o as THREE.Mesh).material as THREE.Material))];
   const fundible = (si: boolean) => {
@@ -162,16 +185,25 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   };
 
   const neon = () => {
-    tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * 2.2 + paso * 6);
-    rotulos.color.setScalar(1.05 + encendido * 0.6 + paso * 1.1);
+    // En la portada el rótulo mide 40 px: con menos brillo en letras y arco, el blanco no se come el rojo
+    tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * (2.2 - 1.3 * lejos) + paso * 6);
+    rotulos.color.setScalar(1.05 - 0.2 * lejos + encendido * (0.6 - 0.45 * lejos) + paso * 1.1);
     haloMat.opacity = encendido * 0.2 + paso * 0.55;
     derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
   };
 
   return {
     raiz, espejo,
-    /** Sombra ambiental de la portada, de 0 a 1. */
-    sombrear(k: number) { sombra.visible = k > 0; sombra.material.uniforms.uFuerza.value = 0.45 * k; },
+    /** Sombra sobre el suelo del estudio, de 0 a 1. */
+    sombrear(k: number) {
+      if (k === lejos) return;
+      lejos = k;
+      sombra.visible = k > 0;
+      sombra.material.uniforms.uFuerza.value = k;
+      neon();
+    },
+    /** La sombra proyectada pesa lo que la luz que la causa; el contacto no depende de ella. */
+    asentar(intensidad: number, dia: number) { const u = sombra.material.uniforms; u.uLuz.value = Math.min(1, intensidad / 2.6); u.uDia.value = dia; },
     /** Responde al puntero sobre la entrada: el arco de neón sube de 0 a 1. */
     acceso(k: number) { paso = k; neon(); },
     /** Detalle procedural sobre la maqueta horneada, de 0 a 1. */

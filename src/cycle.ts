@@ -28,14 +28,15 @@ export function crearCiclo(
     renderer.shadowMap.needsUpdate = true;
   };
 
-  // En la portada la maqueta está en un estudio: de día, una claridad suave llega desde la izquierda, delante de la fachada.
-  // Es la misma luz de cielo, inclinada; el sol y sus sombras no se tocan
-  let vitrina = 0;
+  // En la portada la maqueta está en un estudio: de día, un relleno suave abre las caras en sombra. Es la misma luz de cielo, inclinada.
+  // Con la luz de estudio llega por la derecha, enfrente de la principal; con el sol real, por la izquierda y más fuerte, que la fachada queda a contraluz
+  let vitrina = 0, estudio = 0;
   const rellenar = () => {
-    const v = vitrina * e.dia;
-    cielo.color.setRGB(...e.horizonte).lerp(PAPEL, 0.75 * v);
-    cielo.intensity = 0.55 - 0.03 * e.dia + 2.1 * v; // de noche, el azul del cielo abre los negros
-    cielo.position.set(-0.45 * v, 1 - 0.4 * v, 0.8 * v);
+    const v = vitrina * e.dia, n = vitrina - v;
+    cielo.color.setRGB(...e.horizonte).lerp(PAPEL, 0.75 * v + 0.16 * n);
+    // De noche, el azul del cielo abre los negros; en el estudio, un relleno más neutro deja leer la fachada apagada
+    cielo.intensity = 0.55 - 0.03 * e.dia + (2.1 - 0.7 * estudio) * v + 1.1 * n;
+    cielo.position.set((estudio - 0.45) * v, 1 - 0.4 * v, 0.8 * v);
   };
 
   return {
@@ -52,6 +53,7 @@ export function crearCiclo(
     },
     aplicar(h: number, d: DiaSolar) {
       estadoHora(h, d, e);
+      estudio = d.estudio;
       dir.fromArray(e.dir);
       sol.color.setRGB(...e.sol);
       sol.intensity = e.intensidad;
