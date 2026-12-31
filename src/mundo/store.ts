@@ -8,6 +8,7 @@ import { int, mecer, tela } from '../materials';
 import { RUIDO_GLSL, azar, texturaLogo } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
+import { instalacionAltavoces } from './altavoces';
 import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
@@ -166,6 +167,10 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(muroLed);
   raiz.add(caja(0.75, 0.34, 5.1, int.rojo, -3.45, 0, muroZ));
   solido(-X, -2.95, muroZ - 2.7, muroZ + 2.55, 3.1);
+
+  /* ---- Instalación de altavoces: en la pared derecha, frente a la puerta ---- */
+  instalacionAltavoces(raiz, 3.4, X, -3.2);
+  solido(2.95, X, -5.25, -1.15, 3.25);
 
   /* ---- Escaparate: podio y busto ---- */
   raiz.add(malla(new RoundedBoxGeometry(1.15, 0.34, 0.95, 4, 0.06), int.rojo, -1.75, 0.17, -1.05));

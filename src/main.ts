@@ -67,13 +67,13 @@ async function iniciar() {
   /* ---- Entornos de reflejo ---- */
   interior.espejo.visible = false;
   // El interior se refleja a sí mismo: una captura desde la zona roja y otra desde la sala blanca
-  const capturar = (z: number) => entorno.pmrem.fromScene(escena, 0.01, 0.1, 40, { position: new THREE.Vector3(0.6, 1.9, z) }).texture;
-  const zonaRoja = capturar(-3.4), salaBlanca = capturar(-10.9);
-  const rojos: THREE.Material[] = [int.rojo, int.rojoSuelo, int.rojoMate, int.carbono, int.goma];
+  const capturar = (z: number, x = 0.6, y = 1.9) => entorno.pmrem.fromScene(escena, 0.01, 0.1, 40, { position: new THREE.Vector3(x, y, z) }).texture;
+  const zonaRoja = capturar(-3.4), salaBlanca = capturar(-10.9), delantePanel = capturar(-1.9, 2.2, 1.3); // la laca cóncava necesita ver el techo desde su sitio
+  const rojos: THREE.Material[] = [int.rojo, int.rojoSuelo, int.rojoMate, int.carbono, int.cono, int.guardapolvo, int.aro, int.soporte, int.cable, int.goma];
   interior.raiz.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
     if (!m?.isMeshStandardMaterial) return;
-    m.envMap = rojos.includes(m) ? zonaRoja : salaBlanca;
+    m.envMap = m === int.laca || m === int.firma ? delantePanel : rojos.includes(m) ? zonaRoja : salaBlanca;
     m.envMapIntensity = m.metalness === 1 ? 0.9 : 0.38;
   });
 
