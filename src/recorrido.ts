@@ -70,7 +70,8 @@ export class Recorrido {
     private lienzo: HTMLElement, private cajas: Caja[], destacada: Expuesta,
     private ev: { pulsar(e: PointerEvent): void; cerrar(): void },
   ) {
-    this.tray = new Trayectoria({ ...this.medidas(destacada), centro: destacada.centro.clone() });
+    // Medidas fijas: el encuadre final no depende de cómo haya caído la tela
+    this.tray = new Trayectoria({ alto: 0.892, ancho: 0.82, vista: destacada.vista, centro: destacada.centro.clone() });
     this.escuchar();
   }
 

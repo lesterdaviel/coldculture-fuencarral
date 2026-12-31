@@ -11,6 +11,7 @@ import { Resolucion, dprMaqueta, suave, type Caja } from './logica';
 import { Reloj } from './reloj';
 import { ESTUDIO, diaSolar } from './solar';
 import { brisa, int } from './materials';
+import { cargarRopa } from './mundo/colgadas';
 import { crearPolvo } from './mundo/polvo';
 import { crearTienda } from './mundo/store';
 import { crearExterior } from './mundo/street';
@@ -23,8 +24,8 @@ import { crearUI } from './ui';
 
 async function iniciar() {
   const lienzo = document.querySelector<HTMLCanvasElement>('#escena')!;
-  // Las texturas de rótulos se pintan con estas fuentes: hay que esperarlas
-  await Promise.all([document.fonts.load("900 40px 'Inter Variable'"), document.fonts.load('40px Anton')]);
+  // Las texturas de rótulos se pintan con estas fuentes: hay que esperarlas. La ropa forma parte de la tienda desde el primer dibujo
+  await Promise.all([document.fonts.load("900 40px 'Inter Variable'"), document.fonts.load('40px Anton'), cargarRopa()]);
 
   const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: false, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -91,7 +92,7 @@ async function iniciar() {
       const ocultos = [...espejos, ...(e === interior.espejoPared ? [exterior.raiz] : [])].filter((o) => o !== e && o.visible);
       for (const o of ocultos) o.visible = false;
       // En el agua de la calle la ropa del fondo es un borrón, y en el espejo queda a más de 6 m: basta con la versión ligera
-      const lejos = e !== interior.espejo ? interior.lejos(true) : null;
+      const lejos = e !== interior.espejo ? interior.lejos(Infinity) : null;
       pasada.apply(this, a);
       if (lejos !== null) interior.lejos(lejos);
       for (const o of ocultos) o.visible = true;
@@ -175,7 +176,7 @@ async function iniciar() {
     post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
-    interior.lejos(p < 0.3);
+    interior.lejos(p < 0.3 ? Infinity : z - 8); // a 8 m una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     if (exterior.rotular(1 - suave(0.06, 0.16, p))) ciclo.proyectar();
     exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
