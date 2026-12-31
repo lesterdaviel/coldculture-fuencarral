@@ -7,7 +7,7 @@ import { HORNEADAS } from './mundo/street';
 import { exportarSuperficies } from './proceduralTextures';
 
 /** Piezas que no se hornean, pero que dan sombra, rebote o luz dentro de Cycles. */
-const TESTIGOS = ['forja', 'zinc', 'plastico', 'cable', 'piedra', 'rojo', 'cuarto'];
+const TESTIGOS = ['forja', 'zinc', 'plastico', 'cable', 'piedra', 'rojo', 'cuarto', 'carpinteria'];
 
 const enviar = async (nombre: string, cuerpo: BodyInit) => {
   const r = await fetch(`/__blender/${nombre}`, { method: 'POST', body: cuerpo });

@@ -1,7 +1,6 @@
 // Puntero sobre prendas y tienda: etiqueta flotante, hotspots accesibles y clics.
 import * as THREE from 'three';
-import type { Caja } from './logica';
-import { suave } from './logica';
+import { MEDIDAS, suave, type Caja } from './logica';
 import type { Recorrido } from './recorrido';
 import type { Expuesta } from './mundo/store';
 
@@ -25,7 +24,7 @@ export function crearInteraccion(
     m.updateMatrixWorld();
     return m;
   };
-  const casa = [volumen(4.3, 15.5, -9), volumen(0, 4.6, -17)];
+  const casa = [volumen(4.3, MEDIDAS.cornisa + 1.9, -9), volumen(0, 4.6, -17)];
   const muros = cajas.filter((c) => c.opaca).map((c) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0 ?? 0, c.z0), new THREE.Vector3(c.x1, c.alto, c.z1)));
 
   /** ¿Se ve este punto desde la cámara, sin un muro delante? */
