@@ -257,6 +257,10 @@ export const int = sinCalle({
   columna: fis({ ...piel('microcemento'), color: '#dcd6cf', roughness: 1.1, clearcoat: 0.3, clearcoatRoughness: 0.3, fog: false }),
   cromo: std({ color: '#d4d4d6', roughness: 0.13, metalness: 1, fog: false }),
   acero: fis({ ...metal('cepillado'), color: '#a9abaf', anisotropy: 0.7, fog: false }),
+  // Sala blanca: acero inoxidable cepillado, panel liso y fundición lacada
+  inox: fis({ ...metal('cepillado', 0.6), color: '#b4b9bf', metalness: 0.95, roughness: 0.9, anisotropy: 0.65, fog: false }), // el mapa deja la rugosidad real en torno a 0,25
+  panel: std({ color: '#fafafa', roughness: 0.55, emissive: '#ffffff', emissiveIntensity: 0.1, side: THREE.DoubleSide, fog: false }),
+  fundicion: fis({ color: '#f1efec', roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.14, fog: false }),
   negro: std({ ...piel('goma'), color: '#0d0d0e', roughness: 0.9, fog: false }),
   goma: std({ ...pbr('goma', 1.4), side: THREE.DoubleSide, fog: false }),
   carbono: fis({ ...pbr('carbono', 1.2), side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.25, fog: false }),
@@ -287,6 +291,19 @@ for (const [m, brillo] of [[int.laca, 13], [int.firma, 2]] as const) {
   };
   m.customProgramCacheKey = () => `laca${brillo}`;
 }
+
+// Lo rojo tiñe las columnas: la zona de entrada por delante y el banco por el lado del pasillo
+const lacaBlanca = int.fundicion.onBeforeCompile;
+int.fundicion.onBeforeCompile = (s, r) => {
+  lacaBlanca(s, r);
+  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+    vec3 nM = inverseTransformDirection(normal, viewMatrix), pM = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition);
+    vec3 banco = vec3(0.0, 0.5, clamp(pM.z, -10.4, -8.4)) - pM;
+    float rebote = 0.24 * max(nM.z, 0.0) * smoothstep(-7.6, -6.3, pM.z) * (1.0 - 0.6 * smoothstep(0.6, 3.0, pM.y)) + 0.7 * max(dot(nM, normalize(banco)), 0.0) / (1.0 + dot(banco, banco));
+    outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.36, 0.33), clamp(rebote, 0.0, 1.0));
+    #include <opaque_fragment>`);
+};
+int.fundicion.customProgramCacheKey = () => 'fundicion';
 
 const tejido = (p: Fis) => { const m = fis(p); m.onBeforeCompile = (s) => bajoTecho(s); m.customProgramCacheKey = () => 'tejido'; return m; };
 /** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
