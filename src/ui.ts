@@ -21,7 +21,7 @@ export function rotular(caja: Element, texto: string) {
 
 export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: number): void; cerrada(devolverFoco: boolean): void }) {
   const reloj = $('#reloj'), rango = $<HTMLInputElement>('#hora'), ficha = $('#ficha'), ayuda = $('#ayuda');
-  const avance = $<HTMLInputElement>('#avance'), volver = $('#volver'), portada = $('.portada'), hueco = $('.hueco');
+  const avance = $<HTMLInputElement>('#avance'), volver = $('#volver'), portada = $('.portada'), hueco = $('.hueco'), ventana = $('.ventanal');
   const marcha = $('#marcha'), ritmo = $('#ritmo'), directo = $('#directo');
   const arco = $('.arco'), curva = $('.curva'), astro = document.querySelector<SVGElement>('.astro')!, sombra = document.querySelector('#sombra')!;
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,6 +125,12 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       if (reloj.textContent === t) return;
       reloj.textContent = t;
       rango.setAttribute('aria-valuetext', `${t}, ${momento(h, d).toLowerCase()}`);
+    },
+    /** Sombra del ventanal en el papel: fuerza de 0 a 1 e inclinación de la luz en radianes. */
+    ventanal(k: number, a: number) {
+      const o = k.toFixed(2), g = `${((a * 180) / Math.PI).toFixed(0)}deg`;
+      if (ventana.style.opacity !== o) ventana.style.opacity = o;
+      if (k > 0 && ventana.style.rotate !== g) ventana.style.rotate = g;
     },
     /** Hueco de la portada para la maqueta, en coordenadas de cámara. */
     hueco() {

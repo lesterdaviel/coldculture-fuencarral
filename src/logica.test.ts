@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
-import { acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
+import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
 import { apartar, calcar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
@@ -75,8 +75,8 @@ test('sol de Madrid: solsticios, equinoccio y altura al mediodía', () => {
 });
 
 test('la luz del día es continua, también a medianoche, y la sombra se acorta hasta mediodía', () => {
-  for (const f of ['2027-04-23', '2027-06-21', '2027-12-21']) {
-    const d = dia(f), n = 24 * 60;
+  for (const f of ['estudio', '2027-04-23', '2027-06-21', '2027-12-21']) {
+    const d = f === 'estudio' ? ESTUDIO : dia(f), n = 24 * 60;
     let a = estadoHora(24 - 1 / 60, d);
     for (let i = 0; i <= n; i++) {
       const e = estadoHora((i % n) / 60, d), q = `${f} ${formatoHora(i / 60)}`;
@@ -146,16 +146,26 @@ test('calcar cierra el contorno exterior y el hueco de una corona', () => {
 });
 
 test('fondo: controles, logotipo y dirección siempre legibles', () => {
-  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#b5170f': luminancia([181, 23, 15]), '#8f120d': luminancia([143, 18, 13]), '#ea3f34': luminancia([234, 63, 52]), '#ff6a5c': luminancia([255, 106, 92]) };
+  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#ad150e': luminancia([173, 21, 14]), '#8f120d': luminancia([143, 18, 13]), '#f04a3e': luminancia([240, 74, 62]), '#ff8375': luminancia([255, 131, 117]) };
   let sinRojo = 0;
-  for (const d of [abril, dia('2027-06-21'), dia('2027-12-21')]) for (let m = 0; m < 1440; m++) {
+  for (const d of [ESTUDIO, abril, dia('2027-06-21'), dia('2027-12-21')]) for (let m = 0; m < 1440; m++) {
     const e = estadoHora(m / 60, d), l = luminancia(e.fondo), q = `${formatoHora(m / 60)} ${e.fondo}`;
     assert.ok(contraste(tinta[e.tinta], l) >= 4.5, `controles ${q}`);
     assert.ok(contraste(tinta[e.acento], l) >= 4.5, `acento ${q}`);
-    if (d === abril && e.acento === e.tinta) sinRojo++;
+    if (d === ESTUDIO && e.acento === e.tinta) sinRojo++;
   }
   assert.ok(sinRojo < 150, `${sinRojo} min sin rojo`);
-  assert.equal(estadoHora(19.5, abril).acento, '#b5170f'); assert.equal(estadoHora(23, abril).acento, '#ea3f34');
+  assert.equal(estadoHora(19.5, ESTUDIO).acento, '#ad150e'); assert.equal(estadoHora(23, ESTUDIO).acento, '#f04a3e');
+});
+test('estudio: muestras de la paleta, luz principal y fechas reales', () => {
+  const muestras: [number, string][] = [[0, '19191b'], [6, 'd8c8b9'], [8, 'f1e6d7'], [12, 'f7f4ee'], [17, 'eee1cf'], [19.5, 'ead9c4'], [21, '383638'], [23, '1c1b1d']];
+  for (const [h, c] of muestras) assert.equal(estadoHora(h, ESTUDIO).fondo.map((v) => v.toString(16).padStart(2, '0')).join(''), c, `${h} h`);
+  // Vista inicial: cámara girada 29° hacia +x. La luz de las 19:30 llega de su izquierda, de arriba y por delante de la fachada
+  const [x, y, z] = estadoHora(19.5, ESTUDIO).dir, g = (29 * Math.PI) / 180;
+  assert.ok(x * Math.cos(g) - z * Math.sin(g) < -0.5 && y > 0.45 && z > 0);
+  // Con fecha real manda el sol: a las 19:30 es noche en diciembre y pleno día en junio, y la dirección es la geográfica
+  assert.ok(luminancia(estadoHora(19.5, dia('2027-12-21')).fondo) < 0.05 && luminancia(estadoHora(19.5, dia('2027-06-21')).fondo) > 0.7);
+  const real = [0, 0, 0]; posicionSol(17, abril, real); assert.deepEqual([...estadoHora(17, abril).dir], real);
 });
 test('vecinos: encienden y apagan de uno en uno', () => {
   const casas = [5, 8, 11].flatMap((v) => [-3, 0, 3].map((i) => estancia(v, i))).concat([14, 45, 48, 51].flatMap((v) => [-2, 2].map((i) => estancia(v, i)))); // plantas y huecos de la maqueta

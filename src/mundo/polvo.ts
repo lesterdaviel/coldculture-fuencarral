@@ -6,12 +6,12 @@ import { brisa } from '../materials';
 export function crearPolvo(cuantas: number) {
   // Posiciones fijas por índice (sucesión de baja discrepancia): llenan el aire por igual y salen idénticas cada vez
   const pos = new Float32Array(cuantas * 3).map((_, i) => ((Math.floor(i / 3) + 1) * [0.8191725, 0.6710436, 0.5497005][i % 3]) % 1);
-  const u = { uBrisa: brisa, uDir: { value: new THREE.Vector3() }, uSol: { value: new THREE.Color() }, uFarola: { value: 0 }, uAlto: { value: 450 } };
+  const u = { uBrisa: brisa, uDir: { value: new THREE.Vector3() }, uSol: { value: new THREE.Color() }, uFarola: { value: 0 }, uAlto: { value: 450 }, uAire: { value: 0 } };
   const puntos = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.ShaderMaterial({
     name: 'polvo', uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: /* glsl */ `
-      uniform float uBrisa, uFarola, uAlto; uniform vec3 uDir, uSol; varying vec3 vLuz;
+      uniform float uBrisa, uFarola, uAlto, uAire; uniform vec3 uDir, uSol; varying vec3 vLuz;
       const vec3 MIN = vec3(-5.3, 0.1, 0.2), LADO = vec3(10.6, 9.0, 7.0), FAROL = vec3(4.6, 3.4, 2.25);
       // ¿Tapa el sol este volumen de la casa?
       float sombra(vec3 p, vec3 a, vec3 b) {
@@ -31,7 +31,7 @@ export function crearPolvo(cuantas: number) {
         float brillo = 0.4 + pow(max(dot(normalize(p - cameraPosition), uDir), 0.0), 6.0);
         vec3 f = p - FAROL;
         float cono = step(f.y, 0.0) * (1.0 - smoothstep(0.2, 0.42, length(f.xz) / max(0.6 - f.y, 0.1)));
-        vLuz = uSol * libre * brillo + vec3(1.0, 0.46, 0.15) * uFarola * cono;
+        vLuz = uSol * libre * brillo * uAire + vec3(1.0, 0.46, 0.15) * uFarola * cono;
         // Una mota mide 1 cm con su brillo; por debajo de un píxel, pierde luz en vez de tamaño
         float px = 0.01 * uAlto * projectionMatrix[1][1] / max(-v.z, 0.4);
         gl_PointSize = clamp(px, 1.6, 5.0);
@@ -46,6 +46,8 @@ export function crearPolvo(cuantas: number) {
   puntos.onBeforeRender = (r) => { u.uAlto.value = r.getDrawingBufferSize(medida).y / 2; };
   return {
     puntos,
+    /** Polvo al sol, de 0 a 1: en la portada, sobre el papel, serían motas blancas. */
+    airear(k: number) { u.uAire.value = k; },
     aplicar(e: EstadoHora) {
       // Sol bajo: entra de lado y enciende el aire; a mediodía el polvo no se ve
       const rasante = suave(0.5, 5, e.elevacion) * (1 - suave(12, 28, e.elevacion));

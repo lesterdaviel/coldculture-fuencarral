@@ -235,7 +235,7 @@ export class Recorrido {
     // El plano cercano acompaña a la distancia: precisión de profundidad de lejos y nada recortado al cruzar la puerta
     const dc = this.pos.distanceTo(Recorrido.CASA);
     cam.near = Math.max(0.05, (dc - 19) * 0.9);
-    cam.far = dc + 26;
+    cam.far = dc + 60; // el suelo del estudio llega más lejos que la maqueta
     if (this.desvio.x || this.desvio.y) cam.setViewOffset(this.w, this.h, this.desvio.x, this.desvio.y, this.w, this.h);
     else if (cam.view?.enabled) cam.clearViewOffset();
     cam.updateProjectionMatrix();

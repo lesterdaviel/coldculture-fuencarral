@@ -8,8 +8,6 @@ export const MADRID = { lat: 40.42283, lon: -3.70113, zona: 'Europe/Madrid' };
  * Medido sobre la geometría oficial del Catastro (INSPIRE), parcela 0651109VK4705B, Fuencarral 41.
  */
 export const ORIENTACION = 99.6;
-/** Día de la escena: el sol culmina a 62°, la altura que ya usaba la maqueta. */
-export const DIA_ESCENA = '04-23';
 /**
  * Horario de la tienda de Fuencarral 41, [abre, cierra], según https://coldcultureworldwide.com/es/pages/stores/madrid
  * (consultado el 31-12-2026). La web no detalla festivos: aquí tampoco se distinguen.
@@ -24,6 +22,8 @@ export interface DiaSolar {
   albaCivil: number; ocasoCivil: number; albaAstro: number; ocasoAstro: number;
   /** Horario comercial de ese día de la semana. */
   abre: number; cierra: number;
+  /** 1 = luz de estudio, colocada para la maqueta; 0 = el sol real de esa fecha. */
+  estudio: number;
 }
 
 /** Horas que faltan o sobran del mediodía solar cuando el sol está a `grados` sobre el horizonte. */
@@ -57,8 +57,14 @@ export function diaSolar(t: Date): DiaSolar {
   const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
   const ecuacion = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
   const [abre, cierra] = local.getUTCDay() ? HORARIO.laborable : HORARIO.domingo;
-  return derivar({ decl, ecuacion, huso: z, abre, cierra } as DiaSolar);
+  return derivar({ decl, ecuacion, huso: z, abre, cierra, estudio: 0 } as DiaSolar);
 }
+
+/**
+ * Día del modo artístico. No es una fecha: tiene la duración de uno de primeros de mayo, corrido para que amanezca
+ * a las 6:12 y se ponga el sol a las 20:30, las horas que pide la paleta del estudio.
+ */
+export const ESTUDIO: Readonly<DiaSolar> = derivar({ ...diaSolar(new Date('2027-05-04T12:00:00Z')), ecuacion: 53.8, estudio: 1 });
 
 /** Dirección hacia el sol en ejes del modelo, escrita en `dir`. Devuelve su elevación en grados. */
 export function posicionSol(h: number, d: DiaSolar, dir: number[]) {

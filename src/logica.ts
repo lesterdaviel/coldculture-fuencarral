@@ -1,6 +1,6 @@
 // Lógica pura (sin Three.js): medidas, interpolación, colisiones, recorrido solar y paleta de las 24 horas.
 
-import { posicionSol, type DiaSolar } from './solar.ts';
+import { ESTUDIO, posicionSol, type DiaSolar } from './solar.ts';
 
 export const MEDIDAS = {
   ancho: 8.4, bajo: 4.3, fondo: 17, fondoAlto: 9,
@@ -75,13 +75,8 @@ export const contraste = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Ma
 
 // Las rampas de color hablan de un «día tipo» en el que siempre amanece a las 7:00 y se pone el sol a las 20:30;
 // `horaTipo` lleva a él la hora real, sea cual sea la estación.
-// El fondo es el papel de la maqueta: marfil con luz de día, terracota en los crepúsculos y burdeos casi negro de noche.
-const FONDO: [number, RGB][] = [
-  [0, hex('#18070d')], [3, hex('#13060b')], [5.4, hex('#13060b')], [6.2, hex('#2a0c14')], [6.8, hex('#c99a84')], [7.2, hex('#ecdfcd')], [9.5, hex('#f1eadc')],
-  [17.5, hex('#f1eadc')], [19.2, hex('#efe5d4')], [20.1, hex('#ead6c1')], [20.6, hex('#c08872')], [21.1, hex('#4d1322')], [22.6, hex('#18070d')], [24, hex('#18070d')],
-];
 /** Rojos de la dirección y del astro: los oscuros se leen sobre el papel claro y los vivos, sobre la noche. Gana el primero legible. */
-const ACENTO = ['#b5170f', '#8f120d', '#ea3f34', '#ff6a5c'].map((c) => [c, luminancia(hex(c))] as const);
+const ACENTO = ['#ad150e', '#8f120d', '#f04a3e', '#ff8375'].map((c) => [c, luminancia(hex(c))] as const);
 // Cielo real, para la calle y los reflejos: horizonte y cénit.
 const HORIZONTE: [number, RGB][] = [
   [0, hex('#1a2e60')], [5.6, hex('#21325f')], [6.9, hex('#c98f78')], [8.8, hex('#cfd9e2')], [17, hex('#dcdfdd')],
@@ -130,6 +125,15 @@ export function horaTipo(h: number, d: DiaSolar) {
   return TIPO[i - 1] + ((TIPO[i] - TIPO[i - 1]) * (h - REAL[i - 1])) / (REAL[i] - REAL[i - 1]);
 }
 
+/**
+ * Papel del estudio, en horas del modo artístico. Pasadas a día tipo sirven para cualquier fecha: amanece y anochece con el sol real.
+ * Las paradas de 4:36, 5:24, 20:06 y 20:33 solo dan forma a los crepúsculos entre dos muestras.
+ */
+const FONDO = ([
+  [0, '#19191b'], [4.6, '#19191b'], [5.4, '#4a4446'], [6, '#d8c8b9'], [8, '#f1e6d7'], [12, '#f7f4ee'], [17, '#eee1cf'], [19.5, '#ead9c4'],
+  [20.1, '#dcc5ae'], [20.55, '#96857b'], [21, '#383638'], [23, '#1c1b1d'], [24, '#19191b'],
+] as [number, string][]).map(([h, c]): [number, RGB] => [horaTipo(h, ESTUDIO), hex(c)]);
+
 export interface EstadoHora {
   /** Dirección hacia el astro que ilumina (sol de día, luna de noche), normalizada. */
   dir: RGB;
@@ -156,13 +160,24 @@ export interface EstadoHora {
 
 export const crearEstado = (): EstadoHora => ({ dir: [0, 1, 0], elevacion: 0, intensidad: 0, dia: 0, luces: 0, farola: 0, tienda: 0, fondo: [0, 0, 0], sol: [0, 0, 0], alto: [0, 0, 0], horizonte: [0, 0, 0], tinta: '', acento: '' });
 
+/**
+ * Luz principal del estudio: gira con las horas como el sol, pero siempre por delante y por la izquierda de la fachada, y nunca rasante.
+ * A las 19:30 entra desde arriba a la izquierda de la vista inicial y la sombra cae a la derecha.
+ */
+function principal(h: number, d: DiaSolar, el: number, dir: RGB) {
+  const giro = ((22 + 0.41 * (h - d.mediodia) * 15) * Math.PI) / 180, alto = ((30 + 0.45 * el) * Math.PI) / 180, k = d.estudio, c = Math.cos(alto);
+  const v = [-Math.sin(giro) * c, Math.sin(alto), Math.cos(giro) * c].map((x, i) => dir[i] + (x - dir[i]) * k), n = Math.hypot(...v);
+  for (let i = 0; i < 3; i++) dir[i] = v[i] / n;
+}
+
 /** Toda la luz de un instante, a partir de la elevación real del sol. Escribe en `e`: no reserva memoria por fotograma. */
 export function estadoHora(h: number, d: DiaSolar, e: EstadoHora = crearEstado()): EstadoHora {
   const el = (e.elevacion = posicionSol(h, d, e.dir)), t = horaTipo(h, d);
   // El sol se apaga al tocar el horizonte y la luna no asoma hasta el final del crepúsculo civil: el relevo ocurre a oscuras
-  if (el > -2) e.intensidad = 5.2 * suave(-0.8, 13, el);
+  if (el > -2) { e.intensidad = 5.2 * suave(-0.8, 13, el); if (d.estudio > 0) principal(h, d, el, e.dir); }
   else { e.intensidad = 0.85 * (1 - suave(-10, -5, el)); for (let i = 0; i < 3; i++) e.dir[i] = LUNA.dir[i]; }
-  kelvin(el > -2 ? tramo(KELVIN, el) : LUNA.kelvin, e.sol);
+  // La luz de estudio es dorada, no de ocaso: su color va unos grados por delante del sol
+  kelvin(el > -2 ? tramo(KELVIN, el + 7 * d.estudio) : LUNA.kelvin, e.sol);
   e.dia = suave(-7, 16, el);
   e.luces = 1 - suave(-1, 16, el);
   e.farola = 1 - suave(-6, 1.5, el);

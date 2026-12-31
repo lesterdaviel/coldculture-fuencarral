@@ -9,7 +9,7 @@ import { crearInteraccion } from './interaccion';
 import { crearLuces } from './lighting';
 import { suave, type Caja } from './logica';
 import { Reloj } from './reloj';
-import { DIA_ESCENA, diaSolar } from './solar';
+import { ESTUDIO, diaSolar } from './solar';
 import { brisa, int } from './materials';
 import { crearPolvo } from './mundo/polvo';
 import { crearTienda } from './mundo/store';
@@ -41,13 +41,14 @@ async function iniciar() {
   const polvo = crearPolvo(movil ? 260 : 700), neon = { k: 0 }; // `neon`: el puntero está sobre la tienda
   escena.add(exterior.raiz, interior.raiz, polvo.puntos);
 
-  // ?fecha=2027-12-21 enseña otra estación; sin ella, el día de primavera de la maqueta
+  // ?fecha=2027-12-21 enseña el sol real de ese día en Madrid; sin ella, la luz de estudio
   const pedida = new Date(`${new URLSearchParams(location.search).get('fecha')}T12:00:00Z`);
-  const reloj = new Reloj(18.5, diaSolar(isNaN(+pedida) ? new Date(`${new Date().getUTCFullYear()}-${DIA_ESCENA}T12:00:00Z`) : pedida));
+  const reloj = new Reloj(18.5, isNaN(+pedida) ? ESTUDIO : diaSolar(pedida));
   const entorno = crearEntorno(renderer, escena, movil);
   const luces = crearLuces(escena, movil);
   const ciclo = crearCiclo(renderer, escena, entorno, luces, (e) => {
     exterior.luces(e.luces, e.farola, e.tienda);
+    exterior.asentar(e.intensidad, e.dia);
     interior.luces(e.luces, e.tienda, neon.k);
     polvo.aplicar(e);
   }, movil);
@@ -142,6 +143,14 @@ async function iniciar() {
   redimensionar();
   pintarHora();
 
+  /** La sombra del ventanal sobre el papel sigue a la luz en pantalla: se inclina con ella y se va cuando no llega desde la izquierda. */
+  const luz = new THREE.Vector3();
+  const ventanal = (p: number) => {
+    luz.fromArray(ciclo.estado.dir).transformDirection(rec.camara.matrixWorldInverse);
+    const k = suave(0.1, 0.7, -luz.x) * suave(0.3, 4, ciclo.estado.intensidad) * ciclo.estado.dia * (1 - suave(0.02, 0.2, p));
+    ui.ventanal(k, Math.atan2(luz.y, -luz.x));
+  };
+
   /** Todo lo que depende del punto del recorrido: detalle, reflejos, lente e interfaz. */
   const reflejo = (e: typeof interior.espejo, k: number) => {
     e.visible = k > 0;
@@ -153,6 +162,8 @@ async function iniciar() {
     const p = rec.progreso, z = rec.camara.position.z;
     ciclo.ver(p < 0.38 ? 'maqueta' : p < 0.56 ? 'fachada' : 'tienda');
     ciclo.exponer(1 - suave(0.12, 0.34, p));
+    polvo.airear(suave(0.12, 0.34, p));
+    ventanal(p);
     interior.lejos(p < 0.3);
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
