@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#e63329" />
+    <meta name="description" content="La tienda de Cold Culture en la calle Fuencarral de Madrid, en 3D: de la maqueta al interior, durante 24 horas." />
+    <title>Cold Culture Fuencarral</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path d='M0 8V3q4-4 8 0v5z' fill='%23e63329'/></svg>" />
+  </head>
+  <body data-zona="maqueta">
+    <!-- Tipografía monumental: vive en el DOM, detrás de un canvas transparente -->
+    <div class="fondo" aria-hidden="true"><span>FUENCARRAL</span><span>COLD CULTURE</span></div>
+
+    <canvas id="escena" aria-label="Maqueta 3D de la tienda Cold Culture en la calle Fuencarral"></canvas>
+
+    <h1 class="oculto">Cold Culture, calle Fuencarral, Madrid</h1>
+
+    <nav class="modos" aria-label="Vista">
+      <button type="button" data-ir="maqueta" aria-pressed="true">Maqueta</button>
+      <button type="button" data-ir="tienda" aria-pressed="false">Tienda</button>
+    </nav>
+
+    <button type="button" id="volver" class="volver" aria-label="Volver a la fachada" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 12H4M11 5l-7 7 7 7" /></svg>
+    </button>
+
+    <p id="ayuda" class="ayuda" role="status"></p>
+
+    <input id="avance" class="avance" type="range" min="0" max="1000" step="1" value="0" aria-label="Recorrido" aria-orientation="vertical" />
+
+    <div id="hotspots"></div>
+    <div id="etiqueta" class="etiqueta" hidden></div>
+
+    <footer class="hud">
+      <output id="reloj" class="reloj" for="hora">19:30</output>
+      <div class="tiempo">
+        <input id="hora" type="range" min="0" max="1440" step="5" value="1170" aria-label="Hora del día" />
+        <div class="marcas" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      </div>
+    </footer>
+
+    <aside id="ficha" class="ficha" aria-labelledby="ficha-nombre" inert></aside>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

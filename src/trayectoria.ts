@@ -1,0 +1,132 @@
+// Recorrido de cámara: de la maqueta flotante al interior, en una sola curva y en las coordenadas reales del modelo.
+// Eje: fachada en z = 0, calle hacia +z, tienda hacia -z. La entrada es el arco derecho.
+import * as THREE from 'three';
+import { MEDIDAS, pista, type Caja } from './logica.ts';
+
+const RAD = Math.PI / 180;
+const ENTRADA = MEDIDAS.arcos[1];
+
+/** Puntos del recorrido que usan la navegación y la interfaz. */
+export const HITO = { maqueta: 0, fachada: 0.5, umbral: 0.6, tienda: 0.75 };
+/** Hasta aquí se puede llegar mientras el interior no está listo. */
+export const ANTESALA = 0.54;
+
+type Lugar = [x: number, y: number, z: number];
+export interface Ancla { nombre: string; p: number; pos: THREE.Vector3; mira: THREE.Vector3; fov: number }
+export interface Encuadre { centro: THREE.Vector3; alto: number; ancho: number; vista: THREE.Vector3 }
+
+/**
+ * Tramo exterior, en esféricas alrededor del punto al que se mira: giro y elevación en grados, y `marco`,
+ * los metros de alto que abarca el encuadre. Así el campo de visión se abre sin que cambie la escala aparente.
+ */
+const FUERA: { nombre: string; p: number; mira: Lugar; giro: number; alza: number; marco: number; ancho: number; fov: number }[] = [
+  { nombre: 'Maqueta', p: 0, mira: [0, 2.2, -5], giro: 37.5, alza: 31, marco: 31.5, ancho: 28, fov: 14 },
+  { nombre: '', p: 0.05, mira: [0, 2.3, -4.95], giro: 36.6, alza: 30.8, marco: 30.9, ancho: 27.4, fov: 14.2 },
+  { nombre: 'Órbita', p: 0.1, mira: [0, 2.7, -4.8], giro: 33.5, alza: 30.2, marco: 29, ancho: 25.5, fov: 15 },
+  { nombre: '', p: 0.15, mira: [0, 4.2, -4.1], giro: 26, alza: 29, marco: 25, ancho: 21, fov: 17 },
+  { nombre: '', p: 0.2, mira: [0.05, 7, -3], giro: 15, alza: 27, marco: 19.5, ancho: 16, fov: 20 },
+  { nombre: 'Aproximación', p: 0.25, mira: [0.15, 10, -1.9], giro: 3, alza: 25, marco: 14.5, ancho: 12, fov: 23.5 },
+  { nombre: 'Cubierta', p: 0.3, mira: [0.35, 11.6, -1], giro: -9, alza: 21, marco: 10.5, ancho: 9, fov: 27 },
+  { nombre: 'Balcones', p: 0.35, mira: [0.7, 9.2, -0.2], giro: -15, alza: 12, marco: 8, ancho: 7, fov: 30 },
+  { nombre: 'Fachada', p: 0.4, mira: [0.8, 6.1, 0], giro: -13, alza: 6, marco: 7.4, ancho: 6.6, fov: 33 },
+  { nombre: 'Tienda', p: 0.45, mira: [0.5, 3, -0.05], giro: -9, alza: 3, marco: 6.4, ancho: 6.4, fov: 37 },
+];
+
+/** Tramo a la altura de los ojos: posición, punto de mira y campo de visión. */
+const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number }[] = [
+  { nombre: 'Escaparate', p: 0.5, pos: [0.35, 1.9, 6.7], mira: [0.95, 2, -0.3], fov: 41 },
+  { nombre: 'Eje de la entrada', p: 0.55, pos: [ENTRADA - 0.12, 1.7, 3.9], mira: [ENTRADA - 0.1, 1.72, -1.6], fov: 45 },
+  { nombre: '', p: 0.58, pos: [ENTRADA, 1.66, 1.6], mira: [ENTRADA - 0.15, 1.65, -3.4], fov: 48 },
+  { nombre: 'Umbral', p: 0.6, pos: [ENTRADA, 1.65, 0.1], mira: [ENTRADA - 0.35, 1.63, -4.7], fov: 50 },
+  { nombre: '', p: 0.625, pos: [ENTRADA, 1.64, -1.35], mira: [ENTRADA - 1.2, 1.6, -5.8], fov: 53 },
+  { nombre: 'Interior', p: 0.655, pos: [ENTRADA, 1.64, -2.1], mira: [-0.7, 1.58, -5.9], fov: 56 },
+  { nombre: 'Muro de sonido', p: 0.7, pos: [1.6, 1.65, -2.7], mira: [-1.6, 1.55, -5.7], fov: 57 },
+  { nombre: 'Sala', p: 0.75, pos: [0.55, 1.66, -4], mira: [-0.25, 1.5, -9.4], fov: 57 },
+  { nombre: 'Percheros', p: 0.8, pos: [0.2, 1.63, -6.2], mira: [1.35, 1.46, -10.2], fov: 54 },
+  { nombre: '', p: 0.85, pos: [1.25, 1.6, -8.4], mira: [1, 1.42, -12.4], fov: 51 },
+  { nombre: 'Banco', p: 0.9, pos: [1.05, 1.58, -10.6], mira: [-0.5, 1.42, -14.6], fov: 47 },
+  { nombre: 'Sala de hormigón', p: 0.95, pos: [-0.35, 1.54, -12.6], mira: [-1.45, 1.36, -15.8], fov: 42 },
+];
+
+/** Volúmenes que no están entre los obstáculos de planta: dinteles, puerta, balcones, casa y cubierta. */
+export const VOLUMENES: Caja[] = [
+  { x0: -4.2, x1: 4.2, z0: -0.45, z1: 0.15, y0: MEDIDAS.luz.h, alto: 4.4, opaca: true },
+  { x0: -4.3, x1: 4.3, z0: -9.1, z1: 0.05, y0: 4, alto: 13.7, opaca: true },
+  { x0: -3.75, x1: 3.75, z0: 0, z1: 0.6, y0: 4.3, alto: 12.2, opaca: false },
+  { x0: -4.8, x1: 4.8, z0: -9.6, z1: 0.6, y0: 13.2, alto: 17.2, opaca: true },
+  { x0: -4.3, x1: 4.3, z0: -17.1, z1: -9, y0: 3.95, alto: 5.8, opaca: true },
+  { x0: -5.4, x1: 5.4, z0: -17.7, z1: 7.3, y0: -5, alto: 0.02, opaca: true },
+  ...[-1, 1].map((l) => ({ x0: ENTRADA + l * 1.08 - 0.09, x1: ENTRADA + l * 1.08 + 0.09, z0: -1.4, z1: -0.4, y0: 0, alto: 2.5, opaca: false })),
+];
+
+/** Abre el campo vertical en pantallas estrechas y lo contiene en las muy anchas, para no deformar los bordes. */
+export function campo(fov: number, aspecto: number) {
+  const k = aspecto < 1.2 ? Math.min(1.45, 1.2 / aspecto) : aspecto > 1.9 ? Math.max(0.75, 1.9 / aspecto) : 1;
+  return (2 * Math.atan(Math.tan((fov * RAD) / 2) * k)) / RAD;
+}
+
+/** Sitio desde el que una prenda llena el encuadre, según su tamaño real. */
+export function encuadrar(e: Encuadre, fov: number, aspecto: number, pos: THREE.Vector3) {
+  const t = Math.tan((fov * RAD) / 2);
+  const d = THREE.MathUtils.clamp(Math.max((e.alto * 1.45) / 2 / t, (e.ancho * 1.3) / 2 / (t * aspecto)), 1.3, 2.35);
+  pos.copy(e.vista).sub(e.centro).setY(0).setLength(d).add(e.centro);
+  pos.y += 0.12;
+}
+
+/** Libertad de giro alrededor del edificio: 1 = vuelta completa, 25° en la fachada, 10° ante el escaparate y 0 al cruzar. */
+export const libertadOrbita = pista([0, 0.1, 0.25, 0.4, 0.55, 0.585, 1], [1, 1, 0.3, 25 / 180, 10 / 180, 0, 0]);
+/** Libertad para mirar alrededor dentro de la tienda, y para rodear la prenda al final. */
+export const libertadMirada = pista([0, 0.63, 0.7, 0.9, 0.97, 1], [0, 0, 1, 1, 0, 0]);
+export const libertadPrenda = pista([0, 0.9, 0.98, 1], [0, 0, 1, 1]);
+
+export class Trayectoria {
+  anclas: Ancla[] = [];
+  curvaPos!: THREE.CatmullRomCurve3;
+  curvaMira!: THREE.CatmullRomCurve3;
+  private sPos!: (p: number) => number;
+  private sMira!: (p: number) => number;
+  private fov!: (p: number) => number;
+
+  private destacada: Encuadre;
+  constructor(destacada: Encuadre) { this.destacada = destacada; this.medir(16 / 9); }
+
+  /** Recalcula las curvas para una proporción de pantalla. */
+  medir(aspecto: number) {
+    const fuera = FUERA.map(({ nombre, p, mira, giro, alza, marco, ancho, fov }): Ancla => {
+      const m = new THREE.Vector3(...mira), d = Math.max(marco, ancho / aspecto) / 2 / Math.tan((fov * RAD) / 2);
+      return { nombre, p, mira: m, fov, pos: new THREE.Vector3().setFromSphericalCoords(d, (90 - alza) * RAD, giro * RAD).add(m) };
+    });
+    const dentro = DENTRO.map(({ nombre, p, pos, mira, fov }): Ancla => ({ nombre, p, pos: new THREE.Vector3(...pos), mira: new THREE.Vector3(...mira), fov: campo(fov, aspecto) }));
+    const fin: Ancla = { nombre: 'Prenda', p: 1, pos: new THREE.Vector3(), mira: this.destacada.centro.clone(), fov: campo(37, aspecto) };
+    encuadrar(this.destacada, fin.fov, aspecto, fin.pos);
+    this.anclas = [...fuera, ...dentro, fin];
+
+    const PASOS = 40, ps = this.anclas.map((a) => a.p);
+    // Cada ancla cae en su avance exacto y entre anclas se avanza por longitud de arco
+    const curva = (puntos: THREE.Vector3[]) => {
+      const c = new THREE.CatmullRomCurve3(puntos, false, 'centripetal');
+      c.arcLengthDivisions = PASOS * (puntos.length - 1);
+      const l = c.getLengths(), total = l[l.length - 1];
+      return [c, pista(ps, puntos.map((_, i) => l[i * PASOS] / total))] as const;
+    };
+    [this.curvaPos, this.sPos] = curva(this.anclas.map((a) => a.pos));
+    [this.curvaMira, this.sMira] = curva(this.anclas.map((a) => a.mira));
+    this.fov = pista(ps, this.anclas.map((a) => a.fov));
+  }
+
+  /** Escribe posición y punto de mira para un avance de 0 a 1 y devuelve el campo de visión. */
+  muestra(p: number, pos: THREE.Vector3, mira: THREE.Vector3) {
+    this.curvaPos.getPointAt(this.sPos(p), pos);
+    this.curvaMira.getPointAt(this.sMira(p), mira);
+    return this.fov(p);
+  }
+}
+
+/** Gira la cámara alrededor de su punto de mira. `alza` va de -1 a 1 y se acota para no ver la peana por debajo. */
+export function orbitar(pos: THREE.Vector3, mira: THREE.Vector3, giro: number, alza: number, esf: THREE.Spherical) {
+  esf.setFromVector3(pos.sub(mira));
+  const el = Math.PI / 2 - esf.phi;
+  esf.theta += giro;
+  esf.phi = Math.PI / 2 - (alza > 0 ? el + (Math.max(el, 62 * RAD) - el) * alza : el + (el - Math.min(el, 8 * RAD)) * alza);
+  pos.setFromSpherical(esf).add(mira);
+}

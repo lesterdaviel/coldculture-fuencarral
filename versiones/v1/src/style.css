@@ -1,0 +1,101 @@
+:root {
+  --rojo: #e63329; --negro: #0a0a0a; --roto: #f2f0e6; --hormigon: #8c8c8c;
+  --fondo: #e63329; --letra: #f2f0e6; --tinta: #0a0a0a;
+  --borde: clamp(16px, 2.2vw, 36px);
+  font: 400 15px/1.5 'Inter Variable', system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--fondo); color: var(--tinta); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+[hidden] { display: none !important; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Tipografía monumental detrás de la maqueta */
+.fondo {
+  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  font: 400 min(21.6vw, 44vh)/.98 Anton, sans-serif; color: var(--letra); white-space: nowrap;
+  padding-bottom: 11vh; transition: opacity .5s; user-select: none;
+}
+.fondo span:last-child { font-size: .872em; }
+body:not([data-modo='diorama']) .fondo { opacity: 0; }
+
+#escena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity .7s; }
+.lista #escena { opacity: 1; }
+
+/* Cambio de vista */
+.modos { position: fixed; top: calc(var(--borde) - 8px); left: calc(var(--borde) - 10px); display: flex; gap: 4px; }
+.modos button { padding: 8px 10px; font-weight: 600; min-height: 44px; }
+.modos button[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+/* Barra inferior: reloj y día */
+.hud {
+  position: fixed; inset: auto 0 0; display: flex; align-items: flex-end; gap: clamp(20px, 4vw, 64px);
+  padding: 0 var(--borde) max(var(--borde), env(safe-area-inset-bottom)); pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.reloj { font: 400 clamp(64px, 11vw, 168px)/.8 Anton, sans-serif; font-variant-numeric: tabular-nums; min-width: 2.05em; pointer-events: none; }
+.tiempo { flex: 1; min-width: 0; }
+.ayuda { position: fixed; top: var(--borde); right: var(--borde); max-width: calc(100vw - 340px); font-weight: 500; text-align: right; text-wrap: pretty; pointer-events: none; }
+.marcas { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+#hora { appearance: none; display: block; width: 100%; height: 40px; background: none; color: inherit; cursor: ew-resize; touch-action: none; }
+#hora::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(currentColor 0 0) 0 / var(--p, 80%) 100% no-repeat, color-mix(in srgb, currentColor 28%, transparent); }
+#hora::-moz-range-track { height: 6px; background: linear-gradient(currentColor 0 0) 0 / var(--p, 80%) 100% no-repeat, color-mix(in srgb, currentColor 28%, transparent); }
+#hora::-webkit-slider-thumb { appearance: none; width: 14px; height: 34px; margin-top: -14px; background: currentColor; }
+#hora::-moz-range-thumb { width: 14px; height: 34px; border: 0; border-radius: 0; background: currentColor; }
+
+/* A pie de calle y dentro, el HUD necesita fondo propio para leerse sobre la escena */
+body:not([data-modo='diorama']) :is(.hud, .modos, .ayuda) { color: var(--roto); }
+body:not([data-modo='diorama']) .hud { background: var(--negro); padding-block: 14px max(14px, env(safe-area-inset-bottom)); align-items: center; }
+body:not([data-modo='diorama']) .reloj { font-size: clamp(48px, 6vw, 84px); line-height: 1; }
+body:not([data-modo='diorama']) .modos { background: var(--negro); top: 0; left: 0; padding: 4px 10px; }
+body:not([data-modo='diorama']) .ayuda { background: var(--negro); top: 0; right: 0; padding: 15px 20px; }
+body:not([data-modo='diorama']) #hora { height: 34px; }
+
+/* Etiqueta flotante y hotspots */
+.etiqueta {
+  position: fixed; top: 0; left: 0; z-index: 3; display: flex; gap: 14px; align-items: baseline; padding: 9px 14px;
+  background: var(--negro); color: var(--roto); font-weight: 500; white-space: nowrap; pointer-events: none;
+}
+.etiqueta strong { font: 400 20px/1.1 Anton, sans-serif; }
+.hotspot { position: fixed; top: 0; left: 0; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; color: #fff; }
+.hotspot::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--rojo); box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgb(0 0 0 / .35); transition: scale .18s ease-out; }
+.hotspot:is(:hover, :focus-visible)::before { scale: 1.5; }
+
+/* Ficha: una hoja entera, no una tarjeta */
+.ficha {
+  position: fixed; inset: 0 0 0 auto; z-index: 4; width: min(440px, 36vw); padding: var(--borde);
+  display: flex; flex-direction: column; background: var(--roto); color: var(--negro);
+  translate: 100% 0; visibility: hidden; transition: translate .45s cubic-bezier(.2, .8, .2, 1), visibility 0s .45s; overflow-y: auto;
+}
+.ficha.abierta { translate: 0 0; visibility: visible; transition-delay: 0s; }
+.cerrar { align-self: flex-end; min-height: 44px; margin: -8px 0 auto; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+.ficha h2 { font: 400 clamp(52px, 5.8vw, 92px)/.98 Anton, sans-serif; margin: 32px 0 20px; text-wrap: balance; }
+.precio { font-size: 28px; font-weight: 700; line-height: 1.2; }
+.estado { font-weight: 600; color: #b81f16; }
+.estado[data-agotado='true'] { color: #5c5a55; }
+.texto { margin: 18px 0 28px; max-width: 42ch; }
+.comprar { display: block; padding: 18px 20px; background: var(--rojo); color: var(--negro); font: 400 24px/1.1 Anton, sans-serif; text-align: center; text-decoration: none; transition: background .15s, color .15s; }
+.comprar:hover { background: var(--negro); color: var(--roto); }
+
+.fallo { position: fixed; inset: auto var(--borde) 40%; max-width: 46ch; padding: 20px; background: var(--negro); color: var(--roto); }
+
+@media (min-width: 761px) {
+  .hud { transition: right .45s cubic-bezier(.2, .8, .2, 1); }
+  body:has(.ficha.abierta) .hud { right: min(440px, 36vw); }
+  body:has(.ficha.abierta) .ayuda { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  .hud, body:not([data-modo='diorama']) .hud { flex-direction: column; align-items: stretch; gap: 10px; }
+  .reloj { font-size: 72px; }
+  .ayuda, body:not([data-modo='diorama']) .ayuda { top: 52px; right: auto; left: 0; max-width: 100%; padding: 6px 16px; text-align: left; font-size: 14px; }
+  .fondo { justify-content: flex-start; padding-top: 124px; }
+  .ficha { inset: auto 0 0; width: 100%; max-height: 62vh; translate: 0 100%; }
+  .ficha h2 { font-size: 48px; margin: 4px 0 10px; }
+  .cerrar { margin: -10px 0 0; }
+  .texto { margin: 10px 0 18px; }
+  .etiqueta { gap: 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: .01ms !important; } }

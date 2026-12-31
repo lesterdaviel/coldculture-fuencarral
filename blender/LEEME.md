@@ -1,0 +1,59 @@
+# Maqueta horneada en Blender (opcional)
+
+La web funciona sin nada de esto: si no existe `public/modelos/exterior.glb`, usa la versión procedural.
+Con el GLB, la maqueta muestra los mapas horneados; al acercarse a la fachada (28-40 % del recorrido) se funde encima el detalle procedural, más fino de cerca.
+
+## Repetir el horneado
+
+1. Arranca la web en desarrollo (`npm run dev`), ábrela y ejecuta en la consola del navegador:
+
+   ```js
+   await cc.exportar()
+   ```
+
+   Escribe en `blender/entrada/` la geometría y las texturas base.
+
+2. Hornea (Blender 5.x; usa la GPU si la hay):
+
+   ```powershell
+   & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python blender/hornear.py
+   ```
+
+   Prueba rápida, menos de un minuto: añade `-- --lado 1024 --salida 1024 --muestras 4`.
+
+3. Pasa las texturas a KTX2 (unos dos minutos y medio; usa como mucho la mitad del procesador):
+
+   ```powershell
+   node blender/ktx2.mjs
+   ```
+
+   Sin este paso la web también funciona, con texturas WebP.
+
+4. Recarga la web.
+
+## Qué hace `hornear.py`
+
+| Paso | Detalle |
+|---|---|
+| Importar | Lee `geometria.glb`. Forja, tubos, piedras y ventanas entran solo como testigos: dan sombra, rebote y luz |
+| Materiales | Parte de las texturas de la web y añade cantos gastados (nodo Bevel), mugre en rincones (oclusión trazada), chorretones bajo vuelos, humedad de zócalo, musgo en tejas y charcos |
+| Desplegar | Smart UV en cuatro atlas: `fachada`, `cubierta`, `firme` y `subsuelo`. Borra las caras que nadie ve |
+| Hornear | Color, ORM y normal a 4096; luz nocturna a 2048. Los maestros quedan en `salida/` |
+| Exportar | Reduce a 2048 (color, ORM, normal) y 1024 (noche), guarda los mapas reducidos en PNG sin pérdida, comprime la malla con Draco y falla si pasa de 150.000 triángulos |
+
+Canales del ORM: R oclusión, G rugosidad, **B agua** (no metal). La web usa el azul para dar barniz solo a los charcos;
+otro visor de glTF los verá metálicos.
+
+`salida/exterior.blend` guarda la escena lista para retocar a mano.
+
+## Texturas KTX2
+
+`ktx2.mjs` usa el paquete de desarrollo `ktx2-encoder` y parte de los PNG de `salida/`, no del WebP, para no perder calidad dos veces.
+El color va en ETC1S; normales, ORM y luz nocturna, en UASTC.
+
+| | WebP | KTX2 |
+|---|---|---|
+| Fichero | 6,4 MB | 19,0 MB |
+| Memoria de vídeo de los atlas | 236 MB | 59 MB |
+
+Para volver a WebP, repite el paso 2 y sáltate el 3. Para probar sin tocar el modelo: `node blender/ktx2.mjs otra-ruta.glb`.

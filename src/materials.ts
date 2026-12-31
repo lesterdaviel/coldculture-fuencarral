@@ -1,0 +1,157 @@
+// Biblioteca de materiales PBR. Todas las texturas salen de `proceduralTextures.ts`.
+import * as THREE from 'three';
+import { RUIDO_GLSL, superficie, type Superficie } from './proceduralTextures';
+
+export const PALETA = {
+  rojo: '#e63329', negro: '#0a0a0a', roto: '#f2f0e6', hormigon: '#8c8c8c',
+} as const;
+
+type Std = THREE.MeshStandardMaterialParameters;
+type Fis = THREE.MeshPhysicalMaterialParameters;
+const std = (p: Std) => new THREE.MeshStandardMaterial(p);
+const fis = (p: Fis) => new THREE.MeshPhysicalMaterial(p);
+
+/** Color + normal + rugosidad + oclusión de una superficie. La rugosidad del mapa manda (factor 1). */
+export function pbr(nombre: Superficie, relieve = 1): Std {
+  const { map, normalMap, roughnessMap, aoMap } = superficie(nombre);
+  return { map, normalMap, roughnessMap, aoMap, roughness: 1, normalScale: new THREE.Vector2(relieve, relieve) };
+}
+/** Solo microrrelieve y rugosidad: el color lo pone el material. */
+export function piel(nombre: Superficie, relieve = 1): Std {
+  const { normalMap, roughnessMap } = superficie(nombre);
+  return { normalMap, roughnessMap, roughness: 1, normalScale: new THREE.Vector2(relieve, relieve) };
+}
+const metal = (nombre: Superficie, relieve = 1): Std =>
+  ({ ...piel(nombre, relieve), metalnessMap: superficie(nombre).metalnessMap, metalness: 1 });
+
+/* ---------- Envejecido en coordenadas de mundo ---------- */
+
+/**
+ * Suciedad que no se repite con la textura: depende de la posición real en el edificio.
+ * `glsl` puede modificar `diffuseColor`, `roughnessFactor` y `gCharco` (1 = agua: alisa la normal).
+ */
+export function envejecer<T extends THREE.MeshStandardMaterial>(m: T, clave: string, glsl = ''): T {
+  // Fuera no llegan los focos ni las luces de área del local: se quitan del shader y salen gratis
+  const luces = THREE.ShaderChunk.lights_fragment_begin
+    .replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0')
+    .replace('#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )', '#if 0');
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          vMundo = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #else
+          vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vMundo;\n${glsl ? RUIDO_GLSL : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nfloat gCharco = 0.0;\n${glsl ? `{ ${glsl} }` : ''}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, gCharco));')
+      .replace('#include <lights_fragment_begin>', luces);
+  };
+  m.customProgramCacheKey = () => clave;
+  return m;
+}
+
+/** Humedad que sube del suelo, chorretones bajo cada cornisa y manchas grandes. */
+const FACHADA = /* glsl */ `
+  float a = vMundo.x + vMundo.z * 1.37;
+  float hilo = fbm(vec2(a * 0.11, vMundo.y * 0.012), vec2(64.0, 8.0), 5);
+  float mancha = fbm(vec2(a, vMundo.y) * 0.045 + 0.5, vec2(8.0), 5);
+  float zocalo = smoothstep(1.15, 0.0, vMundo.y + (mancha - 0.5) * 1.3);
+  float caida = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float c = i == 0 ? 4.2 : 4.36 + float(i) * 3.1 - (i == 4 ? 2.95 : 0.0); float d = c - vMundo.y;
+    caida = max(caida, smoothstep(1.7, 0.0, d) * step(0.0, d));
+  }
+  caida *= smoothstep(0.36, 0.66, hilo);
+  float sucio = clamp(zocalo * 0.62 + caida * 0.6, 0.0, 0.8);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.38, 0.34), sucio);
+  diffuseColor.rgb *= 0.82 + 0.36 * mancha;
+  roughnessFactor = mix(roughnessFactor, 0.48, zocalo * 0.55);`;
+
+/** Firme mojado: el agua oscurece la piedra, cierra el poro y se acumula en los charcos. */
+const MOJADO = /* glsl */ `
+  float g = smoothstep(0.54, 0.66, fbm(vMundo.xz * 0.052 + 0.37, vec2(16.0), 5));
+  float arriba = step(vMundo.y, 0.02);
+  diffuseColor.rgb *= mix(1.0, 0.58, arriba * (0.6 + 0.4 * g));
+  roughnessFactor = mix(roughnessFactor * 0.8, 0.045, g * arriba); gCharco = g * arriba * 0.94;`;
+
+/** Exterior: recibe el entorno de cielo (`scene.environment`). */
+export const ext = {
+  granito: envejecer(std(pbr('granito')), 'fachada', FACHADA),
+  sillar: envejecer(std(pbr('sillar')), 'fachada', FACHADA),
+  azulejo: envejecer(std(pbr('azulejo')), 'liso'),
+  ladrillo: envejecer(std(pbr('ladrillo')), 'fachada', FACHADA),
+  revoco: envejecer(std(pbr('revoco')), 'fachada', FACHADA),
+  moldura: envejecer(std(pbr('cal')), 'fachada', FACHADA),
+  losas: envejecer(std(pbr('losas')), 'mojado', MOJADO),
+  adoquin: envejecer(std(pbr('adoquin')), 'mojado', MOJADO),
+  bordillo: envejecer(std({ ...pbr('cal'), color: '#a5a29d' }), 'mojado', MOJADO),
+  // El color va por instancia: cada teja sale del horno con su tono
+  teja: envejecer(std({ ...pbr('arcilla'), side: THREE.DoubleSide }), 'liso'),
+  forja: envejecer(std({ ...pbr('forja'), ...metal('forja') }), 'liso'),
+  zinc: envejecer(std({ ...metal('cepillado'), color: '#8d9296', roughness: 1.6, metalness: 0.75 }), 'liso'),
+  plastico: envejecer(std({ color: '#d5d3cb', roughness: 0.55 }), 'liso'),
+  cable: envejecer(std({ color: '#141414', roughness: 0.7 }), 'liso'),
+  estratos: envejecer(std(pbr('estratos')), 'liso'),
+  hormigon: envejecer(std(pbr('hormigon')), 'liso'),
+  piedra: envejecer(std({ ...piel('sillar', 1.4), flatShading: true }), 'liso'),
+  rojo: envejecer(fis({ ...piel('resina', 0.5), color: '#c9170f', roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 }), 'liso'),
+  /**
+   * Luna de escaparate: sin `transmission`, que obligaría a dibujar la escena dos veces.
+   * Se suma el reflejo entero y el fondo pasa casi intacto, como en un vidrio fino real.
+   */
+  vidrio: envejecer(fis({
+    color: '#000000', roughness: 0.02, ior: 1.52, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.06, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, envMapIntensity: 1.2,
+  }), 'liso'),
+};
+
+// El nombre identifica cada material en la exportación a Blender (`blender/hornear.py`)
+for (const [k, m] of Object.entries(ext)) m.name = k;
+
+/** Las luces puntuales son todas de la calle: dentro solo dejarían destellos a través del muro. */
+function sinCalle<T extends Record<string, THREE.Material>>(lista: T): T {
+  const luces = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
+  for (const m of Object.values(lista)) {
+    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', luces); };
+    m.customProgramCacheKey = () => 'interior';
+  }
+  return lista;
+}
+
+/** Interior: con su propio entorno capturado, independiente de la hora. */
+export const int = sinCalle({
+  rojoSuelo: fis({
+    color: '#b80f09', roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, fog: false,
+    normalMap: superficie('resina').normalMap, normalScale: new THREE.Vector2(0.5, 0.5),
+    clearcoatNormalMap: superficie('resina').normalMap, clearcoatNormalScale: new THREE.Vector2(0.7, 0.7),
+  }),
+  rojo: fis({ ...piel('resina', 0.7), color: '#bd130c', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, fog: false }),
+  rotulo: std({ color: '#d11a12', roughness: 0.5, fog: false }),
+  rojoMate: std({ ...piel('cal', 0.6), color: '#7d0f0b', fog: false }),
+  blanco: std({ ...piel('microcemento'), color: '#e9e6de', roughness: 1.7, fog: false }),
+  columna: fis({ ...piel('microcemento'), color: '#dcd6cf', roughness: 1.1, clearcoat: 0.3, clearcoatRoughness: 0.3, fog: false }),
+  cromo: std({ color: '#d4d4d6', roughness: 0.13, metalness: 1, fog: false }),
+  acero: fis({ ...metal('cepillado'), color: '#a9abaf', anisotropy: 0.7, fog: false }),
+  negro: std({ ...piel('goma'), color: '#0d0d0e', roughness: 0.9, fog: false }),
+  goma: std({ ...pbr('goma', 1.4), side: THREE.DoubleSide, fog: false }),
+  carbono: fis({ ...pbr('carbono', 1.2), side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.25, fog: false }),
+  hormigon: std({ ...pbr('hormigon', 1.2), fog: false }),
+  cemento: std({ ...pbr('hormigon'), color: '#c9c7c3', roughness: 0.85, fog: false }),
+  microcemento: fis({ ...pbr('microcemento'), roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.16, fog: false }),
+});
+
+/** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
+export const tela = {
+  punto: (p: Fis = {}) => fis({ ...piel('punto', 0.9), sheen: 0.55, sheenRoughness: 0.55, sheenColor: '#ffffff', side: THREE.DoubleSide, fog: false, ...p }),
+  nailon: (p: Fis = {}) => fis({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
+  lona: (p: Fis = {}) => fis({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
+};
+// Las prendas llevan dos juegos de UV: el 0 proyecta el estampado y el 1 sigue el hilo del tejido
+for (const t of ['punto', 'nailon', 'lona'] as const) {
+  const m = superficie(t);
+  m.normalMap.channel = m.roughnessMap.channel = 1;
+}

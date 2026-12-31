@@ -1,0 +1,6 @@
+node_modules
+dist
+versiones/*/web
+# Intermedios del horneado: se regeneran según blender/LEEME.md
+blender/entrada
+blender/salida

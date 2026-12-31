@@ -1,0 +1,80 @@
+[
+  {
+    "id": "camiseta-escarcha",
+    "nombre": "Camiseta Escarcha",
+    "tipo": "camiseta",
+    "precio": 45,
+    "estado": "Disponible",
+    "descripcion": "Algodón de 240 g, corte recto y cuello acanalado. Cristal de hielo serigrafiado en rojo sobre el pecho.",
+    "color": "#f2f0e6",
+    "tinta": "#e63329",
+    "grafico": "cristal",
+    "lugar": "perchero-1",
+    "url": "https://coldcultureworldwide.com"
+  },
+  {
+    "id": "hoodie-fuencarral",
+    "nombre": "Hoodie Fuencarral",
+    "tipo": "hoodie",
+    "precio": 85,
+    "estado": "Últimas unidades",
+    "descripcion": "Felpa de 420 g con interior perchado, capucha doble y bolsillo canguro. Los dos arcos de la tienda, estampados al frente.",
+    "color": "#f2f0e6",
+    "tinta": "#e63329",
+    "grafico": "arcos",
+    "lugar": "escaparate",
+    "url": "https://coldcultureworldwide.com"
+  },
+  {
+    "id": "hoodie-hormigon",
+    "nombre": "Hoodie Hormigón",
+    "tipo": "hoodie",
+    "precio": 80,
+    "estado": "Disponible",
+    "descripcion": "Felpa lavada en gris piedra, hombro caído y puños largos. Logotipo en negro.",
+    "color": "#8c8c8c",
+    "tinta": "#0a0a0a",
+    "grafico": "logo",
+    "lugar": "perchero-2",
+    "url": "https://coldcultureworldwide.com"
+  },
+  {
+    "id": "camiseta-subgrave",
+    "nombre": "Camiseta Subgrave",
+    "tipo": "camiseta",
+    "precio": 45,
+    "estado": "Agotado",
+    "descripcion": "Camiseta negra de corte ancho. El cono de los altavoces del muro, impreso a gran tamaño.",
+    "color": "#111111",
+    "tinta": "#e63329",
+    "grafico": "altavoz",
+    "lugar": "perchero-3",
+    "url": "https://coldcultureworldwide.com"
+  },
+  {
+    "id": "gorra-dintel",
+    "nombre": "Gorra Dintel",
+    "tipo": "gorra",
+    "precio": 35,
+    "estado": "Disponible",
+    "descripcion": "Seis paneles de sarga lavada, visera curva y cierre metálico regulable.",
+    "color": "#141414",
+    "tinta": "#f2f0e6",
+    "grafico": "liso",
+    "lugar": "banco",
+    "url": "https://coldcultureworldwide.com"
+  },
+  {
+    "id": "puffer-bajo-cero",
+    "nombre": "Puffer Bajo Cero",
+    "tipo": "puffer",
+    "precio": 160,
+    "estado": "Últimas unidades",
+    "descripcion": "Plumífero corto acolchado en canales anchos, tejido con brillo y cuello alto.",
+    "color": "#e8a9b0",
+    "tinta": "#0a0a0a",
+    "grafico": "liso",
+    "lugar": "fondo",
+    "url": "https://coldcultureworldwide.com"
+  }
+]
