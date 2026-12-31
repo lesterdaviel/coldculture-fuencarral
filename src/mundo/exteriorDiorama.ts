@@ -2,6 +2,7 @@
 // Eje: fachada en z = 0, calle hacia +z, tienda hacia -z.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MEDIDAS } from '../logica';
 import { PALETA, envejecer, ext, int } from '../materials';
 import { azar, lienzo } from '../proceduralTextures';
@@ -9,10 +10,8 @@ import { Barras, alisar, caja, instancias, malla, matriz, moldura, plano, uvCaja
 import { geometriaRotulo } from './rotulo';
 import { pano } from './ventanas';
 
-const { ancho: W, bajo: BAJO, fondo: FONDO, fondoAlto: ALTO_Z, vano, luz } = MEDIDAS;
+const { ancho: W, bajo: BAJO, fondo: FONDO, fondoAlto: ALTO_Z, vano, luz, niveles: NIVELES, cornisa: CORNISA } = MEDIDAS;
 const X = W / 2;
-const PLANTA = 3.1;
-const CORNISA = BAJO + PLANTA * 3;
 const MURO = 0.34;            // grueso del muro de ladrillo: lo que se retranquean las ventanas
 /** Media anchura de la peana. */
 export const P = 5.4;
@@ -63,7 +62,7 @@ function placa(txt: string[], w: number, h: number) {
 
 /** Teja árabe: media caña troncocónica. Cada hilada solapa a la de abajo. */
 function tejado(raiz: THREE.Group) {
-  const vuelo = 0.42, medio = ALTO_Z / 2, alto = 1.5, base = CORNISA + 0.3;
+  const vuelo = 0.48, medio = ALTO_Z / 2, alto = 1.5, base = CORNISA + 0.3;
   const faldon = new THREE.Shape([
     new THREE.Vector2(-medio - vuelo + 0.08, 0), new THREE.Vector2(medio + vuelo - 0.08, 0), new THREE.Vector2(0, alto - 0.03),
   ]);
@@ -149,13 +148,17 @@ function instalaciones(raiz: THREE.Group) {
   cables.linea([[0.4, 4.6, -10.7], [0.62, 4.36, -11], [0.62, 4.36, -13.4], [0.42, 4.6, -13.6]], 0.035);
   for (const dy of [0, 0.045]) {
     const pts: P3[] = [];
-    for (let i = 0; i <= 24; i++) pts.push([-X + (i * W) / 24, 4.62 + dy - 0.07 * Math.sin((i / 24) * Math.PI * 4) ** 2, 0.03]);
+    for (let i = 0; i <= 24; i++) pts.push([-3.66 + (i * (X + 3.66)) / 24, 4.1 + dy - 0.025 * Math.sin((i / 24) * Math.PI * 4) ** 2, 0.068]);
     cables.linea(pts, 0.014);
   }
+  // Acometida: caja de registro y tubo que sube junto a la bajante hasta la tercera planta
+  raiz.add(malla(new RoundedBoxGeometry(0.26, 0.3, 0.11, 2, 0.012), ext.cable, -3.72, 4.72, 0.05));
+  cables.linea([[-3.72, 4.6, 0.05], [-3.72, 4.52, 0.16], [-3.72, 4.16, 0.16], [-3.66, 4.12, 0.068]], 0.022).linea([[-3.66, 4.86, 0.02], [-3.66, NIVELES[2] + 0.4, 0.02], [-3.1, NIVELES[2] + 0.4, 0.02]], 0.018);
   // Bajantes de zinc con abrazaderas
   for (const x of [-X + 0.13, X - 0.13]) {
-    tubos.linea([[x, CORNISA - 0.2, 0.1], [x, 0.35, 0.1], [x, 0.22, 0.2]], 0.095);
-    for (let y = 1; y < CORNISA; y += 1.6) tubos.barra([x, y, 0.1], [x, y + 0.05, 0.1], 0.125);
+    // Rodean la imposta con un codo, como las de verdad
+    tubos.linea([[x, CORNISA - 0.2, 0.1], [x, 4.62, 0.1], [x, 4.5, 0.21], [x, 4.16, 0.21], [x, 4.04, 0.1], [x, 0.35, 0.1], [x, 0.22, 0.2]], 0.095);
+    for (let y = 1; y < CORNISA - 1; y += 1.6) tubos.barra([x, y, 0.1], [x, y + 0.05, 0.1], 0.125);
   }
   tubos.barra([-3.2, 4.4, -16.2], [-3.2, 5.7, -16.2], 0.22).barra([-3.2, 5.7, -16.2], [-3.2, 5.82, -16.2], 0.34);
   // Antena de televisión
@@ -365,6 +368,130 @@ function silleria(raiz: THREE.Group) {
 
 /* ---------- Edificio ---------- */
 
+/** Media hoja de contraventana de lamas, de 1 m de alto: la instancia la estira a la altura del hueco. */
+const HOJA = 0.305;
+function hojaDeLamas() {
+  const liston = (w: number, h: number, d: number, x: number, y: number, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, 0);
+  const g = [-1, 1].map((l) => liston(0.044, 1, 0.034, l * (HOJA / 2 - 0.022), 0.5));
+  for (const y of [0.02, 0.46, 0.98]) g.push(liston(HOJA - 0.08, 0.04, 0.034, 0, y));
+  for (let i = 0; i < 32; i++) { const y = 0.054 + i * 0.0288; if (Math.abs(y - 0.46) > 0.02) g.push(liston(HOJA - 0.08, 0.026, 0.006, 0, y, -0.65)); }
+  return uvCaja(mergeGeometries(g)!);
+}
+
+/** Cómo es cada planta: hueco y vuelo menguan al subir. `hojas`: apertura de las cuatro contraventanas, de 0 (cerrada) a 1 (plegada). */
+const PISOS = [
+  { alto: 2.55, vuelo: 0.62, hojas: [[1, 1], [1, 0.6]] },
+  { alto: 2.4, vuelo: 0.56, hojas: [[1, 0.55], [1, 1]] },
+  { alto: 2.25, vuelo: 0.5, hojas: [[0, 0], [1, 1]] },
+  { alto: 2, vuelo: 0.44, hojas: [[1, 1], [0, 0.6]] },
+];
+/** Macetas: planta, eje, sitio en la baranda y tono de la jardinera. */
+const MACETAS: [number, number, number, string][] = [[0, 0, -0.62, '#4d6b52'], [0, 0, 0.12, '#b5603c'], [2, 1, 0.45, '#b5603c']];
+
+/** Las cuatro plantas de viviendas: dos ejes de balcones, a plomo con los dos arcos. */
+function viviendas(raiz: THREE.Group) {
+  const alto = CORNISA - BAJO, r = azar(19), HW = 0.65, BW = 1.18; // medio hueco y medio balcón
+  const muro = new THREE.Shape([[-X, 0], [X, 0], [X, alto], [-X, alto]].map(([a, b]) => new THREE.Vector2(a, b)));
+  const forja = new Barras(), marcos = new Barras(), gotas = new Barras(), vidrios: THREE.BufferGeometry[] = [];
+  const aros: THREE.Matrix4[] = [], nudos: THREE.Matrix4[] = [], hojas: THREE.Matrix4[] = [], tonos: string[] = [], verdes: THREE.Matrix4[] = [];
+  // La primera losa es fina y moldurada; las de arriba, sillares gruesos con la cara inferior en chaflán
+  const FINA: [number, number][] = [[-0.03, -0.17], [0, -0.16], [0.03, -0.11], [0.03, -0.06], [0.06, -0.03], [0.06, 0.03], [-0.5, 0.035]];
+  const GRUESA: [number, number][] = [[-0.2, -0.3], [-0.17, -0.3], [-0.03, -0.17], [0.01, -0.15], [0.01, -0.06], [0.04, -0.04], [0.04, 0.03], [-0.5, 0.035]];
+  PISOS.forEach(({ alto: h, vuelo: bz, hojas: apertura }, f) => MEDIDAS.arcos.forEach((x, eje) => {
+    const y = NIVELES[f], v = y - BAJO, yb = y - 0.03;
+    const hueco = new THREE.Path();
+    hueco.moveTo(x - HW, v); hueco.lineTo(x - HW, v + h); hueco.lineTo(x + HW, v + h); hueco.lineTo(x + HW, v); hueco.closePath();
+    muro.holes.push(hueco);
+    // Recercado liso y mochetas enlucidas
+    for (const l of [-1, 1]) {
+      raiz.add(malla(uvCaja(new RoundedBoxGeometry(0.16, h, 0.09, 2, 0.012)), ext.moldura, x + l * (HW + 0.08), y + h / 2, 0.015));
+      raiz.add(caja(0.02, h, MURO - 0.05, ext.moldura, x + l * (HW - 0.01), y, -MURO / 2 - 0.01));
+    }
+    raiz.add(malla(uvCaja(new RoundedBoxGeometry(HW * 2 + 0.32, 0.17, 0.1, 2, 0.012)), ext.moldura, x, y + h + 0.085, 0.02));
+    raiz.add(caja(HW * 2, 0.02, MURO - 0.05, ext.moldura, x, y + h - 0.02, -MURO / 2 - 0.01));
+
+    // Interior, dos hojas de madera con zócalo ciego y un vidrio por cuarterón: ninguno queda del todo a plomo
+    raiz.add(pano(HW * 2 - 0.04, h - 0.02, x, y, -MURO + 0.012));
+    const zm = -MURO + 0.11, medio = 0.58 + (h - 0.62) * 0.56;
+    for (const l of [-0.6, -0.034, 0.034, 0.6]) marcos.barra([x + l, y, zm], [x + l, y + h - 0.02, zm], 0.062, 0.056);
+    for (const a of [0.04, 0.56, medio, h - 0.05]) marcos.barra([x - 0.62, y + a, zm], [x + 0.62, y + a, zm], 0.052, 0.056);
+    marcos.barra([x - 0.6, y + 0.3, zm - 0.005], [x + 0.6, y + 0.3, zm - 0.005], 0.024, 0.5);
+    for (const l of [-1, 1]) for (const [a, b] of [[0.56, medio], [medio, h - 0.05]])
+      vidrios.push(new THREE.PlaneGeometry(0.53, b - a).rotateX((r() - 0.5) * 0.012).rotateY((r() - 0.5) * 0.02).translate(x + l * 0.317, y + (a + b) / 2, zm - 0.012));
+
+    // Contraventanas de librillo: cada lado son dos medias hojas que se pliegan en fuelle contra la mocheta
+    for (const [i, l] of [-1, 1].entries()) {
+      const ang = apertura[eje][i] * 1.5, c = Math.cos(ang), n = Math.sin(ang), tono = ['#ffffff', '#e4ecdf', '#cfd6d6'][(f * 2 + eje) % 3];
+      for (const q of [0, 1]) {
+        hojas.push(matriz(x + l * (HW - 0.025 - HOJA * c * (q + 0.5) - 0.04 * n * (q + 0.5)), y + 0.02, -0.04 + (HOJA * n) / 2, (q ? -l : l) * ang, 0, [1, h - 0.05, 1]));
+        tonos.push(tono);
+      }
+    }
+
+    // Losa de piedra, con su gotera
+    raiz.add(moldura(f ? GRUESA : FINA, x - BW, x + BW, -0.25, bz - 0.05, ext.moldura, yb));
+    raiz.add(caja(BW * 2 - (f ? 0.38 : 0.02), 0.02, bz + (f ? 0 : 0.17), ext.moldura, x, yb - (f ? 0.3 : 0.17), (bz - (f ? 0.5 : 0.33)) / 2));
+    gotas.barra([x + 0.92, yb - 0.09, bz - 0.06], [x + 0.92, yb - 0.11, bz + 0.07], 0.032);
+
+    // Baranda de forja: la principal lleva friso calado abajo; las demás, arriba
+    const a = BW - 0.03, z = bz - 0.03, n = 20, vuelta = (hh: number, g: number) => forja.linea([[x - a, yb + hh, 0], [x - a, yb + hh, z], [x + a, yb + hh, z], [x + a, yb + hh, 0]], g);
+    for (const [hh, g] of f ? [[0.08, 0.02], [0.84, 0.014], [0.99, 0.032]] : [[0.07, 0.022], [0.25, 0.016], [0.99, 0.036]]) vuelta(hh, g);
+    const friso = f ? 0.912 : 0.16, escala = f ? 1 : 1.3;
+    for (let i = 0; i <= n; i++) {
+      const bx = x - a + (i * a * 2) / n;
+      forja.barra([bx, yb + 0.02, z], [bx, yb + 0.98, z], i % n ? 0.013 : 0.028);
+      if (i % n) for (const k of f ? [0.46] : [0.5, 0.74]) nudos.push(matriz(bx, yb + k, z));
+      if (i < n) aros.push(matriz(bx + a / n, yb + friso, z, 0, 0, [escala, escala, 1]));
+    }
+    for (const l of [-a, a]) {
+      const m = Math.round(z / 0.115);
+      for (let i = 1; i < m; i++) { forja.barra([x + l, yb + 0.02, (i * z) / m], [x + l, yb + 0.98, (i * z) / m], 0.013); nudos.push(matriz(x + l, yb + (f ? 0.46 : 0.5), (i * z) / m)); }
+      nudos.push(matriz(x + l, yb + 1.03, z, 0, 0, [2.1, 2.1, 2.1]));
+    }
+
+    for (const [p, e, d, tono] of MACETAS) if (p === f && e === eje) {
+      const zj = z - 0.12, yj = yb + 0.72;
+      raiz.add(instancias(uvCaja(new RoundedBoxGeometry(0.5, 0.17, 0.16, 1, 0.012)), ext.hoja, [matriz(x + d + 0.25, yj + 0.085, zj)], [tono]));
+      for (const g of [0.08, 0.42]) forja.linea([[x + d + g, yb + 0.99, z], [x + d + g, yj - 0.008, z - 0.03], [x + d + g, yj - 0.008, zj - 0.08]], 0.012);
+      for (let i = 0; i < 46; i++) {
+        const t = r(), k = 0.03 + 0.03 * r();
+        verdes.push(matriz(x + d + 0.02 + 0.46 * r(), yj + 0.17 + 0.2 * t * t, zj + (r() - 0.5) * 0.17, r() * 6, (r() - 0.5) * 1.6, [k * 0.55, k * 1.5, k * 0.2]));
+      }
+    }
+  }));
+  raiz.add(malla(uvCaja(new THREE.ExtrudeGeometry(muro, { depth: MURO, bevelEnabled: false })), ext.ladrillo, 0, BAJO, -MURO));
+  raiz.add(caja(W, alto, ALTO_Z - MURO, ext.revoco, 0, BAJO, -(ALTO_Z + MURO) / 2));
+  const luna = malla(mergeGeometries(vidrios)!, ext.vidrio);
+  luna.castShadow = false;
+  raiz.add(luna, forja.crear(ext.forja, true), marcos.crear(ext.carpinteria), gotas.crear(ext.zinc, true), instancias(hojaDeLamas(), ext.carpinteria, hojas, tonos));
+  raiz.add(instancias(new THREE.TorusGeometry(0.046, 0.007, 5, 14), ext.forja, aros), instancias(new THREE.SphereGeometry(0.016, 8, 6), ext.forja, nudos));
+  raiz.add(instancias(new THREE.IcosahedronGeometry(1, 0), ext.hoja, verdes, ['#5d7440', '#74894f', '#4b6338', '#8b9a63']));
+
+  // Cadenas de sillares en las esquinas, alternando larga y corta, hasta el friso
+  for (const s of [-1, 1]) for (let i = 0, y = BAJO + 0.42; y < CORNISA - 1.3; i++, y += 0.42) {
+    const [a, b] = i % 2 ? [0.44, 0.26] : [0.26, 0.44];
+    raiz.add(malla(uvCaja(new RoundedBoxGeometry(a, 0.4, b, 2, 0.014)), ext.moldura, s * (X - a / 2 + 0.03), y, -b / 2 + 0.03));
+  }
+}
+
+/** Entablamento: astrágalo, friso ocre de rosetas y cornisa volada sobre canecillos. */
+function cornisa(raiz: THREE.Group) {
+  const y = CORNISA, OCRE = ['#dcbd8a', '#d2b17c'];
+  raiz.add(moldura([[0, -1], [0.04, -0.98], [0.06, -0.93], [0.03, -0.88], [0.03, -0.44], [0.08, -0.42], [0.09, -0.32], [0.13, -0.28], [0.14, -0.03], [0.37, 0], [0.39, 0.09], [0.47, 0.17], [0.5, 0.23], [0.5, 0.3], [-0.1, 0.33]], -X, X, -ALTO_Z, 0, ext.moldura, y));
+  raiz.add(instancias(uvCaja(new THREE.BoxGeometry(W, 0.4, 0.02)), ext.moldura, [matriz(0, y - 0.66, 0.036)], OCRE));
+  const roseta = uvCaja(mergeGeometries([[0.15, 0.13, 0.03], [0.06, 0.035, 0.06]].map(([a, b, d]) => new THREE.CylinderGeometry(b, a, d, 8).rotateX(PI2).translate(0, 0, d / 2)))!);
+  const punta = uvCaja(new THREE.CylinderGeometry(0.02, 0.07, 0.03, 4).rotateX(PI2).translate(0, 0, 0.015));
+  const n = 20, paso = W / n, en = (i: number) => -X + paso * i;
+  raiz.add(instancias(roseta, ext.moldura, Array.from({ length: n }, (_, i) => matriz(en(i + 0.5), y - 0.66, 0.044)), OCRE));
+  raiz.add(instancias(punta, ext.moldura, Array.from({ length: n - 1 }, (_, i) => [0.14, -0.14].map((d) => matriz(en(i + 1), y - 0.66 + d, 0.044))).flat(), OCRE));
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(0.22, 0); s.lineTo(0.22, -0.05); s.quadraticCurveTo(0.2, -0.12, 0.11, -0.12); s.quadraticCurveTo(0.04, -0.13, 0.03, -0.24); s.lineTo(0, -0.24); s.closePath();
+  const can = uvCaja(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -0.06).rotateY(-PI2));
+  raiz.add(instancias(can, ext.moldura, Array.from({ length: n + 1 }, (_, i) => matriz(en(i) * 0.985, y - 0.02, 0.135)), OCRE));
+  const denticulos = [-1, 1].flatMap((l) => Array.from({ length: 36 }, (_, i) => matriz(l * (X + 0.19), y - 0.1, -0.12 - (i * (ALTO_Z - 0.24)) / 35, PI2)));
+  raiz.add(instancias(new RoundedBoxGeometry(0.12, 0.17, 0.17, 1, 0.012), ext.moldura, denticulos));
+}
+
 export type Solido = (x0: number, x1: number, z0: number, z1: number, alto: number, opaca?: boolean) => void;
 
 export function crearEdificio(raiz: THREE.Group, solido: Solido) {
@@ -452,75 +579,13 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
   numero.position.set(0, 2.62, 0.05);
   raiz.add(calle, numero);
 
-  /* ---- Plantas superiores: muro de ladrillo con huecos de verdad ---- */
-  const muro = new THREE.Shape([[-X, 0], [X, 0], [X, PLANTA * 3], [-X, PLANTA * 3]].map(([a, b]) => new THREE.Vector2(a, b)));
-  const forja = new Barras(), marcos = new Barras(), volutas: THREE.Matrix4[] = [], bolas: THREE.Matrix4[] = [], mensulas: THREE.Matrix4[] = [];
-  const LOSA: [number, number][] = [[0, -0.1], [0.03, -0.08], [0.05, -0.02], [0.05, 0.03], [-0.4, 0.035]];
-  for (let f = 0; f < 3; f++) {
-    const y = BAJO + 0.28 + f * PLANTA;
-    if (f) raiz.add(moldura([[0, 0], [0.05, 0.02], [0.07, 0.08], [0.02, 0.12], [0, 0.14]], -X, X, -ALTO_Z, 0, ext.moldura, y - 0.3));
-    [-2.72, 0, 2.72].forEach((x) => {
-      const hueco = new THREE.Path();
-      hueco.moveTo(x - 0.57, y - BAJO); hueco.lineTo(x - 0.57, y - BAJO + 2.3); hueco.lineTo(x + 0.57, y - BAJO + 2.3); hueco.lineTo(x + 0.57, y - BAJO); hueco.closePath();
-      muro.holes.push(hueco);
-      // Recercado de cal, guardapolvo moldurado y clave
-      for (const l of [-1, 1]) raiz.add(malla(new RoundedBoxGeometry(0.17, 2.42, 0.08, 2, 0.012), ext.moldura, x + l * 0.655, y + 1.2, 0.03));
-      raiz.add(malla(new RoundedBoxGeometry(1.5, 0.18, 0.08, 2, 0.012), ext.moldura, x, y + 2.4, 0.03));
-      raiz.add(moldura([[0, 0], [0.05, 0.02], [0.08, 0.06], [0.13, 0.08], [0.13, 0.12], [-0.05, 0.15]], x - 0.74, x + 0.74, -0.05, 0.04, ext.moldura, y + 2.5));
-      raiz.add(malla(new RoundedBoxGeometry(0.2, 0.3, 0.1, 2, 0.02), ext.moldura, x, y + 2.42, 0.06));
-      // Interior, carpintería retranqueada y vidrio
-      raiz.add(pano(1.14, 2.3, x, y, -MURO + 0.012));
-      const vid = malla(new THREE.PlaneGeometry(1.1, 2.26), ext.vidrio, x, y + 1.15, -MURO + 0.09);
-      vid.castShadow = false; raiz.add(vid);
-      const zm = -MURO + 0.11;
-      for (const l of [-0.53, -0.035, 0.035, 0.53]) marcos.barra([x + l, y, zm], [x + l, y + 2.3, zm], 0.06, 0.055);
-      for (const h of [0.04, 0.62, 1.72, 2.26]) marcos.barra([x - 0.55, y + h, zm], [x + 0.55, y + h, zm], 0.05, 0.05);
-
-      // Balcón de forja: losa moldurada, ménsulas, barandilla y volutas
-      const bw = 0.96, bz = 0.56, yb = y - 0.03;
-      raiz.add(moldura(LOSA, x - bw, x + bw, 0, bz - 0.05, ext.moldura, yb - 0.02), caja(bw * 2 + 0.06, 0.02, bz, ext.moldura, x, yb - 0.12, bz / 2 - 0.01));
-      for (const l of [-0.7, 0, 0.7]) mensulas.push(matriz(x + l, yb - 0.14, 0.02));
-      const a = bw - 0.03, z = bz - 0.03;
-      for (const [h, g] of [[0.08, 0.022], [0.22, 0.016], [0.86, 0.016], [0.99, 0.036]]) {
-        forja.linea([[x - a, yb + h, 0], [x - a, yb + h, z], [x + a, yb + h, z], [x + a, yb + h, 0]], g);
-      }
-      for (let i = 0; i <= 18; i++) {
-        const bx = x - a + (i * a * 2) / 18;
-        forja.barra([bx, yb, z], [bx, yb + 0.98, z], i % 18 ? 0.014 : 0.03);
-        if (i % 18) bolas.push(matriz(bx, yb + 0.54, z));
-        if (i < 18) volutas.push(matriz(bx + a / 18, yb + 0.15, z), matriz(bx + a / 18, yb + 0.925, z));
-      }
-      for (const l of [-a, a]) {
-        for (let i = 1; i < 6; i++) { forja.barra([x + l, yb, (i * z) / 6], [x + l, yb + 0.98, (i * z) / 6], 0.014); bolas.push(matriz(x + l, yb + 0.54, (i * z) / 6)); }
-        bolas.push(matriz(x + l, yb + 1.05, z, 0, 0, [2.3, 2.3, 2.3]));
-      }
-    });
-  }
-  const paramento = malla(uvCaja(new THREE.ExtrudeGeometry(muro, { depth: MURO, bevelEnabled: false })), ext.ladrillo, 0, BAJO, -MURO);
-  raiz.add(paramento);
-  raiz.add(caja(W, PLANTA * 3, ALTO_Z - MURO, ext.revoco, 0, BAJO, -(ALTO_Z + MURO) / 2));
-  raiz.add(forja.crear(ext.forja, true), marcos.crear(ext.moldura));
-  raiz.add(instancias(new THREE.TorusGeometry(0.036, 0.007, 6, 16), ext.forja, volutas), instancias(new THREE.SphereGeometry(0.017, 10, 8), ext.forja, bolas));
-  const sMen = new THREE.Shape();
-  sMen.moveTo(0, 0); sMen.lineTo(0.42, 0); sMen.quadraticCurveTo(0.4, -0.08, 0.26, -0.09); sMen.quadraticCurveTo(0.08, -0.12, 0.06, -0.3); sMen.lineTo(0, -0.32); sMen.closePath();
-  const gMen = uvCaja(new THREE.ExtrudeGeometry(sMen, { depth: 0.07, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 })).translate(0, 0, -0.035).rotateY(-PI2);
-  raiz.add(instancias(gMen, ext.forja, mensulas));
-  // Cadenas de sillares en las esquinas, alternando larga y corta
-  for (const s of [-1, 1]) for (let i = 0; i < 21; i++) {
-    const [a, b] = i % 2 ? [0.44, 0.26] : [0.26, 0.44];
-    if ((BAJO + 0.42 + i * 0.42 - BAJO) % PLANTA < 0.42 && i > 3) continue; // hueco de la imposta
-    raiz.add(malla(uvCaja(new RoundedBoxGeometry(a, 0.4, b, 2, 0.014)), ext.moldura, s * (X - a / 2 + 0.03), BAJO + 0.42 + i * 0.42, -b / 2 + 0.03));
-  }
-  // Impostas y cornisa a inglete, con canecillos
+  /* ---- Plantas superiores ---- */
+  viviendas(raiz);
   raiz.add(moldura([[0, -0.12], [0.05, -0.1], [0.07, 0], [0.13, 0.04], [0.15, 0.13], [0, 0.17]], -X, X, -ALTO_Z, 0, ext.moldura, BAJO + 0.02));
-  raiz.add(moldura([[0, -0.42], [0.05, -0.4], [0.06, -0.24], [0.1, -0.2], [0.12, -0.02], [0.3, 0.02], [0.33, 0.1], [0.42, 0.18], [0.45, 0.24], [0.45, 0.3], [-0.1, 0.33]], -X, X, -ALTO_Z, 0, ext.moldura, CORNISA));
-  const denticulos: THREE.Matrix4[] = [];
-  for (let i = 0; i < 34; i++) denticulos.push(matriz(-X + 0.12 + (i * (W - 0.24)) / 33, CORNISA - 0.08, 0.17));
-  for (const l of [-1, 1]) for (let i = 0; i < 36; i++) denticulos.push(matriz(l * (X + 0.17), CORNISA - 0.08, -0.12 - (i * (ALTO_Z - 0.24)) / 35, PI2));
-  raiz.add(instancias(new RoundedBoxGeometry(0.12, 0.17, 0.17, 1, 0.012), ext.moldura, denticulos));
+  cornisa(raiz);
   // Huecos del patio trasero
-  for (let f = 0; f < 3; f++) for (const x of [-2.2, 2.2]) {
-    const y = BAJO + 0.9 + f * PLANTA;
+  for (const nivel of NIVELES) for (const x of [-2.2, 2.2]) {
+    const y = nivel + 0.62;
     raiz.add(caja(1.1, 0.07, 0.16, ext.moldura, x, y - 0.06, -ALTO_Z - 0.06), pano(0.86, 1.32, x, y + 0.03, -ALTO_Z - 0.012, Math.PI));
     for (const l of [-0.45, 0, 0.45]) raiz.add(caja(0.06, 1.38, 0.06, ext.moldura, x + l, y, -ALTO_Z - 0.03));
     raiz.add(caja(0.96, 0.06, 0.06, ext.moldura, x, y + 1.33, -ALTO_Z - 0.03));

@@ -1,14 +1,15 @@
 // Luces de la escena. Quién las enciende y a qué hora lo decide `cycle.ts`.
 import * as THREE from 'three';
+import { MEDIDAS } from './logica';
 import { LAMPARA } from './materials';
 
 /** Todo lo que puede dar sombra: la peana entera con el edificio. */
-const TODO = new THREE.Box3(new THREE.Vector3(-5.6, -5.2, -17.9), new THREE.Vector3(5.6, 16.2, 7.5));
+const TODO = new THREE.Box3(new THREE.Vector3(-5.6, -5.2, -17.9), new THREE.Vector3(5.6, MEDIDAS.cornisa + 2.6, 7.5));
 const TIENDA = new THREE.Box3(new THREE.Vector3(-5.2, -0.4, -17.5), new THREE.Vector3(5.2, 4.8, 7.5));
 /** Lo que se ve, y por tanto recibe sombra, en cada tramo del recorrido. Desde la acera también se ve la tienda, por los arcos. */
 export const RECIBE = {
   maqueta: [TODO],
-  fachada: [new THREE.Box3(new THREE.Vector3(-5.6, -0.4, -4), new THREE.Vector3(5.6, 13, 7.5)), TIENDA],
+  fachada: [new THREE.Box3(new THREE.Vector3(-5.6, -0.4, -4), new THREE.Vector3(5.6, 14.5, 7.5)), TIENDA],
   tienda: [TIENDA],
 };
 

@@ -17,7 +17,7 @@ void main() {
   float w = vCuarto.x, h = vCuarto.y, s = vCuarto.w;
   vec3 p = vec3((vUv.x - 0.5) * w, vUv.y * h, 0.0), d = normalize(vRayo);
   d = vec3(abs(d.x) < 1e-4 ? 1e-4 : d.x, abs(d.y) < 1e-4 ? 1e-4 : d.y, max(d.z, 2e-3));
-  float W = w + 1.9, H = h + 0.5, D = 3.4;
+  float W = w + 1.9, H = h + 0.5, D = 2.7 + 1.9 * az(s + 16.0); // cada habitación, con su fondo
 
   /* Paredes de la caja */
   vec3 t3 = (mix(vec3(-W * 0.5, -0.03, 0.0), vec3(W * 0.5, H, D), step(0.0, d)) - p) / d;

@@ -1,6 +1,6 @@
 // Polvo en suspensión: solo se ve donde el sol rasante lo alcanza y, de noche, bajo la farola.
 import * as THREE from 'three';
-import { suave, type EstadoHora } from '../logica';
+import { MEDIDAS, suave, type EstadoHora } from '../logica';
 import { brisa } from '../materials';
 
 export function crearPolvo(cuantas: number) {
@@ -25,7 +25,7 @@ export function crearPolvo(cuantas: number) {
         bool haz = fract(position.y * 13.7) > 0.75;
         vec3 a = haz ? FAROL - vec3(1.4, 3.3, 1.4) : MIN, l = haz ? vec3(2.8, 3.3, 2.8) : LADO;
         vec3 p = a + mod(position * l + s * (0.5 + r) + 0.16 * sin(uBrisa * (0.12 + 0.2 * r) + r.yzx * 40.0), l);
-        float libre = 1.0 - sombra(p, vec3(-4.2, 0.0, -9.0), vec3(4.2, 14.5, 0.0));
+        float libre = 1.0 - sombra(p, vec3(-4.2, 0.0, -9.0), vec3(4.2, ${(MEDIDAS.cornisa + 0.9).toFixed(1)}, 0.0));
         vec4 v = viewMatrix * vec4(p, 1.0);
         // El polvo brilla más a contraluz
         float brillo = 0.4 + pow(max(dot(normalize(p - cameraPosition), uDir), 0.0), 6.0);

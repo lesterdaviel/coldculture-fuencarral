@@ -8,6 +8,10 @@ export const MEDIDAS = {
   arcos: [-1.95, 1.95] as const,
   vano: { w: 2.7, h: 3.2, flecha: 0.42 },
   luz: { w: 2.38, h: 2.62, flecha: 0.34 },
+  /** Suelo de cada planta de viviendas. Menguan hacia arriba (3,40, 3,20 y 3,05 m): reparto estimado sobre la foto, no medido. */
+  niveles: [4.58, 7.98, 11.18, 14.23] as const,
+  /** Arranque del tejado. Con el alero queda a 17,8 m; el LiDAR da 18,2 en el cuerpo de la calle. */
+  cornisa: 17.5,
 };
 
 /** Volumen de colisión. `opaca` dice si tapa la vista de una prenda. */

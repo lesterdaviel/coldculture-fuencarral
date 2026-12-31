@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MEDIDAS, pista, type Caja } from './logica.ts';
 
 const RAD = Math.PI / 180;
-const ENTRADA = MEDIDAS.arcos[1];
+const ENTRADA = MEDIDAS.arcos[1], CORNISA = MEDIDAS.cornisa;
 
 /** Puntos del recorrido que usan la navegación y la interfaz. */
 export const HITO = { maqueta: 0, fachada: 0.5, entrada: 0.55, umbral: 0.6, tienda: 0.75 };
@@ -18,14 +18,14 @@ export interface Encuadre { centro: THREE.Vector3; alto: number; ancho: number; 
  * los metros de alto que abarca el encuadre. Así el campo de visión se abre sin que cambie la escala aparente.
  */
 const FUERA: { nombre: string; p: number; mira: Lugar; giro: number; alza: number; marco: number; ancho: number; fov: number }[] = [
-  { nombre: 'Maqueta', p: 0, mira: [0, 2.2, -5], giro: 29, alza: 19, marco: 31.5, ancho: 28, fov: 14 },
-  { nombre: '', p: 0.05, mira: [0, 2.3, -4.95], giro: 28.6, alza: 19.6, marco: 30.9, ancho: 27.4, fov: 14.2 },
-  { nombre: 'Órbita', p: 0.1, mira: [0, 2.7, -4.8], giro: 27, alza: 21.5, marco: 29, ancho: 25.5, fov: 15 },
-  { nombre: '', p: 0.15, mira: [0, 4.2, -4.1], giro: 22.5, alza: 23.5, marco: 25, ancho: 21, fov: 17 },
-  { nombre: '', p: 0.2, mira: [0.05, 7, -3], giro: 14, alza: 25, marco: 19.5, ancho: 16, fov: 20 },
-  { nombre: 'Aproximación', p: 0.25, mira: [0.15, 10, -1.9], giro: 3, alza: 25, marco: 14.5, ancho: 12, fov: 23.5 },
-  { nombre: 'Cubierta', p: 0.3, mira: [0.35, 11.6, -1], giro: -9, alza: 21, marco: 10.5, ancho: 9, fov: 27 },
-  { nombre: 'Balcones', p: 0.35, mira: [0.7, 9.2, -0.2], giro: -15, alza: 12, marco: 8, ancho: 7, fov: 30 },
+  { nombre: 'Maqueta', p: 0, mira: [0, 4.1, -5], giro: 29, alza: 19, marco: 35.4, ancho: 28, fov: 14 },
+  { nombre: '', p: 0.05, mira: [0, 4.3, -4.95], giro: 28.6, alza: 19.6, marco: 34.6, ancho: 27.4, fov: 14.2 },
+  { nombre: 'Órbita', p: 0.1, mira: [0, 4.9, -4.8], giro: 27, alza: 21.5, marco: 32.2, ancho: 25.5, fov: 15 },
+  { nombre: '', p: 0.15, mira: [0, 6.9, -4.1], giro: 22.5, alza: 23.5, marco: 27.2, ancho: 21, fov: 17 },
+  { nombre: '', p: 0.2, mira: [0.05, 10.2, -3], giro: 14, alza: 25, marco: 20.8, ancho: 16, fov: 20 },
+  { nombre: 'Aproximación', p: 0.25, mira: [0.15, 13.6, -1.9], giro: 3, alza: 25, marco: 14.5, ancho: 12, fov: 23.5 },
+  { nombre: 'Cubierta', p: 0.3, mira: [0.35, 15.2, -1], giro: -9, alza: 21, marco: 10.5, ancho: 9, fov: 27 },
+  { nombre: 'Balcones', p: 0.35, mira: [0.7, 11.2, -0.2], giro: -15, alza: 12, marco: 8, ancho: 7, fov: 30 },
   { nombre: 'Fachada', p: 0.4, mira: [0.8, 6.1, 0], giro: -13, alza: 6, marco: 7.4, ancho: 6.6, fov: 33 },
   { nombre: 'Tienda', p: 0.45, mira: [0.5, 3, -0.05], giro: -9, alza: 3, marco: 6.4, ancho: 6.4, fov: 37 },
 ];
@@ -49,9 +49,9 @@ const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number 
 /** Volúmenes que no están entre los obstáculos de planta: dinteles, puerta, balcones, casa y cubierta. */
 export const VOLUMENES: Caja[] = [
   { x0: -4.2, x1: 4.2, z0: -0.45, z1: 0.15, y0: MEDIDAS.luz.h, alto: 4.4, opaca: true },
-  { x0: -4.3, x1: 4.3, z0: -9.1, z1: 0.05, y0: 4, alto: 13.7, opaca: true },
-  { x0: -3.75, x1: 3.75, z0: 0, z1: 0.6, y0: 4.3, alto: 12.2, opaca: false },
-  { x0: -4.8, x1: 4.8, z0: -9.6, z1: 0.6, y0: 13.2, alto: 17.2, opaca: true },
+  { x0: -4.3, x1: 4.3, z0: -9.1, z1: 0.05, y0: 4, alto: CORNISA + 0.1, opaca: true },
+  { x0: -3.2, x1: 3.2, z0: 0, z1: 0.7, y0: 4.3, alto: MEDIDAS.niveles[3] + 1.1, opaca: false },
+  { x0: -4.8, x1: 4.8, z0: -9.6, z1: 0.6, y0: CORNISA - 0.4, alto: CORNISA + 3.6, opaca: true },
   { x0: -4.3, x1: 4.3, z0: -17.1, z1: -9, y0: 3.95, alto: 5.8, opaca: true },
   { x0: -5.4, x1: 5.4, z0: -17.7, z1: 7.3, y0: -5, alto: 0.02, opaca: true },
   ...[-1, 1].map((l) => ({ x0: ENTRADA + l * 1.08 - 0.09, x1: ENTRADA + l * 1.08 + 0.09, z0: -1.4, z1: -0.4, y0: 0, alto: 2.5, opaca: false })),
@@ -124,8 +124,8 @@ export class Trayectoria {
 export interface Hueco { x0: number; x1: number; y0: number; y1: number }
 /** Silueta de la maqueta, medida sobre su geometría: peana, barandilla, cuerpo bajo, aleros, cumbrera, chimeneas y antena. */
 const SILUETA = [
-  ...[-5.6, 5.6].flatMap((x) => [[x, -4.8, 7.45], [x, -4.8, -17.87], [x, 0, 7.4], [x, 0, -17.75], [x * 0.83, 14.4, 0.55], [x * 0.83, 14.4, -9.53], [x * 0.8, 4.9, -17.03], [x * 0.82, 15.4, -4.5]]),
-  [-5.4, 2, 2.5], [-3.3, 16.5, -6.7], [-3.3, 16.5, -2.6], [2.9, 16.5, -6.7], [2.9, 16.5, -2.6], [1, 17.6, -4.6],
+  ...[-5.6, 5.6].flatMap((x) => [[x, -4.8, 7.45], [x, -4.8, -17.87], [x, 0, 7.4], [x, 0, -17.75], [x * 0.84, CORNISA + 0.8, 0.6], [x * 0.84, CORNISA + 0.8, -9.6], [x * 0.8, 4.9, -17.03], [x * 0.82, CORNISA + 1.8, -4.5]]),
+  [-5.4, 2, 2.5], [-3.3, CORNISA + 2.9, -6.7], [-3.3, CORNISA + 2.9, -2.6], [2.9, CORNISA + 2.9, -6.7], [2.9, CORNISA + 2.9, -2.6], [1, CORNISA + 4, -4.6],
 ].map((p) => new THREE.Vector3(...p));
 const F = new THREE.Vector3(), D = new THREE.Vector3(), A = new THREE.Vector3(), Q = new THREE.Vector3();
 /** Acerca y desplaza la cámara, sin cambiar su dirección, hasta que la silueta proyectada llena el hueco y queda centrada en él. */

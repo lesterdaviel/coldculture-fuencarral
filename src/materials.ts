@@ -1,5 +1,6 @@
 // Biblioteca de materiales PBR. Todas las texturas salen de `proceduralTextures.ts`.
 import * as THREE from 'three';
+import { MEDIDAS } from './logica';
 import { RUIDO_GLSL, superficie, type Superficie } from './proceduralTextures';
 
 export const PALETA = {
@@ -59,17 +60,17 @@ export function envejecer<T extends THREE.MeshStandardMaterial>(m: T, clave: str
   return m;
 }
 
-/** Humedad que sube del suelo, chorretones bajo cada cornisa y manchas grandes. */
+/** Vuelos que escurren agua: imposta de la planta baja, losas de los balcones y cornisa. */
+const VUELOS = [4.2, ...MEDIDAS.niveles.slice(1).map((y) => y - 0.33), MEDIDAS.cornisa - 0.94];
+/** Humedad que sube del suelo, chorretones bajo cada vuelo y manchas grandes. */
 const FACHADA = /* glsl */ `
   float a = vMundo.x + vMundo.z * 1.37;
   float hilo = fbm(vec2(a * 0.11, vMundo.y * 0.012), vec2(64.0, 8.0), 5);
   float mancha = fbm(vec2(a, vMundo.y) * 0.045 + 0.5, vec2(8.0), 5);
   float zocalo = smoothstep(1.15, 0.0, vMundo.y + (mancha - 0.5) * 1.3);
   float caida = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float c = i == 0 ? 4.2 : 4.36 + float(i) * 3.1 - (i == 4 ? 2.95 : 0.0); float d = c - vMundo.y;
-    caida = max(caida, smoothstep(1.7, 0.0, d) * step(0.0, d));
-  }
+  float losa = smoothstep(1.3, 1.1, abs(abs(vMundo.x) - ${MEDIDAS.arcos[1]})) * step(-0.4, vMundo.z); // los balcones no cruzan la fachada
+  ${VUELOS.map((y, i) => `{ float d = ${y.toFixed(2)} - vMundo.y; caida = max(caida, smoothstep(1.7, 0.0, d) * step(0.0, d)${i % 4 ? ' * losa' : ''}); }`).join('\n  ')}
   caida *= smoothstep(0.36, 0.66, hilo);
   float sucio = clamp(zocalo * 0.62 + caida * 0.6, 0.0, 0.8);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.38, 0.34), sucio);
@@ -98,6 +99,9 @@ export const ext = {
   teja: envejecer(std({ ...pbr('arcilla'), side: THREE.DoubleSide }), 'liso'),
   forja: envejecer(std({ ...pbr('forja'), ...metal('forja') }), 'liso'),
   zinc: envejecer(std({ ...metal('cepillado'), color: '#8d9296', roughness: 1.6, metalness: 0.75 }), 'liso'),
+  // Madera pintada de balcones y contraventanas; el matiz de cada hoja va por instancia
+  carpinteria: envejecer(std({ ...piel('cal', 0.5), color: '#3a4349' }), 'liso'),
+  hoja: envejecer(std({ color: '#ffffff', roughness: 0.8 }), 'liso'),
   plastico: envejecer(std({ color: '#d5d3cb', roughness: 0.55 }), 'liso'),
   cable: envejecer(std({ color: '#141414', roughness: 0.7 }), 'liso'),
   estratos: envejecer(std(pbr('estratos')), 'liso'),

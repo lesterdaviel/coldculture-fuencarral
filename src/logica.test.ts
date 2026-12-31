@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { apartar, calcar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
+import { MEDIDAS, apartar, calcar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
@@ -168,7 +168,8 @@ test('estudio: muestras de la paleta, luz principal y fechas reales', () => {
   const real = [0, 0, 0]; posicionSol(17, abril, real); assert.deepEqual([...estadoHora(17, abril).dir], real);
 });
 test('vecinos: encienden y apagan de uno en uno', () => {
-  const casas = [5, 8, 11].flatMap((v) => [-3, 0, 3].map((i) => estancia(v, i))).concat([14, 45, 48, 51].flatMap((v) => [-2, 2].map((i) => estancia(v, i)))); // plantas y huecos de la maqueta
+  const pisos = MEDIDAS.niveles.flatMap((y) => [Math.round(y), Math.round(y + 0.65) + 40]).concat(Math.round(MEDIDAS.cornisa + 0.9)); // balcones, patio y buhardillas
+  const casas = pisos.flatMap((v) => [-2, 2].map((i) => estancia(v, i)));
   const cuantas = (h: number) => casas.filter((c) => c.fuerza * encendida(h, estadoHora(h, abril).elevacion, c) > 0.3).length;
   assert.equal(cuantas(14), 0);
   assert.ok(cuantas(22) > casas.length * 0.6 && cuantas(3) > 0 && cuantas(3) < 5 && cuantas(4.5) === 0, `${[22, 3, 4.5].map(cuantas)}`);
@@ -186,4 +187,10 @@ test('tienda: horario publicado de lunes a sábado y de domingo', () => {
   const r = new Reloj(18.5, sabado, () => Date.parse('2027-04-25T10:00:00Z'));
   r.sincronizar(true); r.avanzar(2);
   assert.equal(r.dia.abre, 12);
+});
+test('fachada: cuatro plantas que menguan sobre dos arcos, y la planta baja intacta', () => {
+  const { niveles, cornisa, arcos, bajo, vano, luz } = MEDIDAS, altos = [...niveles.slice(1), cornisa - 0.02].map((y, i) => y - niveles[i]);
+  assert.equal(niveles.length * arcos.length, 8);
+  assert.ok(altos.slice(1, 3).every((h, i) => h < altos[i]), altos.join());
+  assert.deepEqual([arcos, bajo, vano.w, vano.h, luz.w, luz.h], [[-1.95, 1.95], 4.3, 2.7, 3.2, 2.38, 2.62]);
 });
