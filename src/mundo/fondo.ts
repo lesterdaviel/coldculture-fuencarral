@@ -2,11 +2,11 @@
 // Las medidas salen de la perspectiva de la foto, tomando la barra a 1,78 m del suelo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { int, mecer, tela } from '../materials';
+import { canale, int, mecer, tela } from '../materials';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { Barras, caja, instancias, malla, matriz } from '../recursos';
-import { COLGADA, GANCHO, HOMBROS, PINZAS, type Corte3D } from './colgadas';
-import { DOBLADA, RELLENO } from './prendas';
+import { COLGADA, GANCHO, GROSOR, HERRAJE, HOMBROS, PINZAS, type EnBarra } from './colgadas';
+import { DOBLADA, GORRA } from './prendas';
 
 const PI2 = Math.PI / 2;
 /** Barra: altura, separación de la pared y bajada hasta el cuello de la prenda. */
@@ -20,15 +20,15 @@ const MONTANTES: [x: number, alto: boolean][] = [[-3.35, false], [-2.23, true], 
 export const PLUMIFERO = { x: X0 + 1.95, y: BARRA - CUELLO, vuelo: VUELO, giro: -1.13 };
 
 /** La colección, de izquierda a derecha: distancia desde X0, corte, color y lado hacia el que mira el frente. */
-const COLECCION: [x: number, corte: Corte3D, tela: 'punto' | 'denim' | 'borrego', color: string, mira?: 1 | -1][] = [
+const COLECCION: [x: number, corte: EnBarra, tela: 'punto' | 'denim' | 'borrego', color: string, mira?: 1 | -1][] = [
   // A la izquierda de lo que se ve en la foto, con los mismos tonos
-  [-1.27, 'hoodie', 'punto', '#17171a'], [-1.15, 'sudadera', 'punto', '#cfc3b2', -1], [-1.03, 'vaquero', 'denim', '#5a6f86'], [-0.91, 'hoodieB', 'punto', '#4a4b4e'], [-0.79, 'camiseta', 'punto', '#e6e3dd'], [-0.67, 'jersey', 'punto', '#b9a486', -1],
-  [-0.55, 'hoodie', 'punto', '#3b2c22'], [-0.43, 'vaqueroB', 'denim', '#23262c'], [-0.33, 'sudadera', 'punto', '#8e8f90'], [-0.13, 'hoodieB', 'punto', '#101013', -1], [-0.02, 'camiseta', 'punto', '#0e0f13'],
+  [-1.27, 'hoodieB', 'punto', '#17171a'], [-1.15, 'sudadera', 'punto', '#cfc3b2', -1], [-1.03, 'vaquero', 'denim', '#5a6f86'], [-0.91, 'hoodieC', 'punto', '#4a4b4e'], [-0.79, 'camisetaB', 'punto', '#e6e3dd'], [-0.67, 'jersey', 'punto', '#b9a486', -1],
+  [-0.55, 'hoodieB', 'punto', '#3b2c22'], [-0.43, 'vaqueroB', 'denim', '#23262c'], [-0.33, 'sudadera', 'punto', '#8e8f90'], [-0.13, 'hoodieC', 'punto', '#101013', -1], [-0.02, 'camisetaB', 'punto', '#0e0f13'],
   // Lo que se ve en la foto
-  [0.08, 'sudadera', 'punto', '#14161c'], [0.19, 'vaqueroB', 'denim', '#b0b2a4'], [0.285, 'sudadera', 'punto', '#dddbd7'], [0.385, 'hoodieB', 'punto', '#4d392b'], [0.455, 'vaquero', 'denim', '#3f3d31', -1], [0.52, 'hoodie', 'punto', '#1e1713'],
-  [0.605, 'vaquero', 'denim', '#a08a66'], [0.695, 'hoodie', 'punto', '#dcc8b9', -1], [0.8, 'hoodieB', 'punto', '#101013'], [0.875, 'borrego', 'borrego', '#2a2b31'], [0.975, 'jersey', 'punto', '#d3c8b6'], [1.055, 'hoodie', 'punto', '#434448'],
-  [1.145, 'jersey', 'punto', '#cabda8', -1], [1.235, 'vaqueroB', 'denim', '#2c3a50'], [1.34, 'hoodieB', 'punto', '#d76793'], [1.43, 'hoodie', 'punto', '#4b2430'], [1.53, 'sudadera', 'punto', '#d8d8d8'], [1.6, 'camiseta', 'punto', '#142038'],
-  [1.675, 'vaquero', 'denim', '#56697b'], [1.775, 'hoodie', 'punto', '#c9c6c2', -1],
+  [0.08, 'sudadera', 'punto', '#14161c'], [0.19, 'vaqueroB', 'denim', '#b0b2a4'], [0.285, 'sudadera', 'punto', '#dddbd7'], [0.385, 'hoodieC', 'punto', '#4d392b'], [0.455, 'vaquero', 'denim', '#3f3d31', -1], [0.52, 'hoodieB', 'punto', '#1e1713'],
+  [0.605, 'vaquero', 'denim', '#a08a66'], [0.695, 'hoodieB', 'punto', '#dcc8b9', -1], [0.8, 'hoodieC', 'punto', '#101013'], [0.875, 'sudadera', 'borrego', '#2a2b31'], [0.975, 'jersey', 'punto', '#d3c8b6'], [1.055, 'hoodieB', 'punto', '#434448'],
+  [1.145, 'jersey', 'punto', '#cabda8', -1], [1.235, 'vaqueroB', 'denim', '#2c3a50'], [1.34, 'hoodieC', 'punto', '#d76793'], [1.43, 'hoodieB', 'punto', '#4b2430'], [1.53, 'sudadera', 'punto', '#d8d8d8'], [1.6, 'camisetaB', 'punto', '#142038'],
+  [1.675, 'vaquero', 'denim', '#56697b'], [1.775, 'hoodieB', 'punto', '#c9c6c2', -1],
 ];
 
 /** Camuflaje de las gorras: manchas en cuatro tonos. */
@@ -47,6 +47,7 @@ const camuflaje = () => {
 };
 
 export function expositor(raiz: THREE.Group, pared: number, techo: number) {
+  const [x0Ropa, x1Ropa] = [MONTANTES[0][0] + 0.07, PLUMIFERO.x - 0.29];
   const r = azar(41), zBarra = pared + VUELO;
 
   /* ---- Estructura: perfil cuadrado de 3 cm, abierta ---- */
@@ -65,20 +66,25 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
   raiz.add(perfil.crear(int.perfil), instancias(new THREE.BoxGeometry(1, 1, 1), int.perfil, placas));
 
   /* ---- Ropa ---- */
-  const lotes = new Map<string, { corte: Corte3D; de: 'punto' | 'denim' | 'borrego'; m: THREE.Matrix4[]; tono: string[] }>();
+  const lotes = new Map<string, { corte: EnBarra; de: 'punto' | 'denim' | 'borrego'; m: THREE.Matrix4[]; tono: string[] }>();
   const perchas: THREE.Matrix4[] = [], ganchos: THREE.Matrix4[] = [], pinzas: THREE.Matrix4[] = [];
-  for (const [dx, corte, de, color, mira = 1] of COLECCION) {
-    const x = X0 + dx, y = BARRA - CUELLO, recta = matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.08);
+  // La foto da el orden y el sitio aproximado; el grueso real de cada prenda, la separación
+  const xs = COLECCION.map(([dx]) => Math.min(X0 + dx, x1Ropa)), gordo = COLECCION.map(([, corte]) => GROSOR[corte] + 0.004);
+  for (let k = 0; k < 400; k++) for (let i = 1; i < xs.length; i++) {
+    const falta = gordo[i - 1] + gordo[i] - (xs[i] - xs[i - 1]);
+    if (falta > 0) { xs[i - 1] = Math.max(xs[i - 1] - falta / 2, x0Ropa); xs[i] = Math.min(xs[i] + falta / 2, x1Ropa); }
+  }
+  for (const [i, [, corte, de, color, mira = 1]] of COLECCION.entries()) {
+    const x = xs[i], y = BARRA - CUELLO, recta = matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.08);
     ganchos.push(recta);
     (de === 'denim' ? pinzas : perchas).push(recta);
     const k = `${corte}${de}`, lote = lotes.get(k) ?? { corte, de, m: [], tono: [] };
-    // Cada una gira un poco y se aprieta contra la vecina: el fondo cede, el ancho y el largo casi no
-    lote.m.push(matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.14 + (de === 'denim' ? 0.3 : 0), 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 0.74 + r() * 0.16]));
+    lote.m.push(matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.06, 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 1]));
     lote.tono.push(color);
     lotes.set(k, lote);
   }
-  const telas = { punto: mecer(tela.punto({ vertexColors: true, sheen: 0.12, sheenRoughness: 0.7 }), 0.5), denim: mecer(tela.denim({ vertexColors: true }), 0.45), borrego: mecer(tela.borrego({ vertexColors: true, sheen: 0.2 }), 0.3) };
-  for (const { corte, de, m, tono } of lotes.values()) raiz.add(instancias(COLGADA[corte], telas[de], m, tono));
+  const telas = { punto: canale(mecer(tela.punto({ vertexColors: true, sheen: 0.12, sheenRoughness: 0.7 }), 0.12)), denim: mecer(tela.denim({ vertexColors: true }), 0.12), borrego: mecer(tela.borrego({ vertexColors: true, sheen: 0.2 }), 0.1) };
+  for (const { corte, de, m, tono } of lotes.values()) raiz.add(instancias(COLGADA[corte], telas[de], m, tono), instancias(HERRAJE[corte], int.perfil, m));
   raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.perfil, ganchos), instancias(PINZAS, int.perfil, pinzas));
 
   /* ---- Rótulo: caja lacada de 10 cm separada del muro, con el logotipo hacia la derecha ---- */
@@ -119,7 +125,7 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
   for (const m of correas) for (let i = 0; i < 26; i++) for (const y of [0.012, 0.031]) { const a = (i / 26) * Math.PI * 2; tachuelas.push(m.clone().multiply(matriz(Math.sin(a) * 0.053, y, Math.cos(a) * 0.053))); }
   const cuero = int.soporte.clone(); cuero.side = THREE.DoubleSide; cuero.onBeforeCompile = int.soporte.onBeforeCompile; cuero.customProgramCacheKey = int.soporte.customProgramCacheKey;
   raiz.add(
-    instancias(RELLENO.gorra, tela.lona(), gorras, tonos), instancias(RELLENO.gorra, tela.lona({ map: camuflaje() }), camu),
+    instancias(GORRA, tela.lona(), gorras, tonos), instancias(GORRA, tela.lona({ map: camuflaje() }), camu),
     instancias(DOBLADA, tela.punto({ sheen: 0.12 }), dobladas, tintes), instancias(gorro, tela.punto({ sheen: 0.12 }), gorros, lanas),
     instancias(rollo, cuero, correas), instancias(new THREE.SphereGeometry(0.0042, 8, 6), int.cromo, tachuelas),
   );

@@ -337,6 +337,23 @@ export const tela = {
   lona: (p: Fis = {}) => tejido({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
 };
 /** Suma al relieve del tejido el de la tela arrugada, desplazado en cada prenda para que no se repita. */
+/** Las UV 1 de puños, cinturilla y cuello llegan desplazadas esta cantidad: ahí la tela es canalé. */
+export const CANALE = 50;
+export function canale(m: THREE.Material) {
+  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    antes(s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCanal;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCanal = uv1;');
+    // Un cordón cada 4,5 mm; se apaga antes de que sea más fino que un píxel
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCanal;')
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        float canal = vCanal.x * 222.0, hayCanal = step(${(CANALE / 2).toFixed(1)}, vCanal.y) * (1.0 - smoothstep(0.25, 0.7, fwidth(canal)));
+        diffuseColor.rgb *= 1.0 - 0.34 * hayCanal * (0.5 - 0.5 * cos(canal * 6.2832));`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3(0.55 * hayCanal * sin(canal * 6.2832), 0.0, 0.0));');
+  };
+  m.customProgramCacheKey = () => `${clave}canale`;
+  return m;
+}
 export function arrugar(s: THREE.WebGLProgramParametersWithUniforms, fuerza: number, desfase = '0.0') {
   s.uniforms.tArrugas = { value: superficie('arrugas').normalMap };
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vArruga;')

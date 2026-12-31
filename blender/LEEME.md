@@ -60,3 +60,23 @@ El color va en ETC1S; normales, ORM y luz nocturna, en UASTC.
 | Memoria de vídeo de los atlas | 236 MB | 59 MB |
 
 Para volver a WebP, repite el paso 2 y sáltate el 3. Para probar sin tocar el modelo: `node blender/ktx2.mjs otra-ruta.glb`.
+
+## Ropa
+
+`prendas.py` es independiente de la fachada: corta patrones planos, los cose y los deja caer sobre una percha con la simulación de tela.
+Sin argumentos especiales simula las prendas que nombres; `--exportar` reúne las ya simuladas en `public/modelos/prendas.glb`.
+
+```
+blender -b --factory-startup --python blender/prendas.py -- hoodie
+blender -b --factory-startup --python blender/prendas.py -- --exportar
+```
+
+| Fase | Qué hace |
+|---|---|
+| Patrón | Piezas planas en metros (`superior`, `pantalon`), trianguladas y soldadas por sus costuras |
+| Caída | Malla gruesa con peso real y autocolisión; después la fina hereda esa postura y se asienta |
+| Remate | Grosor con canto redondo, costuras hundidas, pespuntes, bolsillos, canalé, cremallera, ojales y remaches. Las cámaras del plumífero se hinchan aquí, desde sus costuras |
+| Exportar | Oclusión trazada en el color de vértice y tres mallas por prenda: `_0` completa (solo las que cuelgan sueltas), `_1` de percha y `_2` lejana; `_m` lleva el metal |
+
+Color de vértice: R oclusión, G hilo, **A canalé**. Los cortes son genéricos: no copian el patrón de ningún artículo concreto.
+Las simulaciones quedan en `salida/prendas/`, fuera del repositorio. `--sombra <prendas>` adelanta su oclusión para que exportar sea rápido.

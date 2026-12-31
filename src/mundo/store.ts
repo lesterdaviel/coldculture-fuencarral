@@ -4,15 +4,15 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
-import { int, mecer, tela } from '../materials';
+import { canale, int, mecer, tela } from '../materials';
 import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
-import { GANCHO, HOMBROS } from './colgadas';
+import { COLGADA, GANCHO, GROSOR, HERRAJE, HOMBROS, type EnBarra } from './colgadas';
 import { PLUMIFERO, expositor } from './fondo';
 import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
-import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
+import { DOBLADA, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
@@ -173,24 +173,39 @@ export function crearTienda(colisiones: Caja[]) {
 
   /* ---- Escaparate: podio y busto ---- */
   raiz.add(malla(new RoundedBoxGeometry(1.15, 0.34, 0.95, 4, 0.06), int.rojo, -1.75, 0.17, -1.05));
-  const soporte = new Barras().barra([-1.75, 0.3, -1.1], [-1.75, 1.66, -1.1], 0.035)
-    .barra([-1.98, 1.5, -1.07], [-1.52, 1.5, -1.07], 0.03);
+  // Mástil por detrás de la sudadera, con un brazo del que cuelga la percha
+  const soporte = new Barras().barra([-1.75, 0.3, -1.3], [-1.75, 1.75, -1.3], 0.03).barra([-1.75, 1.745, -1.31], [-1.75, 1.745, -0.99], 0.016);
   raiz.add(soporte.crear(int.cromo, true));
   solido(-2.33, -1.17, -1.55, -0.55, 0.4, false);
 
   /* ---- Percheros: costillas de acero sobre panel cóncavo, barra, espejo y ropa por familias de color ---- */
   const espejoPared = percheros(raiz, X, panelMat);
   const rail = new Barras();
-  const relleno: Record<'camiseta' | 'hoodie' | 'puffer', { m: THREE.Matrix4[]; tono: string[] }> = { camiseta: { m: [], tono: [] }, hoodie: { m: [], tono: [] }, puffer: { m: [], tono: [] } };
+  const relleno = new Map<EnBarra, { m: THREE.Matrix4[]; tono: string[] }>();
   const perchas: THREE.Matrix4[] = [];
   const uno = <T>(lista: readonly T[]) => lista[Math.floor(r() * lista.length)];
-  const colgar = (x: number, y: number, z: number, giro: number, tono: string) => {
-    const t = r();
-    const tipo = t < 0.45 ? 'hoodie' : t < 0.86 ? 'camiseta' : 'puffer';
-    // Colgadas de canto: se comprimen en su fondo para apretarse en la barra
-    perchas.push(matriz(x, y, z, giro));
-    relleno[tipo].m.push(matriz(x, y, z, giro + (r() - 0.5) * 0.09, 0, [0.92 + r() * 0.08, 0.94 + r() * 0.2, tipo === 'puffer' ? 0.27 : 0.27 + r() * 0.07]));
-    relleno[tipo].tono.push(tono);
+  const colgar = (corte: EnBarra, m: THREE.Matrix4, tono: string) => {
+    const lote = relleno.get(corte) ?? { m: [], tono: [] };
+    lote.m.push(m); lote.tono.push(tono); perchas.push(m);
+    relleno.set(corte, lote);
+  };
+  /** Cuelga un módulo: cada prenda ocupa su grueso real y el hueco que sobra se reparte. Si no caben, las más gordas pasan a camiseta. */
+  const llenar = (x: number, y: number, zc: number, giro: number, ropa: string) => {
+    const piezas = [...ropa].map((f) => {
+      const tono = uno(FAMILIA[f]), t = r(), g = r(), a = r(), h = r();
+      if (t < 0.86) r();
+      const corte: EnBarra = t < 0.17 ? 'hoodieB' : t < 0.32 ? 'hoodieC' : t < 0.45 ? 'sudadera' : t < 0.86 ? 'camisetaB' : 'pufferB';
+      return { corte, tono, giro: (g - 0.5) * 0.06, s: [0.96 + a * 0.05, 0.96 + h * 0.08, 1] as [number, number, number] };
+    });
+    const ocupa = () => piezas.reduce((s, p) => s + 2 * GROSOR[p.corte], 0);
+    while (ocupa() > 0.8 && piezas.some((p) => p.corte !== 'camisetaB')) piezas.reduce((a, b) => (GROSOR[b.corte] > GROSOR[a.corte] ? b : a)).corte = 'camisetaB';
+    const hueco = Math.min(0.03, (0.82 - ocupa()) / (piezas.length - 1));
+    let z = zc + (ocupa() + hueco * (piezas.length - 1)) / 2;
+    for (const p of piezas) {
+      z -= GROSOR[p.corte];
+      colgar(p.corte, matriz(x, y, z, giro + p.giro, 0, p.s), p.tono);
+      z -= GROSOR[p.corte] + hueco;
+    }
   };
   const FAMILIA: Record<string, string[]> = {
     N: ['#060607', '#09090b', '#0d0d10'], M: ['#0c1430', '#111d40', '#182a57'], G: ['#4b4e55', '#85898f', '#aeb1b5'], B: ['#eceae5', '#f4f3f0', '#dedcd7'], R: ['#8f1219', '#b3171b'],
@@ -199,16 +214,14 @@ export function crearTienda(colisiones: Caja[]) {
   const SURTIDO = [['NNNMMMMBB', 'BBGGGNNNN', 'MMMMMNNNR', 'RNNNNGGGB', 'BBMMMMNNN', 'GGGNNNNMM'], ['MMMMNNNNB', 'BBNNNNGGG', '', 'MMMMNNNRR', 'NNNNMMMBB', 'BGGGNNNNR']];
   SURTIDO.forEach((muro, m) => {
     const lado = m ? 1 : -1, bx = lado * (X - BARRA.vuelo);
-    muro.forEach((ropa, k) => [...ropa].forEach((f, i) => colgar(bx, BARRA.y - 0.12, MODULO.z - MODULO.paso * (k + 0.5) + (4 - i) * 0.085, lado > 0 ? Math.PI : 0, uno(FAMILIA[f]))));
+    muro.forEach((ropa, k) => { if (ropa) llenar(bx, BARRA.y - 0.123, MODULO.z - MODULO.paso * (k + 0.5), lado > 0 ? Math.PI : 0, ropa); });
     // Brazo frontal para la prenda protagonista
     for (const k of [1, 4]) { const z = MODULO.z - MODULO.paso * (k + 0.5); rail.barra([bx, BARRA.y, z], [lado * 2.86, BARRA.y, z], 0.018); }
     solido(lado < 0 ? -X : 2.75, lado < 0 ? -2.75 : X, -11.8, -6.2, 2, false);
     solido(lado < 0 ? -X : 3.2, lado < 0 ? -3.2 : X, -11.8, -6.2, 3.2);
   });
   // El único brazo sin producto con ficha lleva una camiseta gris de frente
-  perchas.push(matriz(2.9, BARRA.y - 0.125, MODULO.z - MODULO.paso * 4.5, -PI2));
-  relleno.camiseta.m.push(matriz(2.9, BARRA.y - 0.14, MODULO.z - MODULO.paso * 4.5, -PI2));
-  relleno.camiseta.tono.push('#8f8e92');
+  colgar('camisetaB', matriz(2.9, BARRA.y - 0.123, MODULO.z - MODULO.paso * 4.5, -PI2), '#8f8e92');
 
   /* ---- Banco monolítico rojo ---- */
   // Perfil con cintura: apoya ancho, se estrecha y vuelve a abrirse en el asiento
@@ -244,9 +257,9 @@ export function crearTienda(colisiones: Caja[]) {
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
-  for (const t of ['camiseta', 'hoodie', 'puffer'] as const)
-    raiz.add(instancias(RELLENO[t], mecer(t === 'puffer' ? tela.nailon() : tela.punto()), relleno[t].m, relleno[t].tono));
-  raiz.add(instancias(PERCHA, int.soporte, perchas));
+  const punto = canale(mecer(tela.punto({ vertexColors: true, sheen: 0.2 }), 0.12)), nailon = mecer(tela.nailon({ vertexColors: true, roughness: 0.7, clearcoat: 0.65, clearcoatRoughness: 0.24 }), 0.2);
+  for (const [t, { m, tono }] of relleno) raiz.add(instancias(COLGADA[t], t === 'pufferB' ? nailon : punto, m, tono), instancias(HERRAJE[t], int.cromo, m));
+  raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.cromo, perchas));
 
   /* ---- Colección con ficha ---- */
   const expuestas: Expuesta[] = (productos as Producto[]).map((producto) => {
@@ -256,8 +269,8 @@ export function crearTienda(colisiones: Caja[]) {
     prenda.position.set(...sitio.pos);
     prenda.rotation.y = sitio.giro;
     const gorra = producto.tipo === 'gorra';
-    if (/perchero/.test(producto.lugar)) prenda.add(malla(PERCHA, int.soporte, 0, 0.015, 0));
-    if (producto.lugar === 'fondo') prenda.add(malla(HOMBROS, int.soporte), malla(GANCHO, int.perfil));
+    // En los brazos la barra queda 1,7 cm más alta que en el fondo
+    if (!gorra) prenda.add(malla(HOMBROS, int.soporte), malla(GANCHO, int.perfil, 0, producto.lugar === 'fondo' ? 0 : 0.012, 0));
     if (gorra) {
       prenda.scale.setScalar(1.35);
       raiz.add(malla(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 24), int.cromo, sitio.pos[0], 0.95, sitio.pos[2]));
