@@ -33,8 +33,8 @@ const FUERA: { nombre: string; p: number; mira: Lugar; giro: number; alza: numbe
 /** Tramo a la altura de los ojos: posición, punto de mira y campo de visión. */
 const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number }[] = [
   { nombre: 'Escaparate', p: 0.5, pos: [0.35, 1.9, 6.7], mira: [0.95, 2, -0.3], fov: 41 },
-  { nombre: 'Eje de la entrada', p: 0.55, pos: [ENTRADA - 0.12, 1.7, 3.9], mira: [ENTRADA - 0.1, 1.72, -1.6], fov: 45 },
-  { nombre: '', p: 0.58, pos: [ENTRADA, 1.66, 1.6], mira: [ENTRADA - 0.15, 1.65, -3.4], fov: 48 },
+  { nombre: 'Eje de la entrada', p: 0.55, pos: [ENTRADA - 0.12, 1.7, 5.3], mira: [ENTRADA - 0.1, 1.9, -1.6], fov: 47 }, // caben el rótulo y el felpudo, también con la barra inferior
+  { nombre: '', p: 0.58, pos: [ENTRADA, 1.67, 2.4], mira: [ENTRADA - 0.15, 1.65, -3.4], fov: 48 },
   { nombre: 'Umbral', p: 0.6, pos: [ENTRADA, 1.65, 0.1], mira: [ENTRADA - 0.35, 1.63, -4.7], fov: 50 },
   { nombre: '', p: 0.625, pos: [ENTRADA, 1.64, -1.35], mira: [ENTRADA - 1.2, 1.6, -5.8], fov: 53 },
   { nombre: 'Interior', p: 0.655, pos: [ENTRADA, 1.64, -2.1], mira: [-0.7, 1.58, -5.9], fov: 56 },
