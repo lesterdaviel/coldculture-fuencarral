@@ -4,11 +4,11 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
-import { int, tela } from '../materials';
+import { int, mecer, tela } from '../materials';
 import { RUIDO_GLSL, azar, texturaLogo } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
-import { DOBLADA, PERCHA, RELLENO, crearPrenda, type Producto } from './prendas';
+import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
@@ -263,7 +263,7 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
   for (const t of ['camiseta', 'hoodie', 'puffer'] as const)
-    raiz.add(instancias(RELLENO[t], t === 'puffer' ? tela.nailon() : tela.punto(), relleno[t], relleno[t].map(() => GAMA[Math.floor(r() * GAMA.length)])));
+    raiz.add(instancias(RELLENO[t], mecer(t === 'puffer' ? tela.nailon() : tela.punto()), relleno[t], relleno[t].map(() => GAMA[Math.floor(r() * GAMA.length)])));
   raiz.add(instancias(PERCHA, int.cromo, perchas));
 
   /* ---- Colección con ficha ---- */
@@ -331,14 +331,23 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(carril.crear(int.negro, true));
 
   fundir(raiz, expuestas.map((e) => e.malla));
+  const colgadas = expuestas.filter((e) => e.producto.tipo !== 'gorra');
 
   return {
     raiz, espejo, expuestas,
-    luces(n: number) {
-      // De día el local sigue encendido, pero con menos peso frente al sol
-      for (const { l, i } of luces) l.intensity = i * (0.7 + 0.3 * n);
-      panelMat.color.setScalar(1.35 + n * 0.25);
+    /** Ropa ligera (`true`) o completa. */
+    lejos: niveles(raiz),
+    /**
+     * `noche`: peso de la luz artificial frente al sol. `abierta`: con la tienda cerrada queda la luz de escaparate.
+     * `realce`: el puntero está sobre la tienda.
+     */
+    luces(noche: number, abierta: number, realce: number) {
+      const k = (0.7 + 0.3 * noche) * (0.55 + 0.45 * abierta) * (1 + 0.22 * realce);
+      for (const { l, i } of luces) l.intensity = i * k;
+      panelMat.color.setScalar(1.6 * k);
     },
+    /** Las prendas con ficha cuelgan enteras, bordado incluido: oscilan desde la percha. */
+    mecer(t: number) { for (const e of colgadas) e.malla.rotation.x = 0.009 * Math.sin(t * 0.8 + e.centro.z * 7 + e.centro.x * 5); },
     animar(t: number) { pantallaMat.uniforms.uTiempo.value = t; },
   };
 }

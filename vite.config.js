@@ -22,4 +22,5 @@ const buzonBlender = {
   },
 };
 
-export default { plugins: [buzonBlender] };
+// Rutas relativas: la web funciona igual en la raíz de un dominio y en la subcarpeta de GitHub Pages
+export default { base: './', plugins: [buzonBlender] };

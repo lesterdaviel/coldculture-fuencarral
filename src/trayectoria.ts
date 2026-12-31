@@ -1,15 +1,13 @@
 // Recorrido de cámara: de la maqueta flotante al interior, en una sola curva y en las coordenadas reales del modelo.
 // Eje: fachada en z = 0, calle hacia +z, tienda hacia -z. La entrada es el arco derecho.
 import * as THREE from 'three';
-import { MEDIDAS, pista, type Caja } from './logica.ts';
+import { MEDIDAS, pista, suave, type Caja } from './logica.ts';
 
 const RAD = Math.PI / 180;
 const ENTRADA = MEDIDAS.arcos[1];
 
 /** Puntos del recorrido que usan la navegación y la interfaz. */
-export const HITO = { maqueta: 0, fachada: 0.5, umbral: 0.6, tienda: 0.75 };
-/** Hasta aquí se puede llegar mientras el interior no está listo. */
-export const ANTESALA = 0.54;
+export const HITO = { maqueta: 0, fachada: 0.5, entrada: 0.55, umbral: 0.6, tienda: 0.75 };
 
 type Lugar = [x: number, y: number, z: number];
 export interface Ancla { nombre: string; p: number; pos: THREE.Vector3; mira: THREE.Vector3; fov: number }
@@ -93,7 +91,11 @@ export class Trayectoria {
   /** Recalcula las curvas para una proporción de pantalla. */
   medir(aspecto: number) {
     const fuera = FUERA.map(({ nombre, p, mira, giro, alza, marco, ancho, fov }): Ancla => {
-      const m = new THREE.Vector3(...mira), d = Math.max(marco, ancho / aspecto) / 2 / Math.tan((fov * RAD) / 2);
+      // Portada: la maqueta baja y cede aire para que se lean las palabras de detrás; en apaisado, además, se aparta a la
+      // izquierda. En un móvil alto no hace falta: las palabras ya caben enteras por encima
+      const k = suave(0.46, 0.56, aspecto) * (1 - suave(0, 0.2, p)), l = k * suave(1, 1.5, aspecto);
+      const m = new THREE.Vector3(...mira).add(new THREE.Vector3(0.75 * l, 3.4 * k - 0.4 * l, -0.55 * l));
+      const d = Math.max(marco * (1 + 0.24 * k), (ancho * (1 + 0.16 * k)) / aspecto) / 2 / Math.tan((fov * RAD) / 2);
       return { nombre, p, mira: m, fov, pos: new THREE.Vector3().setFromSphericalCoords(d, (90 - alza) * RAD, giro * RAD).add(m) };
     });
     const dentro = DENTRO.map(({ nombre, p, pos, mira, fov }): Ancla => ({ nombre, p, pos: new THREE.Vector3(...pos), mira: new THREE.Vector3(...mira), fov: campo(fov, aspecto) }));

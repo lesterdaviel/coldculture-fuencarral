@@ -3,19 +3,22 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { compilados, compilar } from '../compilar';
 import type { Caja } from '../logica';
-import { envejecer, ext } from '../materials';
+import { brisa, envejecer, ext, LAMPARA } from '../materials';
 import { RUIDO_GLSL } from '../proceduralTextures';
 import { Barras, caja, fundir, instancias, malla, matriz, uvCaja } from '../recursos';
 import { BOCA, crearEdificio, P, type Solido } from './exteriorDiorama';
 import type { cargarHorneado } from './horneado';
-import { cuarto } from './ventanas';
 import reflejoVert from '../shaders/reflejo.vert?raw';
 import charcoFrag from '../shaders/charco.frag?raw';
 
 const PI2 = Math.PI / 2;
 
-export function crearExterior(colisiones: Caja[]) {
+/** Materiales de `ext` que el GLB sustituye. El resto (forja, vidrio, rótulos) sigue siendo procedural. */
+export const HORNEADAS = ['granito', 'sillar', 'ladrillo', 'moldura', 'revoco', 'teja', 'losas', 'adoquin', 'bordillo', 'estratos', 'hormigon', 'azulejo'];
+
+export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const raiz = new THREE.Group();
   const solido: Solido = (x0, x1, z0, z1, alto, opaca = true) => colisiones.push({ x0, x1, z0, z1, alto, opaca });
   const { medianera, corte, trasdos, rotulos, haloMat, tiraMat, lucernario, luzTren } = crearEdificio(raiz, solido);
@@ -58,7 +61,7 @@ export function crearExterior(colisiones: Caja[]) {
   const banda = envejecer(new THREE.MeshPhysicalMaterial({ color: '#f4f1e8', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, emissive: '#fff2dd', emissiveIntensity: 0 }), 'liso');
   raiz.add(instancias(new THREE.CylinderGeometry(0.0535, 0.0535, 0.075, 22, 1, true), banda, xs.flatMap((x) => [0.4, 0.52].map((y) => matriz(x, y, 2.42)))));
   const fuste = torno([[0.21, 0], [0.21, 0.1], [0.18, 0.14], [0.17, 0.26], [0.12, 0.36], [0.13, 0.5], [0.13, 0.86], [0.09, 0.94], [0.1, 1], [0.06, 1.08], [0.05, 2.1], [0.065, 2.14], [0.05, 2.18], [0.042, 3.08], [0.09, 3.16], [0.09, 3.22], [0.03, 3.3]], 24);
-  const farolMat = envejecer(new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffb45e', emissiveIntensity: 0, roughness: 0.3 }), 'liso');
+  const farolMat = envejecer(new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: LAMPARA, emissiveIntensity: 0, roughness: 0.3 }), 'liso');
   const farol = malla(new THREE.CylinderGeometry(0.2, 0.11, 0.42, 4), farolMat, 4.6, 3.52, 2.25);
   farol.castShadow = false;
   const jaula = new Barras();
@@ -69,9 +72,10 @@ export function crearExterior(colisiones: Caja[]) {
   const conoMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uFuerza: { value: 0 } },
+    uniforms: { uFuerza: { value: 0 }, uBrisa: brisa },
     vertexShader: 'varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = isPerspectiveMatrix(projectionMatrix) ? -p.xyz : vec3(0.0, 0.0, 1.0); gl_Position = projectionMatrix * p; }'.replace('void main', 'bool isPerspectiveMatrix(mat4 m) { return m[2][3] == -1.0; } void main'),
-    fragmentShader: 'uniform float uFuerza; varying float vY; varying vec3 vN, vV; void main() { float b = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(1.0, 0.56, 0.22) * uFuerza * b * b * vY * vY, 1.0); }',
+    // La humedad pasa despacio por el haz
+    fragmentShader: 'uniform float uFuerza, uBrisa; varying float vY; varying vec3 vN, vV; void main() { float b = abs(dot(normalize(vN), normalize(vV))), a = 1.0 + 0.1 * sin(vY * 9.0 + uBrisa * 0.5) * sin(vY * 4.0 - uBrisa * 0.27 + vN.x * 2.0); gl_FragColor = vec4(vec3(1.0, 0.46, 0.15) * uFuerza * a * b * b * vY * vY, 1.0); }',
   });
   const cono = malla(new THREE.CylinderGeometry(0.16, 1.55, 3.3, 40, 1, true), conoMat, 4.6, 1.68, 2.25);
   cono.castShadow = cono.receiveShadow = false;
@@ -97,16 +101,79 @@ export function crearExterior(colisiones: Caja[]) {
   fundir(raiz, [medianera, corte, trasdos]);
 
   // La sección del local queda siempre abierta. La medianera no se dibuja, pero sigue dando sombra al interior
+  // Sombra ambiental bajo la peana: una mancha difusa que cae también sobre la tipografía
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(46, 54), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uFuerza: { value: 0.62 } },
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // Distancia a la planta de la peana, 10,8 × 25 m
+    fragmentShader: 'uniform float uFuerza; varying vec2 vP; void main() { float d = length(max(abs(vP) - vec2(4.4, 11.5), 0.0)); float k = 1.0 - smoothstep(0.0, 8.5, d); gl_FragColor = vec4(0.0, 0.0, 0.0, uFuerza * k * k); }',
+  }));
+  sombra.rotation.x = -PI2;
+  sombra.position.set(0, new THREE.Box3().setFromObject(raiz).min.y - 0.4, -5.2);
+  sombra.renderOrder = -2;
+  raiz.add(sombra);
+
+  // Sombra de contacto: el cielo que tapan el muro, los bolardos y la farola justo donde tocan la acera. No depende del sol
+  const contacto = new THREE.Mesh(new THREE.PlaneGeometry(P * 2, 20.38).rotateX(-PI2).translate(0, 0, -7.51), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vP;
+      float pie(vec2 c, float r) { return 1.0 - smoothstep(r * 0.8, r + 0.3, distance(vP, c)); }
+      void main() {
+        float d = length(max(vec2(abs(vP.x) - 4.2, vP.y), 0.0));
+        if (d <= 0.0 || (vP.x < ${(BOCA.x + 0.1).toFixed(2)} && vP.y > ${BOCA.z0.toFixed(2)} && vP.y < ${BOCA.z1.toFixed(2)})) discard;
+        float vano = 1.0 - smoothstep(0.7, 1.15, abs(abs(vP.x) - 1.95)), k = 0.5 * exp(-d * 2.6) * (1.0 - 0.7 * vano * step(0.0, vP.y));
+        k = max(k, 0.55 * max(pie(vec2(4.6, 2.25), 0.21), max(max(pie(vec2(-2.7, 2.42), 0.085), pie(vec2(-0.9, 2.42), 0.085)), max(pie(vec2(0.9, 2.42), 0.085), pie(vec2(2.7, 2.42), 0.085)))));
+        gl_FragColor = vec4(0.0, 0.0, 0.0, k);
+      }`,
+  }));
+  contacto.position.y = 0.002;
+  contacto.renderOrder = 1;
+  raiz.add(contacto);
+
+  // Derrame de la tienda: la luz blanca del local sale por los dos arcos, se abre sobre la acera y se tiñe de rojo en los bordes
+  const derrame = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 2.5).rotateX(-PI2).translate(0, 0, 1.36), new THREE.ShaderMaterial({
+    name: 'derrame', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    uniforms: { uFuerza: { value: 0 } }, vertexShader: contacto.material.vertexShader,
+    fragmentShader: `uniform float uFuerza; varying vec2 vP;
+      float haz(float c, float a) { return 1.0 - smoothstep(a * 0.55, a, abs(vP.x - c)); }
+      void main() {
+        if (vP.x < ${(BOCA.x + 0.1).toFixed(2)} && vP.y > ${BOCA.z0.toFixed(2)}) discard;
+        float z = vP.y, cae = exp(-z * 0.95) * (1.0 - smoothstep(1.9, 2.6, z)), b = max(haz(-1.95, 0.85 + z * 0.3), haz(1.95, 0.85 + z * 0.3)), r = max(haz(-1.95, 1.3 + z * 0.55), haz(1.95, 1.3 + z * 0.55));
+        gl_FragColor = vec4((vec3(1.0, 0.62, 0.45) * b + vec3(0.9, 0.05, 0.02) * r) * cae * uFuerza, 1.0);
+      }`,
+  }));
+  derrame.position.y = 0.004;
+  derrame.renderOrder = 2;
+  raiz.add(derrame);
+
   medianera.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   corte.visible = true;
 
   // Con el GLB cargado, la maqueta usa sus mapas horneados. Al acercarse, el detalle procedural, más fino, se funde
   // encima de la misma geometría: los dos se dibujan a la vez solo durante ese tramo.
-  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0;
-  let finas: THREE.Object3D[] = [], materiales: THREE.Material[] = [];
+  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0, abierta = 0, noche = 0, paso = 0;
+  const finas = conModelo ? raiz.children.filter((o) => HORNEADAS.includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '')) : [];
+  const materiales = [...new Set(finas.map((o) => (o as THREE.Mesh).material as THREE.Material))];
+  const fundible = (si: boolean) => {
+    for (const o of finas) o.renderOrder = si ? -1 : 0; // antes que vidrios y halos
+    for (const m of materiales) Object.assign(m, { transparent: si, polygonOffset: si, polygonOffsetFactor: -1, polygonOffsetUnits: -4, needsUpdate: true });
+  };
+
+  const neon = () => {
+    tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * 2.2 + paso * 6);
+    rotulos.color.setScalar(1.05 + encendido * 0.6 + paso * 1.1);
+    haloMat.opacity = encendido * 0.2 + paso * 0.55;
+    derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
+  };
 
   return {
     raiz, espejo,
+    /** Sombra ambiental de la portada, de 0 a 1. */
+    sombrear(k: number) { sombra.visible = k > 0; sombra.material.uniforms.uFuerza.value = 0.62 * k; },
+    /** Responde al puntero sobre la entrada: el arco de neón sube de 0 a 1. */
+    acceso(k: number) { paso = k; neon(); },
     /** Detalle procedural sobre la maqueta horneada, de 0 a 1. */
     detalle(k: number) {
       if (!horneado) return;
@@ -114,33 +181,40 @@ export function crearExterior(colisiones: Caja[]) {
       for (const o of finas) o.visible = k > 0;
       for (const m of materiales) m.opacity = k;
     },
+    /** Encarga ya la variante transparente del detalle: al llegar el modelo no habrá que compilar nada. */
+    precompilar(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
+      if (!conModelo) return;
+      fundible(true);
+      compilar(renderer, raiz, escena);
+      fundible(false);
+    },
     /** Carga la maqueta de Blender si existe. Devuelve si ha habido cambio. */
-    async mejorar(renderer: THREE.WebGLRenderer) {
-      const { HORNEADAS, cargarHorneado } = await import('./horneado');
-      horneado = await cargarHorneado(renderer);
-      if (!horneado) return false;
-      finas = raiz.children.filter((o) => HORNEADAS.includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? ''));
-      materiales = [...new Set(finas.map((o) => (o as THREE.Mesh).material as THREE.Material))];
-      for (const o of finas) { o.userData.sustituida = true; o.renderOrder = -1; } // antes que vidrios y halos
-      for (const m of materiales) Object.assign(m, { transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, needsUpdate: true });
+    async mejorar(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
+      const { cargarHorneado } = await import('./horneado');
+      const modelo = await cargarHorneado(renderer);
+      if (!modelo) return false;
+      compilar(renderer, modelo.raiz, escena);
+      await compilados(renderer);
+      horneado = modelo;
+      for (const o of finas) o.userData.sustituida = true;
+      fundible(true);
       raiz.add(horneado.raiz);
-      horneado.luces(encendido);
+      horneado.luces(noche);
       return true;
     },
-    /** Enciende rótulos, ventanas y farolas. */
-    luces(n: number) {
-      encendido = n;
-      horneado?.luces(n);
-      rotulos.color.setScalar(1.05 + n * 0.6);
-      tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + n * 2.2);
-      banda.emissiveIntensity = n * 0.16;
-      conoMat.uniforms.uFuerza.value = n * 0.2;
-      haloMat.opacity = n * 0.2;
-      cuarto.uniforms.uLuces.value = n;
-      farolMat.emissiveIntensity = n * 7;
+    /** `n`: rótulos y neón. `f`: farola. `a`: tienda abierta. Van de 0 a 1. */
+    luces(n: number, f: number, a: number) {
+      encendido = n; abierta = a;
+      // El mapa nocturno trae juntas la farola y la tienda: manda la farola, que es la que más superficie alumbra
+      noche = 0.3 * n + 0.7 * f;
+      horneado?.luces(noche);
+      neon();
+      banda.emissiveIntensity = f * 0.16;
+      conoMat.uniforms.uFuerza.value = f * 0.2;
+      farolMat.emissiveIntensity = f * 5;
       ext.rojo.emissive.set('#e01808');
       ext.rojo.emissiveIntensity = n * 0.1;
-      lucernario.color.set('#ffe2d8').multiplyScalar(0.55 + n * 1.3);
+      lucernario.color.set('#ffe2d8').multiplyScalar(0.55 + n * (0.5 + 0.8 * a));
       luzTren.color.set('#ffe2b4').multiplyScalar(1.1 + n * 1.2);
     },
   };

@@ -1,35 +1,65 @@
-// Ciclo de 24 horas: un solo punto que lleva la hora a sol, cielo, exposición, rótulos, ventanas, farola y charcos.
+// Ciclo de 24 horas: un solo punto que lleva la hora a sol, sombras, cielo, exposición, rótulos, ventanas, farola y charcos.
 import * as THREE from 'three';
-import type { crearLuces } from './lighting';
-import { estadoHora } from './logica';
-import { cuarto } from './mundo/ventanas';
+import { RECIBE, type crearLuces } from './lighting';
+import { crearEstado, estadoHora, type EstadoHora } from './logica';
+import { cuarto, encenderVentanas } from './mundo/ventanas';
 import type { crearEntorno } from './proceduralEnvironment';
+import type { DiaSolar } from './solar';
 
 // Con comas: el navegador y THREE.Color entienden así el mismo texto
 const css = (c: readonly number[]) => `rgb(${c.join(', ')})`;
 
 export function crearCiclo(
   renderer: THREE.WebGLRenderer, escena: THREE.Scene, entorno: ReturnType<typeof crearEntorno>,
-  { sol, rojos, farola }: ReturnType<typeof crearLuces>, encender: (n: number) => void,
+  luces: ReturnType<typeof crearLuces>, encender: (e: EstadoHora) => void, movil: boolean,
 ) {
-  const raiz = document.documentElement.style;
-  return (h: number) => {
-    const e = estadoHora(h);
-    sol.position.copy(sol.target.position).addScaledVector(new THREE.Vector3(...e.dir), 55);
-    sol.color.setRGB(...e.sol);
-    sol.intensity = e.intensidad;
-    entorno.aplicar(h, e);
-    // El cielo nocturno real es casi negro: se levanta como haría la exposición de una cámara
-    escena.environmentIntensity = 1.05 + (1 - e.dia) * 1.1;
-    renderer.toneMappingExposure = 1.0 + (1 - e.dia) * 0.14; // el ojo se abre un poco al caer la luz
-    for (const l of rojos) l.intensity = e.luces * 5.5;
-    farola.intensity = e.luces * 16;
-    // Ventanas de la casa: la hora decide quién sigue despierto y el cielo, la luz que entra
-    cuarto.uniforms.uHora.value = h;
-    cuarto.uniforms.uCielo.value.setRGB(...e.horizonte).multiplyScalar(0.25 + 0.75 * e.dia);
-    encender(e.luces);
-    raiz.setProperty('--fondo', css(e.fondo));
-    raiz.setProperty('--letra', css(e.letra));
-    raiz.setProperty('--tinta', e.tinta);
+  const { sol, cielo, rojos, farola } = luces, raiz = document.documentElement.style;
+  const e = crearEstado(), dir = new THREE.Vector3(), ultima = new THREE.Vector3();
+  // El mapa se rehace cuando el sol se ha movido lo que se nota en pantalla: unos dos centímetros de sombra en el alero
+  const umbral = Math.cos(((movil ? 0.16 : 0.07) * Math.PI) / 180);
+  let recibe = RECIBE.maqueta, fondo = '', letra = '', tinta = '';
+
+  const proyectar = () => {
+    ultima.copy(dir);
+    luces.encajar(dir, recibe, e.elevacion);
+    renderer.shadowMap.needsUpdate = true;
+  };
+
+  return {
+    estado: e,
+    /** Vuelve a dibujar las sombras: ha cambiado la geometría o el tamaño del mapa. */
+    proyectar,
+    /** Ciñe las sombras al tramo del recorrido que se está viendo. */
+    ver(zona: keyof typeof RECIBE) {
+      if (recibe === RECIBE[zona]) return;
+      recibe = RECIBE[zona];
+      proyectar();
+    },
+    aplicar(h: number, d: DiaSolar) {
+      estadoHora(h, d, e);
+      dir.fromArray(e.dir);
+      sol.color.setRGB(...e.sol);
+      sol.intensity = e.intensidad;
+      if (e.intensidad > 0 && dir.dot(ultima) < umbral) proyectar();
+      entorno.aplicar(e);
+      // El cielo nocturno real es casi negro: se levanta como haría la exposición de una cámara
+      escena.environmentIntensity = 0.95 + (1 - e.dia) * 1.2;
+      renderer.toneMappingExposure = 1 + (1 - e.dia) * 0.14; // el ojo se abre un poco al caer la luz
+      cielo.color.setRGB(...e.horizonte);
+      // El suelo devuelve luz solo si el sol le llega: más cuanto más alto está
+      cielo.groundColor.setRGB(...e.sol).multiplyScalar(0.5 * (e.intensidad / 5.2) * Math.max(0, dir.y));
+      cielo.intensity = 0.55 - 0.03 * e.dia; // de noche, el azul del cielo abre los negros
+      for (const l of rojos) l.intensity = e.luces * 5.5;
+      farola.intensity = e.farola * 16;
+      // Ventanas de la casa: cada vecino decide cuándo enciende y el cielo, la luz que entra
+      encenderVentanas(h, e.elevacion);
+      cuarto.uniforms.uCielo.value.setRGB(...e.horizonte).multiplyScalar(0.5 + 0.5 * e.dia);
+      encender(e);
+      // Estilos de la página: solo cuando el color, en 8 bits, cambia de verdad
+      const f = css(e.fondo), l = css(e.letra);
+      if (f !== fondo) raiz.setProperty('--fondo', (fondo = f));
+      if (l !== letra) raiz.setProperty('--letra', (letra = l));
+      if (e.tinta !== tinta) raiz.setProperty('--tinta', (tinta = e.tinta));
+    },
   };
 }

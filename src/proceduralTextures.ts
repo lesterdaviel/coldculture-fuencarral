@@ -245,14 +245,14 @@ const DERIVA = /* glsl */ `
     }
   }`;
 
-interface Juego extends Mapas { lado: number; rt: THREE.WebGLRenderTarget[] }
+interface Juego extends Mapas { lado: number; rt: THREE.WebGLRenderTarget[]; mat: THREE.ShaderMaterial; color: boolean }
 const juegos = new Map<Superficie, Juego>();
 
 /** Devuelve los mapas de una superficie. Existen desde ya, pero salen vacíos hasta `hornear`. */
 export function superficie(nombre: Superficie): Mapas {
   let j = juegos.get(nombre);
   if (!j) {
-    const { metros } = RECETAS[nombre];
+    const { metros, glsl } = RECETAS[nombre];
     const rt = [true, false, false].map((color) => {
       const r = new THREE.WebGLRenderTarget(4, 4, {
         depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
@@ -263,47 +263,60 @@ export function superficie(nombre: Superficie): Mapas {
       return r;
     });
     const [c, n, o] = rt.map((r) => r.texture);
-    j = { map: c, normalMap: n, roughnessMap: o, metalnessMap: o, aoMap: o, lado: 0, rt };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: fragmento(glsl), depthTest: false,
+      uniforms: { uColor: { value: false }, M: { value: new THREE.Vector2(...metros) } },
+    });
+    j = {
+      // Muchas superficies solo prestan el relieve: su color no se hornea, ni ocupa memoria, si nadie lo pide
+      get map() { this.color = true; return c; }, color: false,
+      normalMap: n, roughnessMap: o, metalnessMap: o, aoMap: o, lado: 0, rt, mat,
+    };
     juegos.set(nombre, j);
   }
   return j;
 }
 
+const deriva = new THREE.ShaderMaterial({
+  vertexShader: VERT, fragmentShader: DERIVA, depthTest: false,
+  uniforms: { tDatos: { value: null as THREE.Texture | null }, uNormal: { value: true }, M: { value: new THREE.Vector2() } },
+});
+/** Materiales del horneado, para compilarlos por adelantado. Sirven igual para las dos resoluciones. */
+export const recetas = () => [deriva, ...[...juegos.values()].map((j) => j.mat)];
+
 /**
  * Hornea las superficies pedidas que aún no tengan esa resolución. `factor` 0,5 da la versión ligera
  * del arranque; la definitiva de 1024 px se genera después, `limite` superficies por fotograma.
+ * Devuelve si quedaba algo por hacer.
  */
-export function hornear(renderer: THREE.WebGLRenderer, factor = 1, limite = Infinity) {
-  if (![...juegos].some(([n, j]) => j.lado < ((RECETAS[n] as Receta).lado ?? 1024) * factor)) return;
+export function hornear(renderer: THREE.WebGLRenderer, factor = 1, limite = Infinity, maximo = Infinity) {
+  const meta = (n: Superficie) => Math.min(maximo, (RECETAS[n] as Receta).lado ?? 1024) * factor;
+  if (![...juegos].some(([n, j]) => j.lado < meta(n))) return false;
   const antes = renderer.getRenderTarget(), tono = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping;
   const quad = new FullScreenQuad();
-  const deriva = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: DERIVA, depthTest: false,
-    uniforms: { tDatos: { value: null }, uNormal: { value: true }, M: { value: new THREE.Vector2() } },
-  });
   for (const [nombre, j] of juegos) {
     const receta: Receta = RECETAS[nombre];
-    const lado = (receta.lado ?? 1024) * factor;
+    const lado = meta(nombre);
     if (j.lado >= lado) continue;
     if (limite-- <= 0) break;
     j.lado = lado;
     const datos = new THREE.WebGLRenderTarget(lado, lado, {
       depthBuffer: false, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
     });
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: fragmento(receta.glsl), depthTest: false,
-      uniforms: { uColor: { value: false }, M: { value: new THREE.Vector2(...receta.metros) } },
-    });
+    const { mat } = j;
+    mat.uniforms.uColor.value = false;
     const pinta = (m: THREE.ShaderMaterial, destino: THREE.WebGLRenderTarget) => {
       quad.material = m;
       renderer.setRenderTarget(destino);
       quad.render(renderer);
     };
-    for (const r of j.rt) r.setSize(lado, lado);
+    for (const r of j.color ? j.rt : j.rt.slice(1)) r.setSize(lado, lado);
     pinta(mat, datos);
-    mat.uniforms.uColor.value = true;
-    pinta(mat, j.rt[0]);
+    if (j.color) {
+      mat.uniforms.uColor.value = true;
+      pinta(mat, j.rt[0]);
+    }
     deriva.uniforms.tDatos.value = datos.texture;
     deriva.uniforms.M.value.set(...receta.metros);
     deriva.uniforms.uNormal.value = true;
@@ -311,12 +324,11 @@ export function hornear(renderer: THREE.WebGLRenderer, factor = 1, limite = Infi
     deriva.uniforms.uNormal.value = false;
     pinta(deriva, j.rt[2]);
     datos.dispose();
-    mat.dispose();
   }
-  deriva.dispose();
   quad.dispose();
   renderer.setRenderTarget(antes);
   renderer.toneMapping = tono;
+  return true;
 }
 
 /** Vuelca los mapas ya horneados a PNG, para usarlos como base de los materiales de Blender. */

@@ -1,5 +1,7 @@
 // Lógica pura (sin Three.js): medidas, interpolación, colisiones, recorrido solar y paleta de las 24 horas.
 
+import { posicionSol, type DiaSolar } from './solar.ts';
+
 export const MEDIDAS = {
   ancho: 8.4, bajo: 4.3, fondo: 17, fondoAlto: 9,
   /** Centro de los dos arcos: el izquierdo es escaparate y el derecho, la entrada. */
@@ -59,9 +61,6 @@ export function pista(xs: readonly number[], ys: readonly number[]) {
 export const pixelesRueda = (delta: number, modo: number, alto: number) =>
   Math.max(-120, Math.min(120, delta * (modo === 1 ? 18 : modo === 2 ? alto : 1)));
 
-const AMANECER = 7;
-const OCASO = 20.5;
-
 export const suave = (a: number, b: number, t: number) => {
   const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -70,35 +69,43 @@ export const suave = (a: number, b: number, t: number) => {
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 
-// El fondo recorre la paleta de la marca: negro, hormigón rosado, blanco roto, rojo, negro.
+// Las rampas de color hablan de un «día tipo» en el que siempre amanece a las 7:00 y se pone el sol a las 20:30;
+// `horaTipo` lleva a él la hora real, sea cual sea la estación.
+// El fondo es siempre un rojo de la marca, más o menos iluminado: madrugada, amanecer, mañana, mediodía, atardecer, hora azul y noche.
 const FONDO: [number, RGB][] = [
-  [0, hex('#0a0a0a')], [5.5, hex('#0a0a0a')], [7.2, hex('#cfa79e')], [9, hex('#f2f0e6')],
-  [17.6, hex('#f2f0e6')], [19.2, hex('#e63329')], [20.2, hex('#d42a20')], [22, hex('#0a0a0a')], [24, hex('#0a0a0a')],
+  [0, hex('#1b101c')], [3, hex('#160d17')], [5.4, hex('#160d17')], [7.2, hex('#c94a38')], [9.5, hex('#e63b2e')], [13.75, hex('#eb3024')],
+  [17.5, hex('#e63b2e')], [19.6, hex('#c8231c')], [21.1, hex('#53192d')], [22.6, hex('#1b101c')], [24, hex('#1b101c')],
 ];
+// Sobre rojo la letra es blanco roto; de noche es ella quien lleva el rojo
 const LETRA: [number, RGB][] = [
-  [0, hex('#e63329')], [17.6, hex('#e63329')], [18.8, hex('#f2f0e6')], [20.4, hex('#f2f0e6')], [22, hex('#e63329')], [24, hex('#e63329')],
+  [0, hex('#e63329')], [4.6, hex('#e63329')], [5.8, hex('#f2f0e6')], [20.9, hex('#f2f0e6')], [21.8, hex('#e63329')], [24, hex('#e63329')],
 ];
 // Cielo real, para la calle y los reflejos: horizonte y cénit.
 const HORIZONTE: [number, RGB][] = [
-  [0, hex('#141a2b')], [5.6, hex('#1b2238')], [6.9, hex('#c98f78')], [8.8, hex('#cfd9e2')], [17, hex('#dcdfdd')],
-  [19.2, hex('#efa271')], [20.3, hex('#b5604f')], [21.3, hex('#3a3350')], [22.6, hex('#141a2b')], [24, hex('#141a2b')],
+  [0, hex('#1a2e60')], [5.6, hex('#21325f')], [6.9, hex('#c98f78')], [8.8, hex('#cfd9e2')], [17, hex('#dcdfdd')],
+  [19.2, hex('#efa271')], [20.3, hex('#b5604f')], [21.3, hex('#37386a')], [22.6, hex('#1a2e60')], [24, hex('#1a2e60')],
 ];
 const ALTO: [number, RGB][] = [
-  [0, hex('#070a14')], [5.6, hex('#0f1730')], [6.9, hex('#5f78a2')], [8.8, hex('#5f92cb')], [17, hex('#6997c9')],
-  [19.2, hex('#566e9b')], [20.3, hex('#34406a')], [21.3, hex('#141a34')], [22.6, hex('#070a14')], [24, hex('#070a14')],
+  [0, hex('#0b1533')], [5.6, hex('#121d40')], [6.9, hex('#5f78a2')], [8.8, hex('#5f92cb')], [17, hex('#6997c9')],
+  [19.2, hex('#566e9b')], [20.3, hex('#34406a')], [21.3, hex('#18204a')], [22.6, hex('#0b1533')], [24, hex('#0b1533')],
 ];
-/** Temperatura de color del astro en kelvin; de noche, la luna percibida como luz fría. */
-const KELVIN: [number, number][] = [
-  [0, 9500], [6.99, 9500], [7, 1900], [8, 3200], [10, 5000], [13.5, 5700], [17, 4900], [19, 3000], [20.49, 1900], [20.5, 9500], [24, 9500],
-];
+/** Temperatura de color del sol, en kelvin, según su elevación en grados. */
+const KELVIN: [number, number][] = [[-1, 1900], [3, 2300], [8, 3200], [16, 4300], [30, 5200], [50, 5700], [90, 5800]];
+/** Luna percibida como luz fría. */
+const LUNA = { dir: [-0.45, 0.75, 0.48].map((v, _, a) => v / Math.hypot(...a)), kelvin: 9500 };
 
+/** Luminancia relativa y contraste de la WCAG, con colores sRGB de 0 a 255. */
+export const luminancia = (c: RGB) => c.reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.3 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+
+const canal = (v: number) => (Math.max(0, Math.min(255, v)) / 255) ** 2.2;
 /** Kelvin a RGB lineal normalizado (ajuste de Tanner Helland sobre el cuerpo negro). */
-export function kelvin(k: number): RGB {
+export function kelvin(k: number, c: RGB = [0, 0, 0]): RGB {
   const t = k / 100;
   const r = t <= 66 ? 255 : 329.7 * (t - 60) ** -0.1332;
   const g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -0.0755;
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
-  return [r, g, b].map((v) => (Math.max(0, Math.min(255, v)) / 255) ** 2.2) as RGB;
+  c[0] = canal(r); c[1] = canal(g); c[2] = canal(b);
+  return c;
 }
 
 const tramo = (p: [number, number][], h: number) => {
@@ -106,24 +113,38 @@ const tramo = (p: [number, number][], h: number) => {
   const [[h0, a], [h1, b]] = [p[i - 1], p[i]];
   return a + (b - a) * Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
 };
-const lineal = (c: RGB) => c.map((v) => (v / 255) ** 2.2) as RGB;
 
-function rampa(paradas: [number, RGB][], h: number): RGB {
-  const i = Math.max(1, paradas.findIndex(([p]) => p >= h));
-  const [h0, a] = paradas[i - 1];
-  const [h1, b] = paradas[i];
-  const k = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
-  return a.map((v, j) => Math.round(v + (b[j] - v) * k)) as RGB;
+/** Interpola una rampa sRGB y la escribe en `c`, en 0-255 o en lineal 0-1. */
+function rampa(paradas: [number, RGB][], h: number, c: RGB, lineal = false) {
+  let i = 1;
+  while (i < paradas.length - 1 && paradas[i][0] < h) i++;
+  const [h0, a] = paradas[i - 1], [h1, b] = paradas[i], k = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+  for (let j = 0; j < 3; j++) { const v = a[j] + (b[j] - a[j]) * k; c[j] = lineal ? (v / 255) ** 2.2 : Math.round(v); }
+}
+
+const TIPO = [0, 4.9, 6.4, 7, 13.75, 20.5, 21.1, 22.6, 24], REAL = [...TIPO];
+/** Hora equivalente del día tipo: alba, mediodía, ocaso y crepúsculos caen siempre en el mismo sitio. */
+export function horaTipo(h: number, d: DiaSolar) {
+  REAL[1] = d.albaAstro; REAL[2] = d.albaCivil; REAL[3] = d.alba; REAL[4] = d.mediodia; REAL[5] = d.ocaso; REAL[6] = d.ocasoCivil; REAL[7] = d.ocasoAstro;
+  let i = 1;
+  while (i < 8 && REAL[i] < h) i++;
+  return TIPO[i - 1] + ((TIPO[i] - TIPO[i - 1]) * (h - REAL[i - 1])) / (REAL[i] - REAL[i - 1]);
 }
 
 export interface EstadoHora {
   /** Dirección hacia el astro que ilumina (sol de día, luna de noche), normalizada. */
   dir: RGB;
   intensidad: number;
+  /** Elevación real del sol en grados, también bajo el horizonte. */
+  elevacion: number;
   /** 0 = noche cerrada, 1 = pleno día. */
   dia: number;
-  /** Encendido de rótulos y ventanas: 0 apagado, 1 encendido. */
+  /** Peso de la luz artificial de la tienda frente al sol: rótulos, neón y derrame, de 0 a 1. */
   luces: number;
+  /** Alumbrado público: arranca al ponerse el sol y llega al máximo en pleno crepúsculo. */
+  farola: number;
+  /** 1 con la tienda abierta, 0 cerrada; media hora para encender y otra para recoger. */
+  tienda: number;
   /** Colores del HUD y del fondo, 0-255 sRGB. */
   fondo: RGB; letra: RGB;
   /** Colores de luz, en RGB lineal. */
@@ -132,34 +153,70 @@ export interface EstadoHora {
   tinta: string;
 }
 
-export function estadoHora(h: number): EstadoHora {
-  const fase = (Math.PI * (h - AMANECER)) / (OCASO - AMANECER);
-  const altura = Math.sin(fase) * 62; // grados sobre el horizonte, máximo de Madrid en primavera
-  const esDia = h > AMANECER && h < OCASO;
-  let dir: RGB = [-0.45, 0.75, 0.48]; // luna
-  if (esDia) {
-    // La fachada mira al oeste (+z): el sol sale por detrás, pasa por el sur (+x) y se pone de frente
-    const a = (altura * Math.PI) / 180;
-    dir = [Math.sin(fase) * Math.cos(a), Math.sin(a), -Math.cos(fase) * Math.cos(a)];
-  }
-  const l = Math.hypot(...dir);
-  const fondo = rampa(FONDO, h);
-  const [r, g, b] = fondo.map((v) => (v / 255) ** 2.2);
-  return {
-    dir: dir.map((v) => v / l) as RGB,
-    intensidad: esDia ? 5.2 * suave(0, 14, altura) : 0.85 * suave(0, 1, Math.min(Math.abs(h - OCASO), Math.abs(h - AMANECER), 1)),
-    dia: suave(6.4, 9, h) * (1 - suave(18.2, 21, h)),
-    luces: Math.max(1 - suave(6.6, 8, h), suave(17.8, 20, h)),
-    fondo, letra: rampa(LETRA, h),
-    sol: kelvin(tramo(KELVIN, h)), alto: lineal(rampa(ALTO, h)), horizonte: lineal(rampa(HORIZONTE, h)),
-    tinta: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.16 ? '#0a0a0a' : '#f2f0e6',
-  };
+export const crearEstado = (): EstadoHora => ({ dir: [0, 1, 0], elevacion: 0, intensidad: 0, dia: 0, luces: 0, farola: 0, tienda: 0, fondo: [0, 0, 0], letra: [0, 0, 0], sol: [0, 0, 0], alto: [0, 0, 0], horizonte: [0, 0, 0], tinta: '' });
+
+/** Toda la luz de un instante, a partir de la elevación real del sol. Escribe en `e`: no reserva memoria por fotograma. */
+export function estadoHora(h: number, d: DiaSolar, e: EstadoHora = crearEstado()): EstadoHora {
+  const el = (e.elevacion = posicionSol(h, d, e.dir)), t = horaTipo(h, d);
+  // El sol se apaga al tocar el horizonte y la luna no asoma hasta el final del crepúsculo civil: el relevo ocurre a oscuras
+  if (el > -2) e.intensidad = 5.2 * suave(-0.8, 13, el);
+  else { e.intensidad = 0.85 * (1 - suave(-10, -5, el)); for (let i = 0; i < 3; i++) e.dir[i] = LUNA.dir[i]; }
+  kelvin(el > -2 ? tramo(KELVIN, el) : LUNA.kelvin, e.sol);
+  e.dia = suave(-7, 16, el);
+  e.luces = 1 - suave(-1, 16, el);
+  e.farola = 1 - suave(-6, 1.5, el);
+  e.tienda = suave(d.abre - 0.5, d.abre, h) * (1 - suave(d.cierra, d.cierra + 0.5, h));
+  rampa(FONDO, t, e.fondo);
+  rampa(LETRA, t, e.letra);
+  rampa(ALTO, t, e.alto, true);
+  rampa(HORIZONTE, t, e.horizonte, true);
+  // En un rojo medio solo el negro y el blanco puros llegan a 4,5:1; más oscuro, basta el blanco roto de la marca
+  const l = luminancia(e.fondo);
+  e.tinta = l > 0.179 ? '#000' : l > 0.12 ? '#fff' : '#f2f0e6';
+  return e;
 }
 
+/* ---- Vecinos ---- */
+
+const azar = (n: number) => { const s = Math.sin(n * 91.3458) * 47453.5453; return s - Math.floor(s); };
+
+/** Costumbres de una habitación. Salen de un número fijo: el mismo vecino hace siempre lo mismo. */
+export interface Estancia {
+  /** Elevación del sol, en grados, a la que esta habitación necesita luz. */
+  umbral: number;
+  /** Hora de apagar, contada de 12 a 36, y hora de levantarse si madruga (o 0). */
+  apaga: number; madruga: number;
+  fuerza: number; kelvin: number;
+}
+/** Habitación `i` de la vivienda `v`: cada casa tiene su horario y su gusto, y cada cuarto se aparta un poco de él. */
+export function estancia(v: number, i: number): Estancia {
+  const r = (k: number) => azar(v * 7.13 + k), s = (k: number) => azar(v * 7.13 + i * 3.71 + k + 50);
+  const tele = s(4) < 0.14;
+  return {
+    umbral: 5 - 11.5 * s(0),
+    // La razón áurea reparte las plantas: unas se acuestan pronto y otra llega a las tres
+    apaga: 23.4 + 4.4 * ((v * 0.618) % 1) - 1.7 * s(1),
+    madruga: s(2) < 0.5 ? 5.8 + 0.9 * r(3) + 0.5 * s(3) : 0,
+    fuerza: s(5) < 0.12 ? 0 : tele ? 0.55 : 0.6 + 0.55 * s(6),
+    kelvin: tele ? 11000 : 2500 + 900 * r(7) + 700 * s(7),
+  };
+}
+/** Luz de una habitación, de 0 a 1. Solo depende de la hora y del sol: da igual avanzar que retroceder. */
+export function encendida(h: number, elevacion: number, e: Estancia) {
+  const oscuro = 1 - suave(e.umbral - 0.9, e.umbral + 0.9, elevacion), noche = h < 12 ? h + 24 : h;
+  const vela = 1 - suave(e.apaga - 0.05, e.apaga + 0.05, noche), alba = e.madruga && h < 12 ? suave(e.madruga, e.madruga + 0.1, h) : 0;
+  return oscuro * Math.max(vela, alba);
+}
+
+/** Minuto en curso, sin llegar nunca a las 24:00. La centésima absorbe el redondeo binario. */
 export const formatoHora = (h: number) => {
-  const m = Math.round(h * 60);
+  const m = Math.floor(h * 60 + 0.01) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
+
+/** Nombre del momento del día, según el sol de esa fecha. */
+export const momento = (h: number, d: DiaSolar) =>
+  h < d.albaCivil ? 'Madrugada' : h < d.alba + 0.75 ? 'Amanecer' : h < d.mediodia ? 'Mañana' : h < d.ocaso - 1.5 ? 'Tarde' : h < d.ocasoCivil ? 'Atardecer' : 'Noche';
 
 export type P2 = [number, number];
 

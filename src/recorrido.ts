@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { apartar, pista, pixelesRueda, type Caja } from './logica';
 import type { Expuesta } from './mundo/store';
-import { ANTESALA, HITO, Trayectoria, campo, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre } from './trayectoria';
+import { HITO, Trayectoria, campo, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre } from './trayectoria';
 
 /** Ajustes de tacto del recorrido. */
 export const AJUSTES = {
@@ -34,13 +34,12 @@ export class Recorrido {
   readonly tray: Trayectoria;
   progreso = 0;
   meta = 0;
-  /** Tope mientras el interior no está compilado: la cámara espera ante la puerta, sin cortes. */
-  tope = ANTESALA;
   prenda: Expuesta | null = null;
-  girado = false;
 
   // Órbita exterior (radianes y -1..1) y mirada interior (-1..1): valor pedido y valor suavizado
   private orbita = { giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
+  /** Orientación con la que se dejó la maqueta: al volver se recupera. */
+  private casa = { giro: 0, alza: 0 };
   private vista = { x: 0, y: 0, xMeta: 0, yMeta: 0 };
   private raton = { x: 0, y: 0, xs: 0, ys: 0 };
   private intro = { v: 0 };
@@ -72,6 +71,8 @@ export class Recorrido {
     this.escuchar();
   }
 
+  /** Puntero suavizado, de -1 a 1. */
+  get puntero() { return { x: this.raton.xs, y: this.raton.ys }; }
   get dentro() { return this.progreso >= HITO.umbral; }
   get quieto() { return Math.abs(this.meta - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
@@ -84,10 +85,11 @@ export class Recorrido {
   }
 
   /** Entrada de 1,5 s; cualquier gesto la absorbe al momento. */
-  presentar() {
-    if (calma.matches || this.progreso > 0) return;
+  presentar(fin: () => void) {
+    if (calma.matches) return; // quien pide menos movimiento arranca el día a mano
+    if (this.progreso > 0) return fin();
     this.intro.v = 1;
-    gsap.to(this.intro, { v: 0, duration: 1.5, ease: 'power3.out' });
+    gsap.to(this.intro, { v: 0, duration: 1.5, ease: 'power3.out', onComplete: fin });
   }
 
   /** Viaja por la trayectoria completa hasta `p`. */
@@ -95,9 +97,9 @@ export class Recorrido {
     this.ev.cerrar();
     this.viaje?.kill();
     this.viaje = null;
-    if (p < 0.1) { this.recentrar(); this.girado = false; }
+    if (p < 0.1) this.orientar();
     // Con movimiento reducido no hay vuelo automático
-    if (calma.matches) { this.meta = this.progreso = Math.min(p, this.tope); return; }
+    if (calma.matches) { this.meta = this.progreso = p; return; }
     this.viaje = gsap.to(this, {
       meta: p, duration: clamp(Math.abs(p - this.meta) * 11, 1, 9), ease: 'sine.inOut', onComplete: () => { this.viaje = null; },
     });
@@ -105,11 +107,11 @@ export class Recorrido {
   /** Arrastre del indicador: la meta salta, la cámara recorre todo el camino. */
   fijar(p: number) { this.tomar(); this.meta = clamp(p, 0, 1); }
 
-  private recentrar() {
-    const o = this.orbita;
-    // Fuera de cámara no hace falta animarlo
-    if (libertadOrbita(this.progreso) === 0) o.giro = o.alza = 0;
-    o.giroMeta = o.alzaMeta = 0;
+  /** Vuelve a la orientación que tenía la maqueta. Si ya se está en ella, la pone de frente. */
+  private orientar() {
+    const c = this.casa;
+    if (this.progreso < 0.1) c.giro = c.alza = 0;
+    this.orbita.giroMeta = c.giro; this.orbita.alzaMeta = c.alza;
   }
 
   /** El usuario toma el mando: cesan la presentación y cualquier vuelo. */
@@ -157,7 +159,7 @@ export class Recorrido {
   actualizar(dt: number) {
     const cam = this.camara, o = this.orbita, v = this.vista, r = this.raton;
     const antes = this.progreso;
-    const destino = Math.min(this.meta, this.tope), 
+    const destino = this.meta,
       // Si la cámara está detrás del edificio, avanza más despacio mientras lo rodea
       tope = (AJUSTES.velocidadMax(antes) * dt) / (1 + (libertadOrbita(antes) > 0 ? Math.abs(o.giro) * 0.5 : 0));
     if (calma.matches) this.progreso = clamp(destino, antes - tope * 3, antes + tope * 3);
@@ -169,7 +171,9 @@ export class Recorrido {
     // En la maqueta se puede dar vueltas sin fin; fuera de ella el giro queda en ±180° y se recoge en proporción
     if (w === 1) { const n = Math.round(o.giro / (2 * PI)) * 2 * PI; if (n) { o.giro -= n; o.giroMeta -= n; } }
     else o.giroMeta = clamp(o.giroMeta, -PI, PI);
-    if (w === 0) o.giro = o.alza = o.giroMeta = o.alzaMeta = 0;
+    if (p < 0.1) { this.casa.giro = o.giroMeta; this.casa.alza = o.alzaMeta; }
+    // Dentro el giro no se ve: se deja ya puesto el de la vuelta
+    if (w === 0) { o.giro = o.giroMeta = this.casa.giro; o.alza = o.alzaMeta = this.casa.alza; }
     const s = calma.matches ? 60 : 9;
     o.giro = hacia(o.giro, o.giroMeta, s, dt);
     o.alza = hacia(o.alza, o.alzaMeta, s, dt);
@@ -242,7 +246,6 @@ export class Recorrido {
       // Con menos libertad, el mismo gesto sigue moviendo lo mismo en pantalla
       this.orbita.giroMeta -= (a * AJUSTES.giro) / Math.max(w, 0.2);
       this.orbita.alzaMeta = clamp(this.orbita.alzaMeta + (b * 2) / Math.max(w, 0.2), -1, 1);
-      this.girado = true;
     }
   }
 

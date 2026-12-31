@@ -62,6 +62,7 @@ class PasadaEscena extends Pass {
 
   constructor(private escena: THREE.Scene) { super(); }
   get uniformes() { return this.comun; }
+  get materiales() { return [this.mOcl, this.mComp]; }
 
   setSize(w: number, h: number) {
     this.destino.setSize(w, h);
@@ -94,7 +95,8 @@ const DESENFOQUE = /* glsl */ `
     return max(c, uBasculado * smoothstep(0.24, 0.52, abs(uv.y - 0.53)));
   }
   void main() {
-    float c0 = cdc(vUv); vec4 s = texture2D(tDiffuse, vUv); float w = 1.0;
+    // El reflejo del sol en un charco vale cientos de veces el blanco: sin tope, el halo inunda la imagen
+    float c0 = cdc(vUv); vec4 s = min(texture2D(tDiffuse, vUv), vec4(24.0)); float w = 1.0;
     // Espiral fija: girarla por píxel deja un tramado visible en metales y cantos
     for (int i = 1; i < 52; i++) {
       float r = sqrt(float(i) / 52.0), a = float(i) * 2.39996; vec2 q = vUv + vec2(cos(a), sin(a)) * r * uRadio * uPx;
@@ -124,7 +126,7 @@ const REVELADO = /* glsl */ `
     float grano = azar(gl_FragCoord.xy + fract(uTiempo) * 91.7) + azar(gl_FragCoord.xy * 1.31 + fract(uTiempo) * 47.3) - 1.0;
     float luz = dot(f, vec3(0.333)); f += grano * 0.026 * (1.0 - 0.6 * luz) * c.a;
     float v = 1.0 - smoothstep(0.16, 0.62, r2) * 0.42;
-    gl_FragColor = vec4(max(f, 0.0) * v, 1.0 - (1.0 - c.a) * mix(1.0, v, 0.5));
+    gl_FragColor = vec4(max(f, 0.0) * v, 1.0 - (1.0 - c.a) * mix(1.0, v, 0.12));
   }`;
 
 export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
@@ -152,6 +154,8 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
     /** Parámetros de lente, animables con GSAP. */
     lente: { foco: 5, apertura: 0, basculado: 0 },
     halo,
+    /** Los que dibujan en destinos intermedios, para compilarlos por adelantado. */
+    materiales: [...base.materiales, foco.material, halo.materialHighPassFilter, ...halo.separableBlurMaterials, halo.compositeMaterial],
     medir(w: number, h: number, dpr: number) {
       compositor.setPixelRatio(dpr);
       compositor.setSize(w, h);

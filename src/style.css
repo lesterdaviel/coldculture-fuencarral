@@ -1,38 +1,52 @@
 :root {
   --rojo: #e63329; --negro: #0a0a0a; --roto: #f2f0e6; --hormigon: #8c8c8c;
-  --fondo: #e63329; --letra: #f2f0e6; --tinta: #0a0a0a;
-  --borde: clamp(16px, 2.2vw, 36px);
+  --fondo: #d92f26; --letra: #f2f0e6; --tinta: #000;
+  --borde: clamp(16px, 2.4vw, 44px); --cabecera: 76px;
+  --salida: cubic-bezier(.16, 1, .3, 1);
   font: 400 15px/1.5 'Inter Variable', system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--fondo); color: var(--tinta); }
+body { background: var(--fondo); color: var(--tinta); transition: color .6s; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 [hidden] { display: none !important; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* Tipografía monumental detrás de la maqueta */
-.fondo {
-  position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  font: 400 min(21.6vw, 44vh)/.98 Anton, sans-serif; color: var(--letra); white-space: nowrap;
-  padding-bottom: 11vh; user-select: none; overflow: hidden;
-}
-.fondo span { will-change: transform; }
-.fondo span:last-child { font-size: .872em; }
+/* Papel: un foco apenas perceptible y grano de imprenta */
+body::before, body::after { content: ''; position: fixed; inset: 0; z-index: -3; pointer-events: none; }
+body::before { background: radial-gradient(90% 85% at 44% 46%, color-mix(in oklab, var(--fondo), #fff 7%), transparent 60%), radial-gradient(130% 120% at 44% 40%, transparent 60%, color-mix(in oklab, var(--fondo), #000 6%)); }
+body::after { z-index: -1; opacity: .11; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E"); }
+
+/* Tipografía monumental detrás de la maqueta. La primera línea va de margen a margen; la segunda deja el centro al edificio.
+   Medidas de Anton: mayúscula 0,875 em, FUENCARRAL 4,468 em y COLD + CULTURE 4,72 em con el kerning de cada par */
+.fondo { position: fixed; z-index: -2; inset: var(--cabecera) var(--borde) 0; color: var(--letra); container-type: inline-size; user-select: none; --t: min(22.38cqw, 38.5vh); --dos: .644; --aire: .07em; }
+.linea { display: flow-root; height: .905em; font: 400 var(--t)/1 Anton, sans-serif; clip-path: inset(0 -50vw); will-change: transform; }
+.linea.dos { font-size: calc(var(--t) * var(--dos)); margin-top: var(--aire); }
+.linea > span { display: flex; justify-content: space-between; margin: -.04em 0 0 -.031em; will-change: transform; }
+.linea b { display: flex; font-weight: 400; }
+.linea i { font-style: normal; margin-right: var(--k, 0); transform: translateY(104%); transition: transform .95s cubic-bezier(.16, 1, .3, 1) calc(var(--n) * 38ms); }
+.lista .linea i { transform: none; }
 
 #escena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity .7s; }
 .lista #escena { opacity: 1; }
-#escena.arrastrando { cursor: grabbing !important; }
+#escena.arrastrando { cursor: grabbing; }
 
-/* Navegación: dos destinos, uno en cada extremo */
-.modos { position: fixed; inset: max(calc(var(--borde) - 8px), env(safe-area-inset-top)) calc(var(--borde) - 10px) auto; display: flex; justify-content: space-between; pointer-events: none; }
-.modos button { padding: 8px 10px; font-weight: 600; min-height: 44px; pointer-events: auto; transition: background .35s, color .35s; }
-.modos button[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+/* Cabecera: destinos, indicación y lugar sobre la misma línea base */
+.cabecera { position: fixed; inset: env(safe-area-inset-top) 0 auto; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--cabecera); padding: 0 var(--borde); font-size: 13px; font-weight: 650; line-height: 20px; letter-spacing: .01em; text-transform: uppercase; pointer-events: none; }
+.modos, .lugar { display: flex; gap: 24px; }
+.modos button { position: relative; padding: 0; min-height: 44px; font: inherit; letter-spacing: inherit; text-transform: inherit; pointer-events: auto; }
+.modos button::after { content: ''; position: absolute; inset: auto 0 9px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .5s var(--salida); }
+.modos button:is(:hover, [aria-pressed='true'])::after { transform: none; transform-origin: left; }
+.lugar { justify-content: flex-end; }
+/* Cada texto nuevo sube dentro de su máscara */
+.ayuda, .momento { overflow: clip; white-space: nowrap; }
+:is(.ayuda, .momento, .cursor) > b { display: block; font-weight: inherit; animation: subir .5s var(--salida); }
+@keyframes subir { from { transform: translateY(110%); } }
 
 /* Avance del recorrido: una línea y una marca */
 .avance {
-  appearance: none; position: fixed; right: calc(var(--borde) - 12px); top: 50%; translate: 0 -58%; width: 44px; height: min(34vh, 300px); margin: 0;
+  appearance: none; position: fixed; right: max(calc(var(--borde) / 2 - 22px), -12px); top: 50%; translate: 0 -50%; width: 44px; height: min(30vh, 260px); z-index: 1; margin: 0;
   writing-mode: vertical-lr; background: none; color: var(--tinta); cursor: ns-resize; touch-action: none; transition: color .35s, opacity .35s;
 }
 .avance::-webkit-slider-runnable-track { width: 2px; background: linear-gradient(currentColor 0 0) 0 0 / 100% var(--p, 0%) no-repeat, color-mix(in srgb, currentColor 32%, transparent); }
@@ -49,25 +63,64 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   padding: 0 var(--borde) max(var(--borde), env(safe-area-inset-bottom)); pointer-events: none;
 }
 .hud > * { pointer-events: auto; }
-.reloj { font: 400 clamp(64px, 11vw, 168px)/.8 Anton, sans-serif; font-variant-numeric: tabular-nums; min-width: 2.05em; pointer-events: none; transition: font-size .45s cubic-bezier(.2, .8, .2, 1); }
+/* La sombra de la maqueta se retira bajo la regla y los mandos: mismo color de fondo, contraste intacto */
+.hud::after { content: ''; position: absolute; inset: auto 0 0; height: 96px; z-index: -1; opacity: 0; pointer-events: none; background: linear-gradient(transparent, var(--fondo) 45%); transition: opacity .45s; }
+body[data-zona='maqueta'] .hud::after { opacity: 1; }
+/* Cada cifra ocupa el mismo hueco: el reloj no baila al correr */
+.reloj { display: flex; font: 400 clamp(64px, 8.6vw, 156px)/.9 Anton, sans-serif; height: .875em; pointer-events: none; transition: font-size .45s var(--salida); }
+.reloj span { width: .485em; margin-top: -.02em; text-align: center; }
+.reloj span:nth-child(3) { width: .25em; }
+.marcha { width: 44px; height: 44px; margin: 0 -16px 7px -24px; display: grid; place-items: center; }
+.marcha path { transition: opacity .2s; }
+.marcha:not([aria-pressed='true']) .pausa, .marcha[aria-pressed='true'] .play { opacity: 0; }
+.marcha:hover svg { scale: 1.15; }
+/* Ritmo y hora real: texto a secas, con el mismo subrayado que la navegación */
+.mando { position: relative; min-width: 24px; margin-left: calc(20px - clamp(20px, 4vw, 64px)); height: 44px; margin-bottom: 7px; padding: 0; font-size: 13px; font-weight: 650; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.mando::after { content: ''; position: absolute; inset: auto 0 9px; height: 2px; background: currentColor; transform: scaleX(0); transition: transform .5s var(--salida); }
+.mando:is(:hover:not(:disabled), [aria-pressed='true'])::after { transform: none; }
+.mando:disabled { opacity: .4; cursor: default; }
 .tiempo { flex: 1; min-width: 0; }
-.ayuda { position: fixed; top: max(calc(var(--borde) - 8px), env(safe-area-inset-top)); left: 50%; translate: -50% 0; padding: 11px 14px; font-weight: 500; line-height: 22px; white-space: nowrap; pointer-events: none; transition: background .35s, color .35s; }
-.ayuda:empty { visibility: hidden; }
-.marcas { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.marcas { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12px; line-height: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.marcas span { width: 0; display: flex; justify-content: center; }
+.marcas span:first-child { justify-content: flex-start; }
+.marcas span:last-child { justify-content: flex-end; }
 
-#hora { appearance: none; display: block; width: 100%; height: 40px; background: none; color: inherit; cursor: ew-resize; touch-action: none; }
-#hora::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(currentColor 0 0) 0 / var(--p, 80%) 100% no-repeat, color-mix(in srgb, currentColor 28%, transparent); }
-#hora::-moz-range-track { height: 6px; background: linear-gradient(currentColor 0 0) 0 / var(--p, 80%) 100% no-repeat, color-mix(in srgb, currentColor 28%, transparent); }
-#hora::-webkit-slider-thumb { appearance: none; width: 14px; height: 34px; margin-top: -14px; background: currentColor; }
-#hora::-moz-range-thumb { width: 14px; height: 34px; border: 0; border-radius: 0; background: currentColor; }
+/* Regla del día: cuartos de hora, horas, cuatro horas mayores y, en grueso, las horas de sol de la fecha */
+#hora {
+  appearance: none; display: block; width: 100%; height: 38px; margin: 0; color: inherit; cursor: ew-resize; touch-action: none; border-radius: 0;
+  --l: linear-gradient(currentColor 0 0); --paso: calc((100% - 1px) / 96);
+  background:
+    linear-gradient(90deg, transparent var(--alba, 30%), currentColor 0 var(--ocaso, 87%), transparent 0) 0 100% / 100% 4px no-repeat,
+    var(--l) 0 100% / 100% 1px no-repeat,
+    var(--l) 0 100% / 1px 22px no-repeat, var(--l) 25% 100% / 1px 22px no-repeat, var(--l) 50% 100% / 1px 22px no-repeat, var(--l) 75% 100% / 1px 22px no-repeat, var(--l) 100% 100% / 1px 22px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 0 calc((100% - 1px) / 24)) 0 100% / 100% 13px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 0 var(--paso)) 0 100% / 100% 7px no-repeat;
+}
+#hora::-webkit-slider-runnable-track { height: 100%; }
+#hora::-moz-range-track { height: 100%; background: none; }
+#hora::-webkit-slider-thumb { appearance: none; width: 3px; height: 38px; background: currentColor; }
+#hora::-moz-range-thumb { width: 3px; height: 38px; border: 0; border-radius: 0; background: currentColor; }
 
 /* Cuando la escena llena la pantalla, el HUD necesita fondo propio para leerse */
 .hud::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--negro); transform: translateY(101%); transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
-body:not([data-zona='maqueta']) .hud { color: var(--roto); padding-block: 14px max(14px, env(safe-area-inset-bottom)); align-items: center; }
+body:not([data-zona='maqueta']) .hud { color: var(--roto); padding-block: 12px max(14px, env(safe-area-inset-bottom)); }
 body:not([data-zona='maqueta']) .hud::before { transform: none; }
-body:not([data-zona='maqueta']) .reloj { font-size: clamp(48px, 6vw, 84px); line-height: 1; }
-body:not([data-zona='maqueta']) :is(.modos button, .ayuda) { background: var(--negro); color: var(--roto); }
+body:not([data-zona='maqueta']) .reloj { font-size: 64px; }
+body:not([data-zona='maqueta']) .cabecera { color: var(--roto); }
+body:not([data-zona='maqueta']) :is(.modos, .ayuda, .lugar) { width: fit-content; padding: 0 12px; background: var(--negro); }
+body:not([data-zona='maqueta']) :is(.ayuda, .lugar) { padding-block: 12px; justify-self: end; }
+body:not([data-zona='maqueta']) .ayuda:empty { visibility: hidden; }
+body:not([data-zona='maqueta']) .modos { margin-left: -12px; }
+body:not([data-zona='maqueta']) .lugar { margin-right: -12px; }
 body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2px rgb(0 0 0 / .8)); }
+
+/* Cursor sobre el edificio: dice qué hace el gesto */
+.cursor { position: fixed; top: 0; left: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 32px; margin: -16px 0 0 -26px; padding: 0 10px; background: var(--negro); color: var(--roto); font-size: 13px; font-weight: 650; line-height: 20px; text-transform: uppercase; pointer-events: none; }
+.cursor > span { overflow: clip; }
+.cursor > span > b { display: block; font-weight: inherit; animation: subir .4s var(--salida); }
+.cursor[data-gesto='gira'] .entra, .cursor[data-gesto='entra'] .gira { display: none; }
+.cursor[data-gesto='entra'] { background: var(--roto); color: var(--negro); }
+.cursor.activo > span { display: none; }
 
 /* Etiqueta flotante y hotspots */
 .etiqueta {
@@ -99,20 +152,42 @@ body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2
 
 @media (min-width: 761px) {
   .hud { transition: right .45s cubic-bezier(.2, .8, .2, 1); }
-  body:has(.ficha.abierta) .hud { right: min(440px, 36vw); }
+  body:has(.ficha.abierta) :is(.hud, .cabecera) { right: min(440px, 36vw); }
+  body:has(.ficha.abierta) .lugar { visibility: hidden; }
   body:has(.ficha.abierta) .avance { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 760px) {
-  .hud, body:not([data-zona='maqueta']) .hud { flex-direction: column; align-items: stretch; gap: 10px; }
-  .reloj { font-size: 72px; }
-  .ayuda { font-size: 14px; padding-inline: 8px; }
-  .avance { height: 30vh; }
+  :root { --cabecera: 64px; }
+  .cabecera { grid-template-columns: 1fr auto; font-size: 12px; }
+  .modos, .lugar { gap: 16px; }
+  .momento { display: none; }
+  .ayuda { grid-area: 2 / 1; justify-self: start; }
+  body:not([data-zona='maqueta']) .ayuda { justify-self: start; margin-left: -12px; }
+  /* El dedo necesita menos marcas y más alto */
+  .hud, body:not([data-zona='maqueta']) .hud { flex-wrap: wrap; gap: 14px 0; }
+  .reloj, body:not([data-zona='maqueta']) .reloj { font-size: clamp(48px, 8.6vh, 72px); }
+  body:not([data-zona='maqueta']) .reloj { font-size: 48px; }
+  .marcha { order: 3; margin: 0 -12px 0 8px; align-self: flex-end; }
+  .mando { order: 1; margin: 0 0 0 20px; align-self: flex-end; }
+  #ritmo { order: 2; min-width: 44px; margin-left: 8px; }
+  #directo { margin-left: auto; }
+  .tiempo { order: 4; }
+  .tiempo { flex-basis: 100%; }
+  #hora { height: 44px; background-size: 100% 4px, 100% 1px, 1px 22px, 1px 22px, 1px 22px, 1px 22px, 1px 22px, 100% 13px, 0 0; }
+  .avance { height: 26vh; }
   body:has(.ficha.abierta) :is(.avance, .volver) { visibility: hidden; }
-  .fondo { justify-content: flex-start; padding-top: 124px; }
+  .fondo { top: calc(var(--cabecera) + min(34px, 4vh)); --dos: .9; --aire: .05em; }
   .ficha { inset: auto 0 0; width: 100%; max-height: 62vh; translate: 0 100%; }
   .ficha h2 { font-size: 48px; margin: 4px 0 10px; }
   .cerrar { margin: -10px 0 0; }
   .texto { margin: 10px 0 18px; }
   .etiqueta { gap: 10px; font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: .01ms !important; } }
+/* Móvil apaisado: todo se compacta para dejar sitio a la maqueta */
+@media (max-height: 500px) {
+  :root { --cabecera: 48px; }
+  .fondo { --t: min(22.38cqw, 36vh); }
+  .reloj, body:not([data-zona='maqueta']) .reloj { font-size: 48px; }
+  :is(.marcha, .mando) { margin-bottom: -2px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

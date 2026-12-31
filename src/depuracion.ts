@@ -6,7 +6,7 @@ import type { Recorrido } from './recorrido';
 export function depurar(o: { escena: THREE.Scene; renderer: THREE.WebGLRenderer; rec: Recorrido; colisiones: Caja[]; hora(): number }) {
   const { rec, renderer } = o, q = new URLSearchParams(location.search);
   const p = parseFloat(q.get('journey') ?? '');
-  if (p >= 0 && p <= 1) { rec.tope = Math.max(rec.tope, p); rec.progreso = rec.meta = p; }
+  if (p >= 0 && p <= 1) rec.progreso = rec.meta = p;
   if (q.get('debugJourney') !== '1') return;
 
   const g = new THREE.Group(), linea = (color: string) => new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true });

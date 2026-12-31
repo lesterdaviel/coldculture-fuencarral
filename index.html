@@ -9,33 +9,50 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path d='M0 8V3q4-4 8 0v5z' fill='%23e63329'/></svg>" />
   </head>
   <body data-zona="maqueta">
-    <!-- Tipografía monumental: vive en el DOM, detrás de un canvas transparente -->
-    <div class="fondo" aria-hidden="true"><span>FUENCARRAL</span><span>COLD CULTURE</span></div>
+    <!-- Tipografía monumental: vive en el DOM, detrás de un canvas transparente. --k es el kerning de cada par -->
+    <div class="fondo" aria-hidden="true">
+      <div class="caja">
+        <div class="linea uno"><span><i style="--n:0;--k:-0.004em">F</i><i style="--n:1;--k:-0.018em">U</i><i style="--n:2;--k:-0.004em">E</i><i style="--n:3;--k:-0.024em">N</i><i style="--n:4;--k:-0.008em">C</i><i style="--n:5">A</i><i style="--n:6;--k:-0.004em">R</i><i style="--n:7;--k:-0.01em">R</i><i style="--n:8">A</i><i style="--n:9">L</i></span></div>
+        <div class="linea dos"><span><b><i style="--n:3">C</i><i style="--n:4;--k:-0.014em">O</i><i style="--n:5;--k:-0.01em">L</i><i style="--n:6">D</i></b><b><i style="--n:7">C</i><i style="--n:8;--k:-0.018em">U</i><i style="--n:9;--k:-0.045em">L</i><i style="--n:10">T</i><i style="--n:11;--k:-0.018em">U</i><i style="--n:12;--k:-0.004em">R</i><i style="--n:13">E</i></b></span></div>
+      </div>
+    </div>
 
     <canvas id="escena" aria-label="Maqueta 3D de la tienda Cold Culture en la calle Fuencarral"></canvas>
 
-    <h1 class="oculto">Cold Culture, calle Fuencarral, Madrid</h1>
-
-    <nav class="modos" aria-label="Vista">
-      <button type="button" data-ir="maqueta" aria-pressed="true">Maqueta</button>
-      <button type="button" data-ir="tienda" aria-pressed="false">Tienda</button>
-    </nav>
+    <header class="cabecera">
+      <h1 class="oculto">Cold Culture, calle Fuencarral, Madrid</h1>
+      <nav class="modos" aria-label="Vista">
+        <button type="button" data-ir="maqueta" aria-pressed="true">Maqueta</button>
+        <button type="button" data-ir="tienda" aria-pressed="false">Tienda</button>
+      </nav>
+      <p id="ayuda" class="ayuda" role="status"></p>
+      <p class="lugar"><span>Madrid</span><span>ES</span><span id="momento" class="momento"></span></p>
+    </header>
 
     <button type="button" id="volver" class="volver" aria-label="Volver a la fachada" hidden>
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 12H4M11 5l-7 7 7 7" /></svg>
     </button>
-
-    <p id="ayuda" class="ayuda" role="status"></p>
 
     <input id="avance" class="avance" type="range" min="0" max="1000" step="1" value="0" aria-label="Recorrido" aria-orientation="vertical" />
 
     <div id="hotspots"></div>
     <div id="etiqueta" class="etiqueta" hidden></div>
 
+    <div id="cursor" class="cursor" aria-hidden="true" hidden>
+      <svg class="gira" viewBox="0 0 32 16" width="32" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2 2 8l6 6M24 2l6 6-6 6M2 8h28" /></svg>
+      <svg class="entra" viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 8h17M12 2l6 6-6 6" /></svg>
+      <span></span>
+    </div>
+
     <footer class="hud">
-      <output id="reloj" class="reloj" for="hora">19:30</output>
+      <output id="reloj" class="reloj" for="hora" aria-live="off"></output>
+      <button type="button" id="marcha" class="marcha" aria-label="Reproducir el día">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="play" d="M4 2v16l14-8z" /><path class="pausa" d="M4 2h4v16H4zM12 2h4v16h-4z" /></svg>
+      </button>
+      <button type="button" id="ritmo" class="mando">×1</button>
+      <button type="button" id="directo" class="mando" aria-pressed="false" aria-label="Hora real de Madrid">Ahora</button>
       <div class="tiempo">
-        <input id="hora" type="range" min="0" max="1440" step="5" value="1170" aria-label="Hora del día" />
+        <input id="hora" type="range" min="0" max="1440" step="5" value="1110" aria-label="Hora del día" />
         <div class="marcas" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       </div>
     </footer>
