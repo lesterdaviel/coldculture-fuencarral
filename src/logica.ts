@@ -81,7 +81,7 @@ const FONDO: [number, RGB][] = [
   [17.5, hex('#f1eadc')], [19.2, hex('#efe5d4')], [20.1, hex('#ead6c1')], [20.6, hex('#c08872')], [21.1, hex('#4d1322')], [22.6, hex('#18070d')], [24, hex('#18070d')],
 ];
 /** Rojos de la dirección y del astro: los oscuros se leen sobre el papel claro y los vivos, sobre la noche. Gana el primero legible. */
-const ACENTO = ['#c4201a', '#9c1410', '#ea3f34', '#ff6a5c'].map((c) => [c, luminancia(hex(c))] as const);
+const ACENTO = ['#b5170f', '#8f120d', '#ea3f34', '#ff6a5c'].map((c) => [c, luminancia(hex(c))] as const);
 // Cielo real, para la calle y los reflejos: horizonte y cénit.
 const HORIZONTE: [number, RGB][] = [
   [0, hex('#1a2e60')], [5.6, hex('#21325f')], [6.9, hex('#c98f78')], [8.8, hex('#cfd9e2')], [17, hex('#dcdfdd')],

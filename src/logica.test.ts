@@ -122,7 +122,7 @@ test('formato de reloj', () => {
   assert.equal(formatoHora(9.0833), '09:05');
 });
 test('arco: 06 a 06, con las 18 en el centro y sin salto a medianoche', () => {
-  assert.deepEqual([6, 12, 18, 0, 5.5].map(posArco), [0, 0.25, 0.5, 0.75, 23.5 / 24]);
+  assert.deepEqual([6, 12, 18, 19.5, 0, 5.5].map(posArco), [0, 0.25, 0.5, 0.5625, 0.75, 23.5 / 24]);
   cerca(posArco(0.01) - posArco(23.99), 0.02 / 24, 1e-9);
   for (const k of [0, 0.3, 0.75, 0.999]) cerca(posArco(horaArco(k) % 24), k, 1e-9);
 });
@@ -146,7 +146,7 @@ test('calcar cierra el contorno exterior y el hueco de una corona', () => {
 });
 
 test('fondo: controles, logotipo y dirección siempre legibles', () => {
-  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#c4201a': luminancia([196, 32, 26]), '#9c1410': luminancia([156, 20, 16]), '#ea3f34': luminancia([234, 63, 52]), '#ff6a5c': luminancia([255, 106, 92]) };
+  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#b5170f': luminancia([181, 23, 15]), '#8f120d': luminancia([143, 18, 13]), '#ea3f34': luminancia([234, 63, 52]), '#ff6a5c': luminancia([255, 106, 92]) };
   let sinRojo = 0;
   for (const d of [abril, dia('2027-06-21'), dia('2027-12-21')]) for (let m = 0; m < 1440; m++) {
     const e = estadoHora(m / 60, d), l = luminancia(e.fondo), q = `${formatoHora(m / 60)} ${e.fondo}`;
@@ -155,7 +155,7 @@ test('fondo: controles, logotipo y dirección siempre legibles', () => {
     if (d === abril && e.acento === e.tinta) sinRojo++;
   }
   assert.ok(sinRojo < 150, `${sinRojo} min sin rojo`);
-  assert.equal(estadoHora(19.5, abril).acento, '#c4201a'); assert.equal(estadoHora(23, abril).acento, '#ea3f34');
+  assert.equal(estadoHora(19.5, abril).acento, '#b5170f'); assert.equal(estadoHora(23, abril).acento, '#ea3f34');
 });
 test('vecinos: encienden y apagan de uno en uno', () => {
   const casas = [5, 8, 11].flatMap((v) => [-3, 0, 3].map((i) => estancia(v, i))).concat([14, 45, 48, 51].flatMap((v) => [-2, 2].map((i) => estancia(v, i)))); // plantas y huecos de la maqueta
