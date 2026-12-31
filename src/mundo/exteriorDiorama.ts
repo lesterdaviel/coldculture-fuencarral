@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MEDIDAS } from '../logica';
 import { PALETA, envejecer, ext, int } from '../materials';
-import { azar, lienzo, pintarLogo } from '../proceduralTextures';
+import { azar, lienzo, mascaraLogo, pintarLogo } from '../proceduralTextures';
 import { Barras, alisar, alisarBisel, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
 import { geometriaRotulo } from './rotulo';
 import { pano } from './ventanas';
@@ -541,6 +541,18 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color: '#1c0202',
     map: lienzo(1024, 160, (c, w, h) => { c.filter = 'blur(9px)'; pintarLogo(c, w / 2, h / 2, w * 0.92, '#fff'); pintarLogo(c, w / 2, h / 2, w * 0.92, '#fff'); }),
   });
+  // De lejos el relieve cierra los huecos: una lámina con las letras adelgazadas ocupa el plano de su cara. Al acercarse engorda
+  // hasta el contorno real y ahí la relevan las corpóreas, así que el cambio no se ve
+  const cerca: THREE.Mesh[] = [], lejos: THREE.Mesh[] = [];
+  const lamina = envejecer(new THREE.MeshStandardMaterial({ color: '#e4e2de', roughness: 0.42, emissive: '#fffaf4', alphaMap: mascaraLogo(), transparent: true, depthWrite: false }), 'lamina');
+  const distancia = { value: 1 }, vieja = lamina.onBeforeCompile;
+  lamina.onBeforeCompile = (s, r) => {
+    vieja(s, r);
+    s.uniforms.uLejos = distancia;
+    // Un nivel de mapa más fino que el que tocaría: la maqueta se dibuja por encima de la resolución de la pantalla
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLejos;')
+      .replace('#include <alphamap_fragment>', 'vec2 letra = texture2D(alphaMap, vAlphaMapUv, -1.0).rg; diffuseColor.a *= mix(letra.g, letra.r, uLejos);');
+  };
   for (const cx of MEDIDAS.arcos) {
     // Reborde que sigue el perímetro y, 5 cm más adentro, panel y jambas en una sola chapa plegada: arriba curva, el dintel recto
     raiz.add(malla(extruir(entre(cx, metido(0.004), metido(0.052)), 0.13, 0.009, 0.009), ext.rojo, 0, 0, -0.1));
@@ -552,7 +564,10 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
       raiz.add(caja(0.026, 0.003, 0.002, ext.cable, cx + l * (j + 0.013), luz.h, PANEL + 0.0005));
       raiz.add(caja(0.002, luz.h - 0.14, 0.004, ext.cable, cx + l * (j - 0.0005), 0.01, -0.2));
     }
-    raiz.add(malla(letras, [rotulos, cantos], cx, base, 0.024));
+    const corporeo = malla(letras, [rotulos, cantos], cx, base, 0.024), plana = malla(new THREE.PlaneGeometry(ROTULO / 0.94, (ROTULO / 0.94) * (160 / 1024)), lamina, cx, base + ROTULO * 0.0428, 0.078);
+    plana.castShadow = false;
+    cerca.push(corporeo); lejos.push(plana);
+    raiz.add(corporeo, plana);
     for (const l of [-0.62, 0.2, 0.66]) // separadores que despegan las letras de la chapa
       raiz.add(malla(new THREE.CylinderGeometry(0.01, 0.01, 0.045, 8).rotateX(PI2), ext.rojo, cx + l, base + 0.07, 0.004));
     const mancha = malla(new THREE.PlaneGeometry(ROTULO / 0.92, (ROTULO / 0.92) * (160 / 1024)), apoyo, cx, base + ROTULO * 0.036, PANEL + 0.001);
@@ -656,5 +671,5 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
 
 
   const luzTren = subsuelo(raiz);
-  return { medianera, corte, trasdos, rotulos, cantos, lucernario, luzTren };
+  return { medianera, corte, trasdos, rotulos, cantos, apoyo, lamina, distancia, cerca, lejos, lucernario, luzTren };
 }

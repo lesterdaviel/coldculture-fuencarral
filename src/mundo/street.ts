@@ -21,7 +21,7 @@ export const HORNEADAS = ['granito', 'sillar', 'ladrillo', 'moldura', 'revoco', 
 export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const raiz = new THREE.Group();
   const solido: Solido = (x0, x1, z0, z1, alto, opaca = true) => colisiones.push({ x0, x1, z0, z1, alto, opaca });
-  const { medianera, corte, trasdos, rotulos, cantos, lucernario, luzTren } = crearEdificio(raiz, solido);
+  const { medianera, corte, trasdos, rotulos, cantos, apoyo, lamina, distancia, cerca, lejos: lejanos, lucernario, luzTren } = crearEdificio(raiz, solido);
 
   /* ---- Terreno, acera y calzada ---- */
   // La acera delantera rodea el hueco de la boca de Metro
@@ -187,10 +187,13 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
 
   const neon = () => {
     // Por debajo de 1,7, donde empieza el halo: más brillo no se ve más blanco, solo borra el bisel y los huecos de las letras.
-    // El puntero no las toca: responden la luz del local y la que sale a la acera
+    // El puntero no las toca: responden la luz del local, el barniz del marco y, apenas, la que sale a la acera
     rotulos.emissiveIntensity = 0.12 + encendido * (0.7 - 0.1 * lejos);
     cantos.emissiveIntensity = 0.02 + encendido * 0.24;
-    derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
+    // De lejos y de día, a la sombra del balcón, el blanco se queda gris: se levanta un poco
+    lamina.emissiveIntensity = rotulos.emissiveIntensity + distancia.value * (0.25 - 0.17 * encendido);
+    ext.rojo.clearcoat = 0.5 + 0.3 * paso;
+    derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.05 * paso);
   };
 
   return {
@@ -205,8 +208,16 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     },
     /** La sombra proyectada pesa lo que la luz que la causa; el contacto no depende de ella. */
     asentar(intensidad: number, dia: number) { const u = sombra.material.uniforms; u.uLuz.value = Math.min(1, intensidad / 2.6); u.uDia.value = dia; },
-    /** Responde al puntero sobre la entrada, de 0 a 1: sale algo más de luz a la acera. */
+    /** Responde al puntero sobre la entrada, de 0 a 1, sin tocar el rótulo. */
     acceso(k: number) { paso = k; neon(); },
+    /** Rótulo lejano, de 0 a 1. Devuelve si las letras corpóreas acaban de entrar o salir: su sombra cambia. */
+    rotular(k: number) {
+      if (k !== distancia.value) { distancia.value = k; apoyo.opacity = 1 - k; neon(); }
+      if (cerca[0].visible === !k) return false;
+      for (const o of lejanos) o.visible = k > 0;
+      for (const o of cerca) o.visible = !k;
+      return true;
+    },
     /** Detalle procedural sobre la maqueta horneada, de 0 a 1. */
     detalle(k: number) {
       if (!horneado) return;

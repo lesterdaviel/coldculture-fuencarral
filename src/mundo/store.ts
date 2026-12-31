@@ -355,11 +355,11 @@ export function crearTienda(colisiones: Caja[]) {
     lejos: niveles(raiz),
     /**
      * `noche`: peso de la luz artificial frente al sol. `abierta`: con la tienda cerrada queda la luz de escaparate.
-     * `realce`: el puntero está sobre la tienda.
+     * `realce`: el puntero está sobre la tienda. Los paneles del techo no lo siguen: pasarían el umbral del halo y darían un fogonazo.
      */
     luces(noche: number, abierta: number, realce: number) {
-      const k = (0.7 + 0.3 * noche) * (0.55 + 0.45 * abierta) * (1 + 0.22 * realce);
-      for (const { l, i } of luces) l.intensity = i * k;
+      const k = (0.7 + 0.3 * noche) * (0.55 + 0.45 * abierta);
+      for (const { l, i } of luces) l.intensity = i * k * (1 + 0.14 * realce);
       panelMat.color.setScalar(1.6 * k);
     },
     /** Las prendas con ficha cuelgan enteras, bordado incluido: oscilan desde la percha. */
