@@ -243,6 +243,14 @@ export const int = sinCalle({
     clearcoatNormalMap: superficie('resina').normalMap, clearcoatNormalScale: new THREE.Vector2(0.7, 0.7),
   }),
   rojo: fis({ ...piel('resina', 0.7), color: '#bd130c', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, fog: false }),
+  // Instalación de altavoces: laca de alto brillo, firma en rojo oscuro y piezas negras
+  laca: fis({ color: '#b50012', metalness: 0.12, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.07, ior: 1.5, fog: false }),
+  firma: fis({ color: '#3a0207', metalness: 0.12, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide, fog: false }),
+  cono: std({ color: '#5a5a61', roughness: 0.5, vertexColors: true, side: THREE.DoubleSide, fog: false }),
+  guardapolvo: std({ color: '#0e0e10', roughness: 0.38, side: THREE.DoubleSide, fog: false }),
+  aro: std({ color: '#131415', roughness: 0.55, side: THREE.DoubleSide, fog: false }),
+  soporte: std({ color: '#060607', roughness: 0.42, metalness: 0.5, fog: false }),
+  cable: std({ color: '#0a0a0b', roughness: 0.35, fog: false }),
   rotulo: std({ color: '#d11a12', roughness: 0.5, fog: false }),
   rojoMate: std({ ...piel('cal', 0.6), color: '#7d0f0b', fog: false }),
   blanco: std({ ...piel('microcemento'), color: '#e9e6de', roughness: 1.7, fog: false }),
@@ -256,6 +264,29 @@ export const int = sinCalle({
   cemento: std({ ...pbr('hormigon'), color: '#c9c7c3', roughness: 0.85, fog: false }),
   microcemento: fis({ ...pbr('microcemento'), roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.16, fog: false }),
 });
+
+/**
+ * Laca de la instalación: solo refleja el local capturado, que trae los paneles del techo con su forma; el foco y las luces de área
+ * dejaban una mancha redonda y un velo gris. Los paneles se dibujan topados para no dar halo: aquí lo blanco recupera su intensidad.
+ * Los costados se ven entre piezas muy juntas, donde casi no entra luz.
+ */
+for (const [m, brillo] of [[int.laca, 13], [int.firma, 2]] as const) {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    base(s, r);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        float hueco = mix(0.16, 1.0, smoothstep(0.5, 0.82, abs(inverseTransformDirection(normal, viewMatrix).x)));
+        vec3 reflejo = reflectedLight.indirectSpecular * (1.0 - material.clearcoat * Fcc) + clearcoatSpecularIndirect * material.clearcoat;
+        // Solo se refuerza lo que llega del techo, y menos cuanto más rasante: desde la puerta, la sala blanca volvía rosa el panel
+        float arriba = smoothstep(0.3, 0.55, inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix).y);
+        reflejo *= mix(1.0, max(1.0, ${brillo.toFixed(1)} * 0.05 / max(Fcc.g, 0.05)), smoothstep(0.012, 0.05, reflejo.b) * arriba) * hueco * hueco;
+        reflejo = min(reflejo, vec3(0.8)) * mix(1.0, 0.45, smoothstep(0.08, 0.5, Fcc.g) * (1.0 - arriba));
+        outgoingLight = ((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * (1.0 - material.clearcoat * Fcc) + reflejo) * hueco * uTecho.y;
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `laca${brillo}`;
+}
 
 const tejido = (p: Fis) => { const m = fis(p); m.onBeforeCompile = (s) => bajoTecho(s); m.customProgramCacheKey = () => 'tejido'; return m; };
 /** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
