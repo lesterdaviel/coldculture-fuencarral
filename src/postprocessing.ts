@@ -109,7 +109,7 @@ const DESENFOQUE = /* glsl */ `
   }`;
 
 const REVELADO = /* glsl */ `
-  varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTiempo; uniform vec2 uPx;
+  varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTiempo, uCine, uFilo, uPaso; uniform vec2 uPx;
   float azar(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   vec3 pelicula(vec3 c) {
     #ifdef TONE_MAPPING
@@ -117,18 +117,31 @@ const REVELADO = /* glsl */ `
     #endif
     return linearToOutputTexel(vec4(c, 1.0)).rgb;
   }
+  // Bordes semitransparentes sobre el fondo CSS: se revela el color real, no el ya mezclado
+  vec3 revelar(vec4 c) { return mix(pelicula(c.rgb), pelicula(c.rgb / max(c.a, 0.02)) * c.a, smoothstep(0.0, 0.25, c.a)); }
+  // El fondo transparente no cuenta como vecino oscuro: el contorno de la maqueta no gana cerco
+  vec3 vecino(vec2 q, vec3 f) { vec4 c = texture2D(tDiffuse, vUv + q * uPx * uPaso); return revelar(c) + f * (1.0 - c.a); }
   void main() {
     vec2 d = vUv - 0.5; float r2 = dot(d, d);
     // Aberración cromática: medio píxel en el centro del borde y dos en las esquinas
-    vec2 ca = d * r2 * 0.0042; vec4 c = texture2D(tDiffuse, vUv);
+    vec2 ca = d * r2 * 0.0042 * uCine; vec4 c = texture2D(tDiffuse, vUv);
     c.r = texture2D(tDiffuse, vUv + ca).r; c.b = texture2D(tDiffuse, vUv - ca).b;
-    // Bordes semitransparentes sobre el fondo CSS: se revela el color real, no el ya mezclado
-    vec3 f = mix(pelicula(c.rgb), pelicula(c.rgb / max(c.a, 0.02)) * c.a, smoothstep(0.0, 0.25, c.a));
+    vec3 f = revelar(c);
+    if (uFilo > 0.0 && c.a > 0.0) {
+      // Enfoque adaptativo (CAS) a un píxel de pantalla: afila lo tenue y se frena donde el contraste ya es alto, así no deja halos
+      vec3 n = vecino(vec2(0.0, 1.0), f), s = vecino(vec2(0.0, -1.0), f), e = vecino(vec2(1.0, 0.0), f), o = vecino(vec2(-1.0, 0.0), f);
+      vec3 mn = min(f, min(min(n, s), min(e, o))), mx = max(f, max(max(n, s), max(e, o)));
+      vec3 k = -0.2 * uFilo * sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-3), 0.0, 1.0));
+      f = clamp((f + (n + s + e + o) * k) / (1.0 + 4.0 * k), 0.0, 1.0);
+    }
     float grano = azar(gl_FragCoord.xy + fract(uTiempo) * 91.7) + azar(gl_FragCoord.xy * 1.31 + fract(uTiempo) * 47.3) - 1.0;
-    float luz = dot(f, vec3(0.333)); f += grano * 0.026 * (1.0 - 0.6 * luz) * c.a;
+    float luz = dot(f, vec3(0.333)); f += grano * 0.026 * uCine * (1.0 - 0.6 * luz) * c.a;
     float v = 1.0 - smoothstep(0.16, 0.62, r2) * 0.42;
     gl_FragColor = vec4(max(f, 0.0) * v, 1.0 - (1.0 - c.a) * mix(1.0, v, 0.12));
   }`;
+
+/** Fuerza del enfoque en la maqueta: con 1 las tejas ya salen duras y con cerco. */
+const FILO = 0.6;
 
 export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
   const compositor = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
@@ -145,7 +158,7 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
   });
   const revelado = new ShaderPass(new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: REVELADO, depthTest: false, blending: THREE.NoBlending,
-    uniforms: { tDiffuse: { value: null }, uTiempo: { value: 0 }, uPx: base.uniformes.uPx },
+    uniforms: { tDiffuse: { value: null }, uTiempo: { value: 0 }, uCine: { value: 1 }, uFilo: { value: 0 }, uPaso: { value: 1 }, uPx: base.uniformes.uPx },
   }));
   for (const p of [base, foco, halo, revelado]) compositor.addPass(p);
   const u = foco.uniforms as Record<'uFoco' | 'uApertura' | 'uRadio', { value: number }>;
@@ -156,12 +169,16 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
     lente: { foco: 5, apertura: 0 },
     /** Peso de la oclusión en rincones, de 0 (el de la calle y la tienda) a 1 (la maqueta). */
     ocluir(k: number) { base.peso = 1.7 + 0.7 * k; },
+    /** De 0 (acabado de cine: grano y aberración) a 1 (la maqueta: sin ellos y con enfoque). */
+    definir(k: number) { revelado.uniforms.uCine.value = 1 - k; revelado.uniforms.uFilo.value = FILO * k; },
     halo,
     /** Los que dibujan en destinos intermedios, para compilarlos por adelantado. */
     materiales: [...base.materiales, foco.material, halo.materialHighPassFilter, ...halo.separableBlurMaterials, halo.compositeMaterial],
     medir(w: number, h: number, dpr: number) {
       compositor.setPixelRatio(dpr);
       compositor.setSize(w, h);
+      // Los vecinos del enfoque están a un píxel de pantalla, no del búfer: con 2x serían la mitad y no se notaría
+      revelado.uniforms.uPaso.value = Math.max(1, dpr / devicePixelRatio);
       u.uRadio.value = Math.max(5, h * dpr * 0.0125);
     },
     dibujar(camara: THREE.Camera, t: number) {

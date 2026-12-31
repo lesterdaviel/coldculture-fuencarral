@@ -41,7 +41,7 @@ export async function cargarHorneado(renderer: THREE.WebGLRenderer) {
       const origen = m.material as THREE.MeshStandardMaterial;
       if (!materiales.has(origen)) materiales.set(origen, adaptar(origen));
       m.material = materiales.get(origen)!;
-      for (const t of [origen.map, origen.normalMap, origen.roughnessMap]) if (t) t.anisotropy = 8;
+      for (const t of [origen.map, origen.normalMap, origen.roughnessMap, origen.emissiveMap]) if (t) t.anisotropy = 16; // three lo limita a lo que admita la gráfica
       m.castShadow = m.receiveShadow = true;
     });
     return {
