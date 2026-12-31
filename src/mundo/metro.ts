@@ -42,7 +42,7 @@ function chapa(f: Punto, alza: number, canto: number, na = 10, nb = 8, uv = [0, 
     if (n.y !== 1) n = n.multiplyScalar(s);
     p.addScaledVector(n, alza - (borde ? canto : 0));
     pos.push(p.x, p.y, p.z);
-    uvs.push(mezcla(uv[0] + 0.004, uv[2] - 0.004, a), mezcla(uv[1] + 0.008, uv[3] - 0.008, b)); // sin tocar la casilla vecina
+    uvs.push(mezcla(uv[0] + 0.004, uv[2] - 0.004, a), mezcla(uv[1] + 0.016, uv[3] - 0.016, b)); // sin tocar la casilla vecina
     if (i > na || j > nb) continue;
     const k = (i + 1) * ancho + j + 1, c = [k, k + 1, k + ancho, k + ancho, k + 1, k + ancho + 1];
     idx.push(...(s > 0 ? c : c.reverse()));
@@ -54,9 +54,9 @@ function chapa(f: Punto, alza: number, canto: number, na = 10, nb = 8, uv = [0, 
   return alisar(g);
 }
 
-/** Emblemas en una sola lámina de 4x2 casillas: rombo, bandera de la Comunidad, fabricante y destino. */
-const CASILLA = { rombo: [0, 0.5, 0.25, 1], bandera: [0.25, 0.5, 0.5, 1], fabricante: [0.5, 0.5, 1, 1], destino: [0, 0, 1, 0.5] };
-const laminaEmblemas = () => lienzo(1024, 512, (c) => {
+/** Emblemas en una sola lámina: rombo, bandera de la Comunidad y fabricante. */
+const CASILLA = { rombo: [0, 0, 0.25, 1], bandera: [0.25, 0, 0.5, 1], fabricante: [0.5, 0, 1, 1] };
+const laminaEmblemas = () => lienzo(1024, 256, (c) => {
   const poligono = (pts: number[][], color: string) => { c.fillStyle = color; c.beginPath(); for (const [x, y] of pts) c.lineTo(x, y); c.fill(); };
   const rombo = (m: number, color: string) => poligono([[128, m], [256 - m, 128], [128, 256 - m], [m, 128]], color);
   rombo(0, '#fff'); rombo(12, '#d5231c'); rombo(62, '#fff');
@@ -71,15 +71,11 @@ const laminaEmblemas = () => lienzo(1024, 512, (c) => {
     poligono(Array.from({ length: 10 }, (_, k) => { const a = (k * Math.PI) / 5 - PI2, r = k % 2 ? 9 : 23; return [x + r * Math.cos(a), y + r * Math.sin(a)]; }), '#fff');
   }
   c.fillStyle = '#fff'; c.font = "italic 900 190px 'Inter Variable', sans-serif"; c.fillText('CAF', 768, 134);
-  c.font = "800 100px 'Inter Variable', sans-serif"; c.fillText('NUEVOS MINISTERIOS', 512, 388, 980);
-  // Rejilla de la matriz de LED, solo sobre las letras
-  c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(20,24,30,.55)';
-  for (let i = 0; i < 1024; i += 9) { c.fillRect(i, 256, 2, 256); if (i < 256) c.fillRect(0, 256 + i, 1024, 2); }
 });
 
 /**
  * Añade el tren, con cabina en las dos puntas, centrado en (x, y, z). `carril` es la altura del carril desde el centro de la caja.
- * Devuelve la luz que comparten faros, destino y ventanillas.
+ * Devuelve la luz que comparten faros y ventanillas.
  */
 export function trenMetro(raiz: THREE.Group, x: number, y: number, z: number, carril: number) {
   const pintura = (color: string, roughness = 0.36, metalness = 0.15) =>
@@ -92,9 +88,7 @@ export function trenMetro(raiz: THREE.Group, x: number, y: number, z: number, ca
   const parabrisas = envejecer(new THREE.MeshPhysicalMaterial({ color: '#07090b', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }), 'liso');
   const ventanilla = brillo(new THREE.MeshPhysicalMaterial({ color: '#0b0e11', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }), 0.05);
   const faro = brillo(new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.3 }), 0.7);
-  const lamina = laminaEmblemas();
-  const emblema = envejecer(new THREE.MeshPhysicalMaterial({ map: lamina, alphaTest: 0.5, roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.2 }), 'liso');
-  const letrero = new THREE.MeshBasicMaterial({ map: lamina, alphaTest: 0.35, color: '#f4f7ff' });
+  const emblema = envejecer(new THREE.MeshPhysicalMaterial({ map: laminaEmblemas(), alphaTest: 0.5, roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.2 }), 'liso');
   const piloto = envejecer(new THREE.MeshStandardMaterial({ color: '#5a0508', emissive: '#ff1a10', emissiveIntensity: 0.5, roughness: 0.3 }), 'liso');
 
   const piezas: THREE.Mesh[] = [];
@@ -152,7 +146,6 @@ export function trenMetro(raiz: THREE.Group, x: number, y: number, z: number, ca
   pon(chapa(enFrente(0.69, 0.34, 0.13), 0.018, 0.004, 6, 6, CASILLA.rombo), emblema);
   pon(chapa(enFrente(-0.215, 0.2, 0.2), 0.038, 0.004, 4, 4, CASILLA.bandera), emblema);
   pon(chapa(enFrente(-0.37, 0.17, 0.085), 0.036, 0.004, 4, 3, CASILLA.fabricante), emblema);
-  pon(chapa(enFrente(0.455, 0.96, 0.24), 0.05, 0.002, 14, 3, CASILLA.destino), letrero);
   const limpia = new Barras(), enCristal = (u: number, h: number): P3 => { const p = frontal(u, h); return [p[0] + 0.06, p[1], p[2]]; };
   limpia.linea([enCristal(0.3, -0.03), enCristal(0, 0.02), enCristal(-0.42, -0.02)], 0.014);
 
@@ -190,7 +183,7 @@ export function trenMetro(raiz: THREE.Group, x: number, y: number, z: number, ca
     const o = giro ? p.clone() : p;
     o.position.set(x, y, z);
     o.rotation.y = giro;
-    if (o.material === letrero || o.material === emblema) o.castShadow = false;
+    if (o.material === emblema) o.castShadow = false;
     raiz.add(o);
   }
   return luz;
