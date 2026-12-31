@@ -67,7 +67,7 @@ void main() {
   c = mix(c, cort, smoothstep(vano - 0.02, vano + 0.02, abs(k.x)));
   /* Persiana enrollable de lamas */
   float baja = step(az(s + 14.0), 0.42) * (0.2 + 0.75 * az(s + 15.0)), lama = fract(p.y / 0.052), aa = min(fwidth(p.y / 0.052), 1.0);
-  vec3 pers = vec3(0.46, 0.41, 0.34) * uCielo * 0.6 * (0.45 + 0.55 * lama) + vLuz * 0.55 * mix(smoothstep(0.86 - aa, 0.94, lama) * (1.0 - smoothstep(1.0 - aa * 0.5, 1.0, lama)), 0.1, smoothstep(0.25, 0.7, aa));
+  vec3 pers = vec3(0.46, 0.41, 0.34) * uCielo * 0.6 * (0.45 + 0.55 * mix(lama, 0.5, smoothstep(0.12, 0.3, aa))) + vLuz * 0.55 * mix(smoothstep(0.86 - aa, 0.94, lama) * (1.0 - smoothstep(1.0 - aa * 0.5, 1.0, lama)), 0.1, smoothstep(0.25, 0.7, aa));
   c = mix(c, pers, step(h * (1.0 - baja), p.y));
   gl_FragColor = vec4(c, 1.0);
   #include <fog_fragment>

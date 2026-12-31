@@ -55,7 +55,7 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene,
   // El reflejo del cielo se rehace a pasos cortos: como mucho cada `ESPERA`, y siempre una última vez al detenerse
   const ESPERA = movil ? 500 : 200;
   let ultima = -1e9, reloj = 0;
-  const rebote = new THREE.Color(0.34, 0.27, 0.22);
+  const CALLE = new THREE.Color(0.34, 0.27, 0.22), MARFIL = new THREE.Color(0.62, 0.5, 0.37), rebote = CALLE.clone();
 
   function regenerar() {
     clearTimeout(reloj);
@@ -73,6 +73,8 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene,
 
   return {
     pmrem,
+    /** Lo que hay bajo el horizonte: el papel marfil del estudio (1) o la calle (0). */
+    estudio(k: number) { rebote.lerpColors(CALLE, MARFIL, k); },
     aplicar(e: EstadoHora) {
       uniforms.uSolDir.value.set(...e.dir);
       uniforms.uSol.value.setRGB(...e.sol).multiplyScalar(Math.min(1.6, e.intensidad * 0.5));

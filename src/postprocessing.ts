@@ -33,7 +33,7 @@ const OCLUSION = /* glsl */ `
   }`;
 
 const COMPONER = /* glsl */ `
-  varying vec2 vUv; uniform sampler2D tEscena, tOcl; ${PROFUNDIDAD}
+  varying vec2 vUv; uniform sampler2D tEscena, tOcl; uniform float uPeso; ${PROFUNDIDAD}
   void main() {
     vec4 c = texture2D(tEscena, vUv); float z = vista(vUv).z, o = 0.0, w = 0.0;
     for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
@@ -41,7 +41,7 @@ const COMPONER = /* glsl */ `
       o += texture2D(tOcl, q).r * k; w += k;
     }
     // En bordes finos apenas hay muestras de la misma superficie: la oclusión se desvanece en vez de parpadear
-    o = mix(1.0, pow(o / w, 1.7), smoothstep(6.0, 15.0, w));
+    o = mix(1.0, pow(o / w, uPeso), smoothstep(6.0, 15.0, w));
     // Las superficies emisivas no se ensucian y la sombra conserva algo del color propio
     float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
     vec3 tinte = mix(vec3(o), vec3(1.0), c.rgb / (1.0 + c.rgb) * 0.35 * o);
@@ -57,10 +57,12 @@ class PasadaEscena extends Pass {
   private ocl = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, depthBuffer: false });
   private comun = { tProf: { value: this.destino.depthTexture }, uProy: { value: new THREE.Matrix4() }, uInv: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() } };
   private mOcl = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: OCLUSION, depthTest: false, uniforms: { ...this.comun, uRadio: { value: 0.55 } } });
-  private mComp = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMPONER, depthTest: false, blending: THREE.NoBlending, uniforms: { ...this.comun, tEscena: { value: this.destino.texture }, tOcl: { value: this.ocl.texture } } });
+  private mComp = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMPONER, depthTest: false, blending: THREE.NoBlending, uniforms: { ...this.comun, tEscena: { value: this.destino.texture }, tOcl: { value: this.ocl.texture }, uPeso: { value: 1.7 } } });
   private quad = new FullScreenQuad();
 
   constructor(private escena: THREE.Scene) { super(); }
+  /** Contraste de la oclusión. */
+  set peso(k: number) { this.mComp.uniforms.uPeso.value = k; }
   get uniformes() { return this.comun; }
   get materiales() { return [this.mOcl, this.mComp]; }
 
@@ -85,14 +87,13 @@ class PasadaEscena extends Pass {
   }
 }
 
-/** Bokeh circular. Mezcla la distancia de enfoque con la franja nítida del objetivo basculante. */
+/** Bokeh circular según la distancia de enfoque. Solo ante la prenda: la maqueta se ve nítida entera. */
 const DESENFOQUE = /* glsl */ `
   varying vec2 vUv; uniform sampler2D tDiffuse; ${PROFUNDIDAD}
-  uniform float uFoco, uApertura, uBasculado, uRadio;
+  uniform float uFoco, uApertura, uRadio;
   float cdc(vec2 uv) {
-    float c = 0.0;
-    if (uApertura > 0.001) { float z = max(-vista(uv).z, 0.05); c = clamp(abs(z - uFoco) / z * uApertura, 0.0, 1.0); }
-    return max(c, uBasculado * smoothstep(0.24, 0.52, abs(uv.y - 0.53)));
+    float z = max(-vista(uv).z, 0.05);
+    return clamp(abs(z - uFoco) / z * uApertura, 0.0, 1.0);
   }
   void main() {
     // El reflejo del sol en un charco vale cientos de veces el blanco: sin tope, el halo inunda la imagen
@@ -134,7 +135,7 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
   const base = new PasadaEscena(escena);
   const foco = new ShaderPass(new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: DESENFOQUE, depthTest: false, blending: THREE.NoBlending,
-    uniforms: { tDiffuse: { value: null }, ...base.uniformes, uFoco: { value: 5 }, uApertura: { value: 0 }, uBasculado: { value: 0 }, uRadio: { value: 9 } },
+    uniforms: { tDiffuse: { value: null }, ...base.uniformes, uFoco: { value: 5 }, uApertura: { value: 0 }, uRadio: { value: 9 } },
   }));
   // Umbral por encima del blanco: solo brillan rótulos, pantallas, paneles y destellos
   const halo = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.55, 1.7);
@@ -147,12 +148,14 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
     uniforms: { tDiffuse: { value: null }, uTiempo: { value: 0 }, uPx: base.uniformes.uPx },
   }));
   for (const p of [base, foco, halo, revelado]) compositor.addPass(p);
-  const u = foco.uniforms as Record<'uFoco' | 'uApertura' | 'uBasculado' | 'uRadio', { value: number }>;
+  const u = foco.uniforms as Record<'uFoco' | 'uApertura' | 'uRadio', { value: number }>;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 
   return {
     /** Parámetros de lente, animables con GSAP. */
-    lente: { foco: 5, apertura: 0, basculado: 0 },
+    lente: { foco: 5, apertura: 0 },
+    /** Peso de la oclusión en rincones, de 0 (el de la calle y la tienda) a 1 (la maqueta). */
+    ocluir(k: number) { base.peso = 1.7 + 0.7 * k; },
     halo,
     /** Los que dibujan en destinos intermedios, para compilarlos por adelantado. */
     materiales: [...base.materiales, foco.material, halo.materialHighPassFilter, ...halo.separableBlurMaterials, halo.compositeMaterial],
@@ -165,8 +168,7 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
       base.camara = camara;
       u.uFoco.value = this.lente.foco;
       u.uApertura.value = this.lente.apertura;
-      u.uBasculado.value = this.lente.basculado;
-      foco.enabled = this.lente.apertura + this.lente.basculado > 0.01;
+      foco.enabled = this.lente.apertura > 0.01;
       revelado.uniforms.uTiempo.value = quieto.matches ? 0 : t;
       compositor.render();
     },
