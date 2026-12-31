@@ -69,17 +69,19 @@ export const suave = (a: number, b: number, t: number) => {
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 
+/** Luminancia relativa y contraste de la WCAG, con colores sRGB de 0 a 255. */
+export const luminancia = (c: RGB) => c.reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.3 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+export const contraste = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
 // Las rampas de color hablan de un «día tipo» en el que siempre amanece a las 7:00 y se pone el sol a las 20:30;
 // `horaTipo` lleva a él la hora real, sea cual sea la estación.
-// El fondo es siempre un rojo de la marca, más o menos iluminado: madrugada, amanecer, mañana, mediodía, atardecer, hora azul y noche.
+// El fondo es el papel de la maqueta: marfil con luz de día, terracota en los crepúsculos y burdeos casi negro de noche.
 const FONDO: [number, RGB][] = [
-  [0, hex('#1b101c')], [3, hex('#160d17')], [5.4, hex('#160d17')], [7.2, hex('#c94a38')], [9.5, hex('#e63b2e')], [13.75, hex('#eb3024')],
-  [17.5, hex('#e63b2e')], [19.6, hex('#c8231c')], [21.1, hex('#53192d')], [22.6, hex('#1b101c')], [24, hex('#1b101c')],
+  [0, hex('#18070d')], [3, hex('#13060b')], [5.4, hex('#13060b')], [6.2, hex('#2a0c14')], [6.8, hex('#c99a84')], [7.2, hex('#ecdfcd')], [9.5, hex('#f1eadc')],
+  [17.5, hex('#f1eadc')], [19.2, hex('#efe5d4')], [20.1, hex('#ead6c1')], [20.6, hex('#c08872')], [21.1, hex('#4d1322')], [22.6, hex('#18070d')], [24, hex('#18070d')],
 ];
-// Sobre rojo la letra es blanco roto; de noche es ella quien lleva el rojo
-const LETRA: [number, RGB][] = [
-  [0, hex('#e63329')], [4.6, hex('#e63329')], [5.8, hex('#f2f0e6')], [20.9, hex('#f2f0e6')], [21.8, hex('#e63329')], [24, hex('#e63329')],
-];
+/** Rojos de la dirección y del astro: los oscuros se leen sobre el papel claro y los vivos, sobre la noche. Gana el primero legible. */
+const ACENTO = ['#c4201a', '#9c1410', '#ea3f34', '#ff6a5c'].map((c) => [c, luminancia(hex(c))] as const);
 // Cielo real, para la calle y los reflejos: horizonte y cénit.
 const HORIZONTE: [number, RGB][] = [
   [0, hex('#1a2e60')], [5.6, hex('#21325f')], [6.9, hex('#c98f78')], [8.8, hex('#cfd9e2')], [17, hex('#dcdfdd')],
@@ -93,9 +95,6 @@ const ALTO: [number, RGB][] = [
 const KELVIN: [number, number][] = [[-1, 1900], [3, 2300], [8, 3200], [16, 4300], [30, 5200], [50, 5700], [90, 5800]];
 /** Luna percibida como luz fría. */
 const LUNA = { dir: [-0.45, 0.75, 0.48].map((v, _, a) => v / Math.hypot(...a)), kelvin: 9500 };
-
-/** Luminancia relativa y contraste de la WCAG, con colores sRGB de 0 a 255. */
-export const luminancia = (c: RGB) => c.reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.3 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
 
 const canal = (v: number) => (Math.max(0, Math.min(255, v)) / 255) ** 2.2;
 /** Kelvin a RGB lineal normalizado (ajuste de Tanner Helland sobre el cuerpo negro). */
@@ -145,15 +144,17 @@ export interface EstadoHora {
   farola: number;
   /** 1 con la tienda abierta, 0 cerrada; media hora para encender y otra para recoger. */
   tienda: number;
-  /** Colores del HUD y del fondo, 0-255 sRGB. */
-  fondo: RGB; letra: RGB;
+  /** Color de la página, 0-255 sRGB. */
+  fondo: RGB;
   /** Colores de luz, en RGB lineal. */
   sol: RGB; alto: RGB; horizonte: RGB;
   /** Color de texto con contraste suficiente sobre `fondo`. */
   tinta: string;
+  /** Rojo legible sobre `fondo`; en los minutos en que ninguno lo es, la tinta. */
+  acento: string;
 }
 
-export const crearEstado = (): EstadoHora => ({ dir: [0, 1, 0], elevacion: 0, intensidad: 0, dia: 0, luces: 0, farola: 0, tienda: 0, fondo: [0, 0, 0], letra: [0, 0, 0], sol: [0, 0, 0], alto: [0, 0, 0], horizonte: [0, 0, 0], tinta: '' });
+export const crearEstado = (): EstadoHora => ({ dir: [0, 1, 0], elevacion: 0, intensidad: 0, dia: 0, luces: 0, farola: 0, tienda: 0, fondo: [0, 0, 0], sol: [0, 0, 0], alto: [0, 0, 0], horizonte: [0, 0, 0], tinta: '', acento: '' });
 
 /** Toda la luz de un instante, a partir de la elevación real del sol. Escribe en `e`: no reserva memoria por fotograma. */
 export function estadoHora(h: number, d: DiaSolar, e: EstadoHora = crearEstado()): EstadoHora {
@@ -167,12 +168,12 @@ export function estadoHora(h: number, d: DiaSolar, e: EstadoHora = crearEstado()
   e.farola = 1 - suave(-6, 1.5, el);
   e.tienda = suave(d.abre - 0.5, d.abre, h) * (1 - suave(d.cierra, d.cierra + 0.5, h));
   rampa(FONDO, t, e.fondo);
-  rampa(LETRA, t, e.letra);
   rampa(ALTO, t, e.alto, true);
   rampa(HORIZONTE, t, e.horizonte, true);
-  // En un rojo medio solo el negro y el blanco puros llegan a 4,5:1; más oscuro, basta el blanco roto de la marca
+  // En un tono medio solo el negro y el blanco puros llegan a 4,5:1; más oscuro, basta el blanco roto de la marca
   const l = luminancia(e.fondo);
   e.tinta = l > 0.179 ? '#000' : l > 0.12 ? '#fff' : '#f2f0e6';
+  e.acento = ACENTO.find(([, c]) => contraste(c, l) >= 4.5)?.[0] ?? e.tinta;
   return e;
 }
 
@@ -213,6 +214,10 @@ export const formatoHora = (h: number) => {
   const m = Math.floor(h * 60 + 0.01) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
+
+/** Sitio de una hora en el arco, de 0 (06:00) a 1 (06:00 del día siguiente), y al revés. Es tiempo transcurrido, no la altura del sol. */
+export const posArco = (h: number) => ((h + 18) % 24) / 24;
+export const horaArco = (k: number) => 6 + 24 * k;
 
 /** Nombre del momento del día, según el sol de esa fecha. */
 export const momento = (h: number, d: DiaSolar) =>

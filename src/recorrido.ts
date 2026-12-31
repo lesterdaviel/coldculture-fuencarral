@@ -2,9 +2,9 @@
 // La hora del día no interviene aquí: son dos estados independientes.
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { apartar, pista, pixelesRueda, type Caja } from './logica';
+import { apartar, pista, pixelesRueda, suave, type Caja } from './logica';
 import type { Expuesta } from './mundo/store';
-import { HITO, Trayectoria, campo, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre } from './trayectoria';
+import { HITO, Trayectoria, campo, encajar, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre, type Hueco } from './trayectoria';
 
 /** Ajustes de tacto del recorrido. */
 export const AJUSTES = {
@@ -46,11 +46,15 @@ export class Recorrido {
   private foco = { k: 0 };
   private desvio = { x: 0, y: 0 };
   private viaje: gsap.core.Tween | null = null;
+  /** Sitio de la maqueta en la portada. */
+  private hueco: Hueco = { x0: -1, x1: 1, y0: -1, y1: 1 };
   private w = 1;
   private h = 1;
 
   // Temporales reutilizados: nada se reserva por fotograma
   private pos = new THREE.Vector3();
+  private posM = new THREE.Vector3();
+  private miraM = new THREE.Vector3();
   private posP = new THREE.Vector3();
   private control = new THREE.Vector3();
   private q = new THREE.Quaternion();
@@ -71,15 +75,13 @@ export class Recorrido {
     this.escuchar();
   }
 
-  /** Puntero suavizado, de -1 a 1. */
-  get puntero() { return { x: this.raton.xs, y: this.raton.ys }; }
   get dentro() { return this.progreso >= HITO.umbral; }
   get quieto() { return Math.abs(this.meta - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
   get volando() { return !!this.viaje || (this.foco.k > 0 && this.foco.k < 1); }
 
-  redimensionar(w: number, h: number) {
-    this.w = w; this.h = h;
+  redimensionar(w: number, h: number, hueco: Hueco) {
+    this.w = w; this.h = h; this.hueco = hueco;
     this.camara.aspect = w / h;
     this.tray.medir(w / h);
   }
@@ -189,6 +191,12 @@ export class Recorrido {
     if (w > 0) {
       const i = this.intro.v;
       orbitar(this.pos, this.mira, o.giro * w - r.xs * 0.035 * w - i * 0.62, clamp(o.alza * w + r.ys * 0.05 * w, -1, 1), this.esf);
+      // En la portada manda el hueco, se gire como se gire; al avanzar se funde con la trayectoria
+      const e = 1 - suave(0, 0.2, p);
+      if (e > 0) {
+        encajar(this.posM.copy(this.pos), this.miraM.copy(this.mira), fov, cam.aspect, this.hueco);
+        this.pos.lerp(this.posM, e); this.mira.lerp(this.miraM, e);
+      }
       if (i > 0) this.pos.sub(this.mira).multiplyScalar(1 + i * 0.16).add(this.mira);
     }
     const lp = libertadPrenda(p), lm = libertadMirada(p);

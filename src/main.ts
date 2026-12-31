@@ -98,7 +98,7 @@ async function iniciar() {
     if (pintada === reloj.version) return;
     pintada = reloj.version;
     ciclo.aplicar(reloj.hora, reloj.dia);
-    ui.ponerHora(reloj.hora, reloj.dia);
+    ui.ponerHora(reloj.hora, reloj.dia, ciclo.estado.farola);
   };
 
   const ui = crearUI(reloj, {
@@ -136,7 +136,7 @@ async function iniciar() {
     renderer.setPixelRatio(zona.dpr);
     renderer.setSize(innerWidth, innerHeight, false);
     post.medir(innerWidth, innerHeight, zona.dpr);
-    rec.redimensionar(innerWidth, innerHeight);
+    rec.redimensionar(innerWidth, innerHeight, ui.hueco());
   }
   addEventListener('resize', redimensionar);
   redimensionar();
@@ -152,6 +152,7 @@ async function iniciar() {
   const situar = () => {
     const p = rec.progreso, z = rec.camara.position.z;
     ciclo.ver(p < 0.38 ? 'maqueta' : p < 0.56 ? 'fachada' : 'tienda');
+    ciclo.exponer(1 - suave(0.12, 0.34, p));
     interior.lejos(p < 0.3);
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
@@ -196,7 +197,6 @@ async function iniciar() {
     pintarHora();
     rec.actualizar(dt);
     situar();
-    if (rec.progreso < 0.37) ui.paralaje(rec.puntero.x, rec.puntero.y);
     interior.animar(ahora / 1000);
     if (!calma.matches) interior.mecer(brisa.value = ahora / 1000);
     Object.assign(post.lente, rec.lente);

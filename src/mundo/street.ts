@@ -171,7 +171,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   return {
     raiz, espejo,
     /** Sombra ambiental de la portada, de 0 a 1. */
-    sombrear(k: number) { sombra.visible = k > 0; sombra.material.uniforms.uFuerza.value = 0.62 * k; },
+    sombrear(k: number) { sombra.visible = k > 0; sombra.material.uniforms.uFuerza.value = 0.45 * k; },
     /** Responde al puntero sobre la entrada: el arco de neón sube de 0 a 1. */
     acceso(k: number) { paso = k; neon(); },
     /** Detalle procedural sobre la maqueta horneada, de 0 a 1. */
