@@ -123,7 +123,7 @@ async function iniciar() {
       const d = ui.abrir(o.prenda.producto);
       rec.encuadrar(d.x, d.y);
     });
-  }, (si) => gsap.to(neon, { k: +si, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: () => {
+  }, (si) => gsap.to(neon, { k: +si, duration: 0.5, ease: 'sine.inOut', overwrite: true, onUpdate: () => {
     exterior.acceso(neon.k);
     interior.luces(ciclo.estado.luces, ciclo.estado.tienda, neon.k);
   } }));
@@ -169,6 +169,7 @@ async function iniciar() {
     ventanal(p);
     interior.lejos(p < 0.3);
     exterior.sombrear(1 - suave(0.18, 0.34, p));
+    if (exterior.rotular(1 - suave(0.06, 0.16, p))) ciclo.proyectar();
     exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
     // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));

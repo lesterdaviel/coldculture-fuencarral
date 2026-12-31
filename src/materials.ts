@@ -216,9 +216,11 @@ function bajoTecho(s: THREE.WebGLProgramParametersWithUniforms, luces: string = 
     .replace('#include <lights_fragment_begin>', luces.replace(/(getHemisphereLightIrradiance|getIndirectLightRadiance)\(/g, 'uTecho.x * $1('))
     .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
       float brillo = mix(uTecho.z, 1.0, metalnessFactor);
-      reflectedLight.directSpecular *= brillo; reflectedLight.indirectSpecular *= brillo;
+      // Desde la calle, el foco reflejado en la resina era una mancha blanca en mitad de la puerta: se le pone tope
+      vec3 tope = vec3(0.04 / (1.001 - brillo));
+      reflectedLight.directSpecular = min(reflectedLight.directSpecular * brillo, tope); reflectedLight.indirectSpecular *= brillo;
       #ifdef USE_CLEARCOAT
-        clearcoatSpecularDirect *= brillo; clearcoatSpecularIndirect *= brillo;
+        clearcoatSpecularDirect = min(clearcoatSpecularDirect * brillo, tope); clearcoatSpecularIndirect *= brillo;
       #endif`)
     .replace('#include <opaque_fragment>', 'outgoingLight *= uTecho.y;\n#include <opaque_fragment>');
 }

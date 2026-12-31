@@ -487,6 +487,35 @@ export function pintarLogo(c: CanvasRenderingContext2D, x: number, y: number, an
   for (const t of TRAZOS) c.fill(new Path2D(t), 'evenodd');
   c.restore();
 }
+/**
+ * Máscaras del rótulo para verlo de lejos, a tres o cuatro píxeles por letra. Verde: el logotipo tal cual, con las letras tocándose.
+ * Rojo: el mismo, adelgazado por todo el contorno, que a ese tamaño deja ver los huecos. El «™» no adelgaza: desaparecería.
+ */
+export function mascaraLogo() {
+  const t = lienzo(1024, 160, (c, w, h) => {
+    const k = (w * 0.94) / (LOGO.x1 - LOGO.x0), letras = TRAZOS.map((d) => new Path2D(d)), [panza, palo] = [letras[3], letras[4]];
+    c.fillRect(0, 0, w, h);
+    c.save();
+    c.setTransform(k, 0, 0, k, w / 2 - (k * (LOGO.x0 + LOGO.x1)) / 2, h / 2 - (k * (LOGO.alto + LOGO.base)) / 2);
+    c.fillStyle = '#f00'; c.lineWidth = 30;
+    for (const l of letras) if (l !== palo) {
+      c.fill(l, 'evenodd');
+      if (l === panza) c.fill(palo);
+      // La «d» son dos trazos solapados: de cada uno solo adelgaza el borde que queda fuera del otro
+      for (const [borde, otro] of l === panza ? [[panza, palo], [palo, panza]] : [[l]]) {
+        c.save();
+        if (otro) { const fuera = new Path2D(); fuera.rect(0, 0, 3000, 400); fuera.addPath(otro); c.clip(fuera, 'evenodd'); }
+        if (letras.indexOf(borde) < 12) c.stroke(borde);
+        c.restore();
+      }
+    }
+    c.restore();
+    c.globalCompositeOperation = 'lighter';
+    pintarLogo(c, w / 2, h / 2, w * 0.94, '#0f0');
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
 export const texturaLogo = (color: string) => lienzo(1024, 192, (c, w, h) => pintarLogo(c, w / 2, h / 2, w * 0.94, color));
 
 export const RUIDO_GLSL = RUIDO;
