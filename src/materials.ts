@@ -62,20 +62,43 @@ export function envejecer<T extends THREE.MeshStandardMaterial>(m: T, clave: str
 
 /** Vuelos que escurren agua: imposta de la planta baja, losas de los balcones y cornisa. */
 const VUELOS = [4.2, ...MEDIDAS.niveles.slice(1).map((y) => y - 0.33), MEDIDAS.cornisa - 0.94];
-/** Humedad que sube del suelo, chorretones bajo cada vuelo y manchas grandes. */
-const FACHADA = /* glsl */ `
+/** Humedad que sube del suelo, chorretones bajo cada vuelo y manchas grandes. `pega`: cuánto agarra la suciedad. */
+const fachada = (pega = 1, extra = '') => /* glsl */ `
   float a = vMundo.x + vMundo.z * 1.37;
   float hilo = fbm(vec2(a * 0.11, vMundo.y * 0.012), vec2(64.0, 8.0), 5);
   float mancha = fbm(vec2(a, vMundo.y) * 0.045 + 0.5, vec2(8.0), 5);
   float zocalo = smoothstep(1.15, 0.0, vMundo.y + (mancha - 0.5) * 1.3);
-  float caida = 0.0;
+  float caida = 0.0, bajoVuelo = 0.0;
   float losa = smoothstep(1.3, 1.1, abs(abs(vMundo.x) - ${MEDIDAS.arcos[1]})) * step(-0.4, vMundo.z); // los balcones no cruzan la fachada
-  ${VUELOS.map((y, i) => `{ float d = ${y.toFixed(2)} - vMundo.y; caida = max(caida, smoothstep(1.7, 0.0, d) * step(0.0, d)${i % 4 ? ' * losa' : ''}); }`).join('\n  ')}
+  ${VUELOS.map((y, i) => `{ float d = ${y.toFixed(2)} - vMundo.y, k = step(0.0, d)${i % 4 ? ' * losa' : ''}; caida = max(caida, smoothstep(1.7, 0.0, d) * k); bajoVuelo = max(bajoVuelo, exp(-d * 4.5) * k); }`).join('\n  ')}
   caida *= smoothstep(0.36, 0.66, hilo);
-  float sucio = clamp(zocalo * 0.62 + caida * 0.6, 0.0, 0.8);
+  float sucio = clamp(zocalo * 0.62 + caida * 0.6, 0.0, 0.8) * ${pega.toFixed(2)};
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.38, 0.34), sucio);
-  diffuseColor.rgb *= 0.82 + 0.36 * mancha;
-  roughnessFactor = mix(roughnessFactor, 0.48, zocalo * 0.55);`;
+  diffuseColor.rgb *= 1.0 + ${(0.36 * pega).toFixed(2)} * (mancha - 0.5);
+  roughnessFactor = mix(roughnessFactor, 0.48, zocalo * 0.55);
+  ${extra}`;
+
+/** Las caras que miran al suelo no las lava la lluvia: la mugre se queda. */
+const PIEDRA = fachada(1, /* glsl */ `
+  float boca = smoothstep(0.35, 0.95, -normalize(cross(dFdx(vMundo), dFdy(vMundo))).y);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.56, 0.5), boca * (0.55 + 0.45 * mancha));`);
+
+/** Vidriado: la suciedad resbala. Cada pieza tiene su tono en el edificio entero, así que la textura repetida no se nota. */
+const AZULEJO = fachada(0.75, /* glsl */ `
+  vec3 z = h23(floor(vec2(vMundo.x + 0.1, vMundo.y - ${MEDIDAS.bajo}) / 0.2) + 200.0);
+  diffuseColor.rgb *= 0.95 + 0.1 * z.x; diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.96, 0.84), step(0.965, z.y) * 0.8);
+  diffuseColor.rgb *= 1.0 - 0.42 * bajoVuelo;                                   // polvo al resguardo del balcón
+  float goteo = smoothstep(0.16, 0.0, abs(abs(abs(vMundo.x) - ${MEDIDAS.arcos[1]}) - 1.12)) * caida; // sales donde gotea la losa
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.7, 0.62), goteo * 0.28);
+  roughnessFactor = clamp(roughnessFactor + 0.3 * sucio + 0.22 * bajoVuelo + 0.3 * goteo, 0.0, 1.0);`);
+
+/** El óxido asoma donde el hierro entra en la piedra: pies de los balaustres y de lo que pisa la acera. */
+const HIERRO = /* glsl */ `
+  float pie = smoothstep(0.1, 0.0, vMundo.y) * step(-0.05, vMundo.y);
+  ${MEDIDAS.niveles.map((y) => `{ float d = vMundo.y - ${(y - 0.02).toFixed(2)}; pie = max(pie, smoothstep(0.09, 0.0, d) * step(-0.05, d)); }`).join('\n  ')}
+  pie *= smoothstep(0.35, 0.6, fbm(vec2(vMundo.x + vMundo.z, vMundo.y) * 0.25, vec2(64.0), 4));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.055, 0.026), pie * 0.75);
+  roughnessFactor = mix(roughnessFactor, 0.9, pie);`;
 
 /** Firme mojado: el agua oscurece la piedra, cierra el poro y se acumula en los charcos. */
 const MOJADO = /* glsl */ `
@@ -86,18 +109,21 @@ const MOJADO = /* glsl */ `
 
 /** Exterior: recibe el entorno de cielo (`scene.environment`). */
 export const ext = {
-  granito: envejecer(std(pbr('granito')), 'fachada', FACHADA),
-  sillar: envejecer(std(pbr('sillar')), 'fachada', FACHADA),
+  granito: envejecer(std(pbr('granito')), 'fachada', fachada()),
+  sillar: envejecer(std(pbr('sillar')), 'fachada', fachada()),
   azulejo: envejecer(std(pbr('azulejo')), 'liso'),
-  ladrillo: envejecer(std(pbr('ladrillo')), 'fachada', FACHADA),
-  revoco: envejecer(std(pbr('revoco')), 'fachada', FACHADA),
-  moldura: envejecer(std(pbr('cal')), 'fachada', FACHADA),
+  ladrillo: envejecer(std(pbr('ladrillo')), 'fachada', fachada()),
+  revoco: envejecer(std(pbr('revoco')), 'fachada', fachada()),
+  moldura: envejecer(std(pbr('caliza')), 'piedra', PIEDRA),
+  // Azulejo de las viviendas y sus cenefas. No se hornean: la textura repetida es más nítida que el atlas a cualquier distancia
+  ceramica: envejecer(fis({ ...pbr('ceramica'), clearcoat: 0.14, clearcoatRoughness: 0.3 }), 'ceramica', AZULEJO),
+  cenefa: envejecer(fis({ ...pbr('cenefa'), clearcoat: 0.14, clearcoatRoughness: 0.3 }), 'ceramica', AZULEJO),
   losas: envejecer(std(pbr('losas')), 'mojado', MOJADO),
   adoquin: envejecer(std(pbr('adoquin')), 'mojado', MOJADO),
   bordillo: envejecer(std({ ...pbr('cal'), color: '#a5a29d' }), 'mojado', MOJADO),
   // El color va por instancia: cada teja sale del horno con su tono
   teja: envejecer(std({ ...pbr('arcilla'), side: THREE.DoubleSide }), 'liso'),
-  forja: envejecer(std({ ...pbr('forja'), ...metal('forja') }), 'liso'),
+  forja: envejecer(std({ ...pbr('forja'), ...metal('forja') }), 'hierro', HIERRO),
   zinc: envejecer(std({ ...metal('cepillado'), color: '#8d9296', roughness: 1.6, metalness: 0.75 }), 'liso'),
   // Madera pintada de balcones y contraventanas; el matiz de cada hoja va por instancia
   carpinteria: envejecer(std({ ...piel('cal', 0.5), color: '#3a4349' }), 'liso'),

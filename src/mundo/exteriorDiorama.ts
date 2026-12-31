@@ -388,12 +388,27 @@ const PISOS = [
 /** Macetas: planta, eje, sitio en la baranda y tono de la jardinera. */
 const MACETAS: [number, number, number, string][] = [[0, 0, -0.62, '#4d6b52'], [0, 0, 0.12, '#b5603c'], [2, 1, 0.45, '#b5603c']];
 
+/** Ancho de la cenefa que rodea los huecos. */
+const CENEFA = 0.24;
+type P2 = [number, number];
+
 /** Las cuatro plantas de viviendas: dos ejes de balcones, a plomo con los dos arcos. */
 function viviendas(raiz: THREE.Group) {
   const alto = CORNISA - BAJO, r = azar(19), HW = 0.65, BW = 1.18; // medio hueco y medio balcón
   const muro = new THREE.Shape([[-X, 0], [X, 0], [X, alto], [-X, alto]].map(([a, b]) => new THREE.Vector2(a, b)));
   const forja = new Barras(), marcos = new Barras(), gotas = new Barras(), vidrios: THREE.BufferGeometry[] = [];
   const aros: THREE.Matrix4[] = [], nudos: THREE.Matrix4[] = [], hojas: THREE.Matrix4[] = [], tonos: string[] = [], verdes: THREE.Matrix4[] = [];
+  // Tira plana de azulejo entre dos bordes, el interior (p) y el exterior (q). `eje`: por dónde corre el dibujo; `u`: su columna en la textura
+  const cintas: THREE.BufferGeometry[] = [];
+  const tira = (p0: P2, p1: P2, q0: P2, q1: P2, eje: 0 | 1, [u0, u1] = [0, CENEFA]) => {
+    const v = [p0, p1, q1, q0], uv = v.map((p, i) => [i < 2 ? u0 : u1, p[eje]]);
+    const dir = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(dir.flatMap((i) => [...v[i], 0.004]), 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(dir.flatMap(() => [0, 0, 1]), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(dir.flatMap((i) => uv[i]), 2));
+    cintas.push(g);
+  };
   // La primera losa es fina y moldurada; las de arriba, sillares gruesos con la cara inferior en chaflán
   const FINA: [number, number][] = [[-0.03, -0.17], [0, -0.16], [0.03, -0.11], [0.03, -0.06], [0.06, -0.03], [0.06, 0.03], [-0.5, 0.035]];
   const GRUESA: [number, number][] = [[-0.2, -0.3], [-0.17, -0.3], [-0.03, -0.17], [0.01, -0.15], [0.01, -0.06], [0.04, -0.04], [0.04, 0.03], [-0.5, 0.035]];
@@ -409,6 +424,10 @@ function viviendas(raiz: THREE.Group) {
     }
     raiz.add(malla(uvCaja(new RoundedBoxGeometry(HW * 2 + 0.32, 0.17, 0.1, 2, 0.012)), ext.moldura, x, y + h + 0.085, 0.02));
     raiz.add(caja(HW * 2, 0.02, MURO - 0.05, ext.moldura, x, y + h - 0.02, -MURO / 2 - 0.01));
+    // Cenefa a inglete alrededor del recercado; la última se mete bajo el friso
+    const xi = HW + 0.16, yi = y + h + 0.17, c = CENEFA;
+    for (const l of [-1, 1]) tira([x + l * xi, y], [x + l * xi, yi], [x + l * (xi + c), y], [x + l * (xi + c), yi + c], 1);
+    tira([x - xi, yi], [x + xi, yi], [x - xi - c, yi + c], [x + xi + c, yi + c], 0);
 
     // Interior, dos hojas de madera con zócalo ciego y un vidrio por cuarterón: ninguno queda del todo a plomo
     raiz.add(pano(HW * 2 - 0.04, h - 0.02, x, y, -MURO + 0.012));
@@ -459,13 +478,22 @@ function viviendas(raiz: THREE.Group) {
       }
     }
   }));
-  raiz.add(malla(uvCaja(new THREE.ExtrudeGeometry(muro, { depth: MURO, bevelEnabled: false })), ext.ladrillo, 0, BAJO, -MURO));
+  // Medio azulejo de desfase: entre las cenefas de los dos ejes caben nueve piezas enteras, centradas
+  const pared = uvCaja(new THREE.ExtrudeGeometry(muro, { depth: MURO, bevelEnabled: false })), uvs = pared.attributes.uv;
+  for (let i = 0; i < uvs.count; i++) uvs.setX(i, uvs.getX(i) + 0.1);
+  raiz.add(malla(pared, ext.ceramica, 0, BAJO, -MURO));
   raiz.add(caja(W, alto, ALTO_Z - MURO, ext.revoco, 0, BAJO, -(ALTO_Z + MURO) / 2));
   const luna = malla(mergeGeometries(vidrios)!, ext.vidrio);
   luna.castShadow = false;
   raiz.add(luna, forja.crear(ext.forja, true), marcos.crear(ext.carpinteria), gotas.crear(ext.zinc, true), instancias(hojaDeLamas(), ext.carpinteria, hojas, tonos));
   raiz.add(instancias(new THREE.TorusGeometry(0.046, 0.007, 5, 14), ext.forja, aros), instancias(new THREE.SphereGeometry(0.016, 8, 6), ext.forja, nudos));
   raiz.add(instancias(new THREE.IcosahedronGeometry(1, 0), ext.hoja, verdes, ['#5d7440', '#74894f', '#4b6338', '#8b9a63']));
+
+  // Listel azul a la altura de cada forjado; pasa por detrás de las losas
+  for (const y of NIVELES.slice(1)) tira([-X, y - 0.24], [X, y - 0.24], [-X, y - 0.165], [X, y - 0.165], 0, [0.165, 0.24]);
+  const tiras = malla(mergeGeometries(cintas)!, ext.cenefa);
+  tiras.castShadow = false;
+  raiz.add(tiras);
 
   // Cadenas de sillares en las esquinas, alternando larga y corta, hasta el friso
   for (const s of [-1, 1]) for (let i = 0, y = BAJO + 0.42; y < CORNISA - 1.3; i++, y += 0.42) {
@@ -476,14 +504,16 @@ function viviendas(raiz: THREE.Group) {
 
 /** Entablamento: astrágalo, friso ocre de rosetas y cornisa volada sobre canecillos. */
 function cornisa(raiz: THREE.Group) {
-  const y = CORNISA, OCRE = ['#dcbd8a', '#d2b17c'];
+  const y = CORNISA, OCRE = ['#e8cda2', '#e0c193'];
   raiz.add(moldura([[0, -1], [0.04, -0.98], [0.06, -0.93], [0.03, -0.88], [0.03, -0.44], [0.08, -0.42], [0.09, -0.32], [0.13, -0.28], [0.14, -0.03], [0.37, 0], [0.39, 0.09], [0.47, 0.17], [0.5, 0.23], [0.5, 0.3], [-0.1, 0.33]], -X, X, -ALTO_Z, 0, ext.moldura, y));
-  raiz.add(instancias(uvCaja(new THREE.BoxGeometry(W, 0.4, 0.02)), ext.moldura, [matriz(0, y - 0.66, 0.036)], OCRE));
+  // Friso cerámico: su dibujo está tumbado en la textura de las cenefas, de 32 a 72 cm
+  const banda = uvCaja(new THREE.BoxGeometry(W, 0.4, 0.02)), uv = banda.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.52 + uv.getY(i), uv.getX(i));
+  raiz.add(malla(banda, ext.cenefa, 0, y - 0.66, 0.036));
   const roseta = uvCaja(mergeGeometries([[0.15, 0.13, 0.03], [0.06, 0.035, 0.06]].map(([a, b, d]) => new THREE.CylinderGeometry(b, a, d, 8).rotateX(PI2).translate(0, 0, d / 2)))!);
-  const punta = uvCaja(new THREE.CylinderGeometry(0.02, 0.07, 0.03, 4).rotateX(PI2).translate(0, 0, 0.015));
   const n = 20, paso = W / n, en = (i: number) => -X + paso * i;
-  raiz.add(instancias(roseta, ext.moldura, Array.from({ length: n }, (_, i) => matriz(en(i + 0.5), y - 0.66, 0.044)), OCRE));
-  raiz.add(instancias(punta, ext.moldura, Array.from({ length: n - 1 }, (_, i) => [0.14, -0.14].map((d) => matriz(en(i + 1), y - 0.66 + d, 0.044))).flat(), OCRE));
+  // Rosetas en relieve, una sí y una no; entre ellas, la estrella pintada
+  raiz.add(instancias(roseta, ext.moldura, Array.from({ length: n / 2 }, (_, i) => matriz(en(i * 2 + 1), y - 0.66, 0.044)), OCRE));
   const s = new THREE.Shape();
   s.moveTo(0, 0); s.lineTo(0.22, 0); s.lineTo(0.22, -0.05); s.quadraticCurveTo(0.2, -0.12, 0.11, -0.12); s.quadraticCurveTo(0.04, -0.13, 0.03, -0.24); s.lineTo(0, -0.24); s.closePath();
   const can = uvCaja(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -0.06).rotateY(-PI2));

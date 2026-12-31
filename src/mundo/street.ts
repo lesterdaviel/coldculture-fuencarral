@@ -212,7 +212,8 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
       if (!horneado) return;
       horneado.raiz.visible = k < 1;
       for (const o of finas) o.visible = k > 0;
-      for (const m of materiales) m.opacity = k;
+      // El desplazamiento solo desempata con el modelo. Sin él sobra, y con píxeles gruesos sacaba el muro por delante de los paneles de la tienda
+      for (const m of materiales) { m.opacity = k; m.polygonOffset = k < 1; }
     },
     /** Encarga ya la variante transparente del detalle: al llegar el modelo no habrá que compilar nada. */
     precompilar(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
