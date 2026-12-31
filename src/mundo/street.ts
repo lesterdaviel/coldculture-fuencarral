@@ -21,7 +21,7 @@ export const HORNEADAS = ['granito', 'sillar', 'ladrillo', 'moldura', 'revoco', 
 export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const raiz = new THREE.Group();
   const solido: Solido = (x0, x1, z0, z1, alto, opaca = true) => colisiones.push({ x0, x1, z0, z1, alto, opaca });
-  const { medianera, corte, trasdos, rotulos, haloMat, tiraMat, lucernario, luzTren } = crearEdificio(raiz, solido);
+  const { medianera, corte, trasdos, rotulos, cantos, haloMat, tiraMat, lucernario, luzTren } = crearEdificio(raiz, solido);
 
   /* ---- Terreno, acera y calzada ---- */
   // La acera delantera rodea el hueco de la boca de Metro
@@ -188,7 +188,9 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const neon = () => {
     // En la portada el rótulo mide 40 px: con menos brillo en letras y arco, el blanco no se come el rojo
     tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * (2.2 - 1.3 * lejos) + paso * 6);
-    rotulos.color.setScalar(1.05 - 0.2 * lejos + encendido * (0.6 - 0.45 * lejos) + paso * 1.1);
+    // Por debajo de 1,7, donde empieza el halo: más brillo no se ve más blanco, solo borra el bisel y los huecos de las letras
+    rotulos.emissiveIntensity = 0.3 + encendido * (0.7 - 0.1 * lejos) + paso * 0.35;
+    cantos.emissiveIntensity = 0.05 + encendido * 0.3 + paso * 0.2;
     haloMat.opacity = encendido * 0.2 + paso * 0.55;
     derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
   };

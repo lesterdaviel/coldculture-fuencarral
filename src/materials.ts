@@ -107,10 +107,29 @@ const MOJADO = /* glsl */ `
   diffuseColor.rgb *= mix(1.0, 0.58, arriba * (0.6 + 0.4 * g));
   roughnessFactor = mix(roughnessFactor * 0.8, 0.045, g * arriba); gCharco = g * arriba * 0.94;`;
 
+/** Los sillares guardan sombra y mugre contra el marco de cada arco. */
+const SILLAR = fachada(1, /* glsl */ `
+  vec2 h = vec2(abs(abs(vMundo.x) - ${MEDIDAS.arcos[1]}), vMundo.y);
+  float borde = h.y < ${MEDIDAS.vano.h.toFixed(2)} ? h.x - ${(MEDIDAS.vano.w / 2).toFixed(2)} : h.y - ${MEDIDAS.vano.h.toFixed(2)} - ${MEDIDAS.vano.flecha} * (1.0 - pow(h.x / ${(MEDIDAS.vano.w / 2).toFixed(2)}, 2.0));
+  diffuseColor.rgb *= 1.0 - 0.45 * exp(-max(borde, 0.0) * 16.0);
+  float junta = smoothstep(0.004, -0.004, vMundo.z);                             // mortero al fondo de la llaga
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.12, 0.105), junta * 0.7);
+  roughnessFactor = mix(roughnessFactor, 0.95, junta);`);
+
+/** Laca de coche en la calle: aguas en el barniz, huellas, polvo en la parte baja y algún goteo. */
+const LACA = /* glsl */ `
+  vec2 q = vec2(vMundo.x + vMundo.z, vMundo.y);
+  float velo = smoothstep(0.48, 0.72, fbm(q * 0.23, vec2(64.0), 5));
+  float gota = smoothstep(0.58, 0.72, fbm(vec2(q.x * 0.6, q.y * 0.035), vec2(64.0), 4));
+  float polvo = smoothstep(0.7, 0.0, vMundo.y);
+  gVelo = 0.05 * velo + 0.03 * gota + 0.18 * polvo;
+  roughnessFactor = clamp(roughnessFactor + 0.08 * velo + 0.3 * polvo, 0.0, 1.0);
+  diffuseColor.rgb *= 1.0 - 0.04 * gota; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.11), polvo * 0.16);`;
+
 /** Exterior: recibe el entorno de cielo (`scene.environment`). */
 export const ext = {
   granito: envejecer(std(pbr('granito')), 'fachada', fachada()),
-  sillar: envejecer(std(pbr('sillar')), 'fachada', fachada()),
+  sillar: envejecer(std(pbr('sillar', 1.25)), 'sillar', SILLAR),
   azulejo: envejecer(std(pbr('azulejo')), 'liso'),
   ladrillo: envejecer(std(pbr('ladrillo')), 'fachada', fachada()),
   revoco: envejecer(std(pbr('revoco')), 'fachada', fachada()),
@@ -133,7 +152,10 @@ export const ext = {
   estratos: envejecer(std(pbr('estratos')), 'liso'),
   hormigon: envejecer(std(pbr('hormigon')), 'liso'),
   piedra: envejecer(std({ ...piel('sillar', 1.4), flatShading: true }), 'liso'),
-  rojo: envejecer(fis({ ...piel('resina', 0.5), color: '#c9170f', roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 }), 'liso'),
+  rojo: envejecer(fis({
+    ...piel('resina', 0.5), color: '#c0130c', roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05,
+    clearcoatNormalMap: superficie('resina').normalMap, clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
+  }), 'laca', LACA),
   /**
    * Luna de escaparate: sin `transmission`, que obligaría a dibujar la escena dos veces.
    * Se suma el reflejo entero, que crece con el ángulo, y el fondo pierde lo que absorbe un laminado.
@@ -143,6 +165,16 @@ export const ext = {
     color: '#000000', roughness: 0.02, ior: 1.85, transparent: true, opacity: 0.14, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, envMapIntensity: 2.4,
   }), 'liso'),
+};
+
+const lacado = ext.rojo.onBeforeCompile;
+ext.rojo.onBeforeCompile = (s, r) => {
+  lacado(s, r);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nfloat gVelo = 0.0;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatRoughness = min(material.clearcoatRoughness + gVelo, 1.0);')
+    // Las dos primeras puntuales son el rebote de los propios rótulos en la acera: a un metro del dintel lo quemaban en naranja
+    .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\nif ( UNROLLED_LOOP_INDEX < 2 ) directLight.color *= 0.04;');
 };
 
 // Vidrio antiguo: aguas fijas que deforman el reflejo y una vibración mínima, la de una hoja con el paso de la calle
