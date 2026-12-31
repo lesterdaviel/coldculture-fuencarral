@@ -15,7 +15,6 @@ import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
 import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
-import columnaFrag from '../shaders/columna.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
 import reflejoFrag from '../shaders/reflejo.frag?raw';
 
@@ -178,21 +177,6 @@ export function crearTienda(colisiones: Caja[]) {
     .barra([-1.98, 1.5, -1.07], [-1.52, 1.5, -1.07], 0.03);
   raiz.add(soporte.crear(int.cromo, true));
   solido(-2.33, -1.17, -1.55, -0.55, 0.4, false);
-
-  /* ---- Columna de pantallas del escaparate: cuatro por fila de alto, algo cóncava y girada hacia la acera ---- */
-  const tramos: THREE.Matrix4[] = [], trozos: number[] = [];
-  for (let c = 0; c < 3; c++) for (let f = 0; f < 4; f++) {
-    const v = f - 1.2;
-    tramos.push(matriz(-1.13 + c * 0.43 + v * v * 0.03, 0.56 + f * 0.68, -1.34 + c * 0.155, -0.35 - c * 0.12, v * 0.05));
-    trozos.push(c, f);
-  }
-  raiz.add(instancias(uvCaja(new RoundedBoxGeometry(0.42, 0.645, 0.16, 3, 0.012)), int.negro, tramos));
-  const azul = new THREE.PlaneGeometry(0.395, 0.62).translate(0, 0, 0.082);
-  azul.setAttribute('aCelda', new THREE.InstancedBufferAttribute(new Float32Array(trozos), 2));
-  const columna = instancias(azul, new THREE.ShaderMaterial({ vertexShader: pantallaVert, fragmentShader: columnaFrag, uniforms: pantallaMat.uniforms }), tramos);
-  columna.castShadow = false;
-  raiz.add(columna, caja(0.9, 0.22, 0.3, int.negro, -0.77, 0, -1.24));
-  solido(-1.4, 0, -1.55, -0.95, 3.1);
 
   /* ---- Percheros: costillas de acero sobre panel cóncavo, barra, espejo y ropa por familias de color ---- */
   const espejoPared = percheros(raiz, X, panelMat);
