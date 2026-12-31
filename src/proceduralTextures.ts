@@ -2,6 +2,7 @@
 // Cada superficie es una función GLSL que da color, altura (en METROS), rugosidad, metal y oclusión.
 // De la altura salen el mapa de normales (Sobel) y la oclusión de cavidad, así que todos los mapas casan.
 import * as THREE from 'three';
+import { LOGO, TRAZOS } from './data/logotipo';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 /** Ruido repetible: `per` es el periodo entero, para que la textura case en los bordes. */
@@ -62,7 +63,9 @@ const GRANITO = /* glsl */ `
 const RECETAS = {
   granito: { metros: [2.4, 2.1], glsl: 'vec2 id, f; float d = aparejo(uv, vec2(2.0, 3.0), M, 0.5, id, f);' + GRANITO },
   // El mismo granito sin juntas pintadas, para los sillares que ya son piezas sueltas
-  sillar: { metros: [2.4, 2.1], lado: 2048, glsl: 'vec2 id = vec2(0.0); float d = 1.0;' + GRANITO },
+  sillar: { metros: [2.4, 2.1], lado: 2048, glsl: 'vec2 id = vec2(0.0); float d = 1.0;' + GRANITO + /* glsl */ `
+    col = mix(vec3(dot(col, vec3(0.3333))), col, 0.4) * 0.92;                 // gris de verdad y más sal y pimienta
+    col = mix(col, S(44., 44., 47.), mica * 0.5); col = mix(col, S(206., 206., 203.), step(veta, 0.16) * 0.5);` },
   azulejo: { metros: [1.2, 0.6], lado: 512, glsl: /* glsl */ `
     vec2 id, f; float d = aparejo(uv, vec2(8.0), M, 0.5, id, f), l = smoothstep(0.0012, 0.003, d), mugre = fbm(uv, vec2(6.0), 5);
     h = l * 0.003 * smoothstep(0.0, 0.012, d); col = mix(S(120., 114., 104.), mix(S(232., 230., 222.), S(206., 200., 186.), h21(id) * 0.5 + smoothstep(0.5, 0.8, mugre)), l);
@@ -475,23 +478,15 @@ export function lienzo(w: number, h: number, pinta: (c: CanvasRenderingContext2D
   return t;
 }
 
-/** Logotipo en minúscula ancha e inclinada, dibujado con Inter 900 estirada. */
-export function texturaLogo(color: string) {
-  return lienzo(1024, 192, (c, w, h) => {
-    c.font = "900 150px 'Inter Variable', sans-serif";
-    c.textBaseline = 'middle';
-    c.letterSpacing = '-7px';
-    const txt = 'coldculture';
-    const k = (w * 0.86) / c.measureText(txt).width;
-    c.setTransform(k, 0, -0.24, 1.06, w * 0.065 + 22, h * 0.5);
-    c.fillStyle = c.strokeStyle = color;
-    c.lineWidth = 7; c.lineJoin = 'round';
-    c.strokeText(txt, 0, 0); c.fillText(txt, 0, 0);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.letterSpacing = '0px';
-    c.font = "800 26px 'Inter Variable', sans-serif";
-    c.fillText('™', w * 0.945, h * 0.27);
-  });
+/** Pinta el logotipo con `ancho` píxeles, centrado en (x, y). */
+export function pintarLogo(c: CanvasRenderingContext2D, x: number, y: number, ancho: number, color: string) {
+  const k = ancho / (LOGO.x1 - LOGO.x0);
+  c.save();
+  c.translate(x, y); c.scale(k, k); c.translate(-(LOGO.x0 + LOGO.x1) / 2, -(LOGO.alto + LOGO.base) / 2);
+  c.fillStyle = color;
+  for (const t of TRAZOS) c.fill(new Path2D(t), 'evenodd');
+  c.restore();
 }
+export const texturaLogo = (color: string) => lienzo(1024, 192, (c, w, h) => pintarLogo(c, w / 2, h / 2, w * 0.94, color));
 
 export const RUIDO_GLSL = RUIDO;

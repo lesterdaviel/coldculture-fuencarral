@@ -3,7 +3,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, apartar, calcar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
+import { MEDIDAS, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
+import { LOGO, TRAZOS } from './data/logotipo.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
@@ -137,13 +138,6 @@ test('kelvin: cálido abajo, neutro a 6600 y frío arriba', () => {
   assert.ok(kelvin(9500)[0] < kelvin(9500)[2]);
 });
 
-test('calcar cierra el contorno exterior y el hueco de una corona', () => {
-  const lazos = calcar((x, y) => { const r = Math.hypot(x - 20, y - 20); return Math.max(0, Math.min(1, Math.min(15.53 - r, r - 6.53))); }, 41, 41);
-  assert.equal(lazos.length, 2);
-  const area = (l: [number, number][]) => Math.abs(l.reduce((s, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]; return s + x * b - a * y; }, 0) / 2);
-  const [fuera, hueco] = lazos.map(area).sort((a, b) => b - a);
-  assert.ok(Math.abs(fuera / (Math.PI * 15.03 ** 2) - 1) < 0.02 && Math.abs(hueco / (Math.PI * 7.03 ** 2) - 1) < 0.03, `${fuera} ${hueco}`);
-});
 
 test('fondo: controles, logotipo y dirección siempre legibles', () => {
   const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#ad150e': luminancia([173, 21, 14]), '#8f120d': luminancia([143, 18, 13]), '#f04a3e': luminancia([240, 74, 62]), '#ff8375': luminancia([255, 131, 117]) };
@@ -188,9 +182,21 @@ test('tienda: horario publicado de lunes a sábado y de domingo', () => {
   r.sincronizar(true); r.avanzar(2);
   assert.equal(r.dia.abre, 12);
 });
-test('fachada: cuatro plantas que menguan sobre dos arcos, y la planta baja intacta', () => {
+test('fachada: cuatro plantas que menguan sobre los dos accesos', () => {
   const { niveles, cornisa, arcos, bajo, vano, luz } = MEDIDAS, altos = [...niveles.slice(1), cornisa - 0.02].map((y, i) => y - niveles[i]);
   assert.equal(niveles.length * arcos.length, 8);
   assert.ok(altos.slice(1, 3).every((h, i) => h < altos[i]), altos.join());
-  assert.deepEqual([arcos, bajo, vano.w, vano.h, luz.w, luz.h], [[-1.95, 1.95], 4.3, 2.7, 3.2, 2.38, 2.62]);
+});
+test('accesos: solo es curvo el borde de arriba, con las proporciones de la foto', () => {
+  const { arcos, bajo, vano, luz } = MEDIDAS;
+  assert.deepEqual([arcos, bajo, vano.w, Object.keys(luz)], [[-1.95, 1.95], 4.3, 2.7, ['w', 'h']]);
+  assert.ok(Math.abs(vano.flecha / vano.w - 0.115) < 0.005 && Math.abs((vano.h - luz.h) / vano.w - 0.178) < 0.005);
+  assert.ok(vano.h + vano.flecha < bajo - 0.2, 'el marco no toca la imposta');
+});
+test('rótulo: todas las letras apoyan en la misma línea recta y el ™ queda arriba', () => {
+  const pies = TRAZOS.map((d) => Math.max(...[...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((m) => +m[1])));
+  // `rotulo.ts` no entiende la forma abreviada de SVG, con varios puntos tras una sola orden
+  for (const [o, orden] of TRAZOS.flatMap((d) => [...d.matchAll(/([MLC])[^MLCZ]*/g)])) assert.equal(o.slice(1).trim().split(/\s+/).length, orden === 'C' ? 6 : 2, o);
+  assert.ok(pies.slice(0, -2).every((y) => y >= LOGO.base && y <= LOGO.base + 11), pies.join());
+  assert.ok(pies.slice(-2).every((y) => y < LOGO.base - 100));
 });

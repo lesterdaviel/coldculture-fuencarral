@@ -1,5 +1,5 @@
 // Recorrido de cámara: de la maqueta flotante al interior, en una sola curva y en las coordenadas reales del modelo.
-// Eje: fachada en z = 0, calle hacia +z, tienda hacia -z. La entrada es el arco derecho.
+// Eje: fachada en z = 0, calle hacia +z, tienda hacia -z. La entrada es el hueco derecho.
 import * as THREE from 'three';
 import { MEDIDAS, pista, type Caja } from './logica.ts';
 
@@ -54,7 +54,7 @@ export const VOLUMENES: Caja[] = [
   { x0: -4.8, x1: 4.8, z0: -9.6, z1: 0.6, y0: CORNISA - 0.4, alto: CORNISA + 3.6, opaca: true },
   { x0: -4.3, x1: 4.3, z0: -17.1, z1: -9, y0: 3.95, alto: 5.8, opaca: true },
   { x0: -5.4, x1: 5.4, z0: -17.7, z1: 7.3, y0: -5, alto: 0.02, opaca: true },
-  ...[-1, 1].map((l) => ({ x0: ENTRADA + l * 1.08 - 0.09, x1: ENTRADA + l * 1.08 + 0.09, z0: -1.4, z1: -0.4, y0: 0, alto: 2.5, opaca: false })),
+  ...[-1, 1].map((l) => ({ x0: ENTRADA + l * 1.18 - 0.07, x1: ENTRADA + l * 1.18 + 0.07, z0: -1.42, z1: -0.4, y0: 0, alto: 3.15, opaca: false })),
 ];
 
 /** Abre el campo vertical en pantallas estrechas y lo contiene en las muy anchas, para no deformar los bordes. */

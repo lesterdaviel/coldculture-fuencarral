@@ -6,8 +6,13 @@ export const MEDIDAS = {
   ancho: 8.4, bajo: 4.3, fondo: 17, fondoAlto: 9,
   /** Centro de los dos arcos: el izquierdo es escaparate y el derecho, la entrada. */
   arcos: [-1.95, 1.95] as const,
-  vano: { w: 2.7, h: 3.2, flecha: 0.42 },
-  luz: { w: 2.38, h: 2.62, flecha: 0.34 },
+  /**
+   * Hueco en la piedra: solo su borde de arriba es curvo. Flecha y dintel salen de la fotografía, corregida la perspectiva: 0,115 y 0,178 anchos.
+   * En ella el hueco es más esbelto, de unos 1,6 anchos hasta el arranque del arco: aquí llega hasta donde deja la planta baja.
+   */
+  vano: { w: 2.7, h: 3.76, flecha: 0.31 },
+  /** Paso libre: un rectángulo, con el dintel recto. */
+  luz: { w: 2.54, h: 3.28 },
   /** Suelo de cada planta de viviendas. Menguan hacia arriba (3,40, 3,20 y 3,05 m): reparto estimado sobre la foto, no medido. */
   niveles: [4.58, 7.98, 11.18, 14.23] as const,
   /** Arranque del tejado. Con el alero queda a 17,8 m; el LiDAR da 18,2 en el cuerpo de la calle. */
@@ -146,7 +151,7 @@ export interface EstadoHora {
   elevacion: number;
   /** 0 = noche cerrada, 1 = pleno día. */
   dia: number;
-  /** Peso de la luz artificial de la tienda frente al sol: rótulos, neón y derrame, de 0 a 1. */
+  /** Peso de la luz artificial de la tienda frente al sol: rótulos, escaparate y derrame, de 0 a 1. */
   luces: number;
   /** Alumbrado público: arranca al ponerse el sol y llega al máximo en pleno crepúsculo. */
   farola: number;
@@ -244,31 +249,3 @@ export const momento = (h: number, d: DiaSolar) =>
 
 export type P2 = [number, number];
 
-/**
- * Contornos de una máscara por «marching squares», con el borde interpolado a subpíxel.
- * Ningún valor puede ser igual a `corte`; con alfa de 8 bits y 0,5 se cumple siempre.
- */
-export function calcar(alfa: (x: number, y: number) => number, w: number, h: number, corte = 0.5): P2[][] {
-  const sig = new Map<string, P2>(), clave = (p: P2) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`;
-  const cruce = (x0: number, y0: number, x1: number, y1: number): P2 => {
-    if (x0 > x1 || y0 > y1) return cruce(x1, y1, x0, y0); // mismo cálculo desde las dos celdas vecinas
-    const a = alfa(x0, y0), k = (corte - a) / (alfa(x1, y1) - a);
-    return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
-  };
-  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
-    const d = alfa(x, y) >= corte; // casi todas las celdas son lisas: se descartan sin reservar memoria
-    if (d === alfa(x + 1, y) >= corte && d === alfa(x + 1, y + 1) >= corte && d === alfa(x, y + 1) >= corte) continue;
-    const v = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as P2[], den = v.map(([a, b]) => alfa(a, b) >= corte);
-    // Se recorre la celda: se entra al relleno por una arista y se sale por la siguiente
-    const cortes = v.flatMap((a, i) => { const j = (i + 1) % 4; return den[i] === den[j] ? [] : [{ p: cruce(...a, ...v[j]), entra: !den[i] }]; });
-    for (let i = 0; i < cortes.length; i++) if (!cortes[i].entra) sig.set(clave(cortes[i].p), cortes[(i + cortes.length - 1) % cortes.length].p);
-  }
-  const lazos: P2[][] = [];
-  while (sig.size) {
-    let [k, p] = sig.entries().next().value as [string, P2];
-    const lazo: P2[] = [];
-    while (sig.delete(k)) { lazo.push(p); k = clave(p); p = sig.get(k)!; }
-    if (lazo.length > 8) lazos.push(lazo);
-  }
-  return lazos;
-}
