@@ -294,39 +294,50 @@ const RECETAS = {
   cepillado: { metros: [0.4, 0.4], lado: 512, glsl: /* glsl */ `
     float r = fbm(uv, vec2(6.0, 230.0), 3), m = fbm(uv, vec2(5.0), 4); h = r * 0.00007; col = vec3(0.62 + 0.2 * r); ru = 0.16 + 0.2 * r + 0.1 * m; me = 1.0;`,
   },
-  /** Felpa y algodón: columnas de punto en V con pelusa. */
-  punto: { metros: [0.045, 0.045], lado: 512, glsl: /* glsl */ `
-    vec2 p = uv * vec2(14.0, 18.0); float c = floor(p.x), lado = step(0.5, fract(p.x)); float x = fract(p.x) * 2.0 - lado;
-    float y = fract(p.y + (lado > 0.5 ? x : 1.0 - x) * 0.8); float lazo = sin(x * 3.14159) * pow(sin(y * 3.14159), 0.55);
-    float pelo = fbm(uv, vec2(60.0), 3); h = lazo * 0.0004 + pelo * 0.00024; col = vec3(0.7 + 0.3 * lazo) * (0.88 + 0.2 * pelo); ru = 0.88 + 0.1 * pelo;`,
+  /** Felpa y algodón: columnas de punto en V de 1,1 mm, algún hilo más grueso y pelusa suelta. `me` guarda la fibra clara. */
+  punto: { metros: [0.18, 0.18], lado: 2048, glsl: /* glsl */ `
+    vec2 p = uv * vec2(160.0, 190.0); float x = abs(fract(p.x) * 2.0 - 1.0), y = fract(p.y + x * 0.75);
+    float lazo = sin((0.12 + 0.76 * x) * 3.14159) * (0.45 + 0.55 * sin(y * 3.14159)), gordo = vn(uv * vec2(160.0, 5.0), vec2(160.0, 5.0));
+    vec2 rizo = uv + 0.012 * (vec2(fbm(uv, vec2(34.0), 2), fbm(uv + 0.31, vec2(34.0), 2)) - 0.5);
+    float pelo = fbm(rizo, vec2(230.0), 3), hebra = smoothstep(0.05, 0.0, abs(vn(rizo * vec2(120.0), vec2(120.0)) - 0.5)) * smoothstep(0.45, 0.7, vn(uv * 40.0, vec2(40.0)));
+    h = lazo * 0.00015 * (0.88 + 0.24 * gordo) + pelo * 0.00011 + hebra * 0.00003; ru = 0.82 + 0.12 * pelo; me = clamp(hebra * 0.45 + 0.3 * lazo * pelo, 0.0, 1.0);`,
   },
-  /** Sarga: cordoncillo en diagonal con la trama clara asomando y algún hilo más grueso. */
-  denim: { metros: [0.06, 0.06], lado: 512, glsl: /* glsl */ `
-    float d = fract((uv.x + uv.y) * 26.0), hilo = sin(d * 3.14159), grueso = vn(uv * vec2(60.0, 5.0), vec2(60.0, 5.0)), pelo = fbm(uv, vec2(90.0), 2);
-    float trama = smoothstep(0.3, 0.08, d) * step(0.5, fract(uv.x * 52.0));
-    h = hilo * 0.00036 + grueso * 0.0002 + pelo * 0.0001; col = vec3(0.6 + 0.26 * hilo) * (0.82 + 0.3 * grueso) + trama * 0.2; ru = 0.86 + 0.1 * pelo;`,
+  /** Sarga 3/1: hilos de medio milímetro; la trama cruda asoma en diagonal. `me` marca lo que no lleva índigo. */
+  denim: { metros: [0.08, 0.08], glsl: /* glsl */ `
+    vec2 n = vec2(152.0, 136.0), p = uv * n, i = floor(p), f = fract(p); float trama = step(mod(i.x + i.y, 4.0), 0.5);
+    float hebra = h21(vec2(i.x, 3.0)), gordo = vn(uv * vec2(152.0, 6.0), vec2(152.0, 6.0)), pelo = fbm(uv, vec2(150.0), 3);
+    float u = sin(f.x * 3.14159), t = sin(f.y * 3.14159), lomo = 0.5 + 0.5 * cos((mod(i.x + p.y, 4.0) - 2.0) * 1.5708);
+    h = mix(u * (0.7 + 0.5 * gordo) * 0.00016 + lomo * 0.00012, t * 0.00007, trama) + pelo * 0.00005;
+    col = vec3(mix(0.62 + 0.3 * u * lomo + 0.24 * (hebra - 0.5) + 0.24 * (gordo - 0.5), 0.9, trama) * (0.85 + 0.3 * pelo));
+    ru = 0.82 + 0.14 * pelo - 0.05 * lomo; me = clamp(trama * (0.5 + 0.5 * t) + 0.5 * smoothstep(0.55, 0.8, pelo) * u, 0.0, 1.0);`,
   },
   /** Tela arrugada a gran escala: quiebros largos y finos, sobre todo en diagonal. Se suma al tejido. */
   arrugas: { metros: [0.7, 0.7], glsl: /* glsl */ `
     vec2 w = vec2(fbm(uv, vec2(3.0), 4), fbm(uv + 0.41, vec2(3.0), 4)) - 0.5, q = uv + w * 0.34;
     float a = 1.0 - abs(2.0 * vn(vec2(q.x + q.y, q.y) * vec2(5.0, 6.0), vec2(5.0, 6.0)) - 1.0), b = 1.0 - abs(2.0 * vn(vec2(q.x, q.y - q.x) * vec2(7.0, 11.0) + 0.5, vec2(7.0, 11.0)) - 1.0);
     float c = 1.0 - abs(2.0 * vn((uv + w * 0.2) * vec2(17.0, 21.0), vec2(17.0, 21.0)) - 1.0);
-    h = 0.010 * a * a * a + 0.0065 * b * b * b * smoothstep(0.3, 0.6, fbm(uv + 0.7, vec2(4.0), 3)) + 0.0016 * c * c + 0.001 * fbm(uv, vec2(40.0), 3);`,
+    h = 0.010 * a * a * a + 0.0065 * b * b * b * smoothstep(0.3, 0.6, fbm(uv + 0.7, vec2(4.0), 3)) + 0.0016 * c * c + 0.001 * fbm(uv, vec2(40.0), 3);
+    // De paso, lo que la tela no repite: ru son manchas de tinte y lavado, y me motas de pelusa
+    ru = clamp((fbm(uv + 0.17, vec2(4.0), 6) - 0.5) * 1.9 + 0.5, 0.03, 1.0); vec3 mota = worley(uv, vec2(90.0)); me = smoothstep(0.3, 0.05, mota.x) * step(0.88, mota.z) * 0.45;`,
   },
   /** Borrego: rizos apretados de unos 6 mm. */
   borrego: { metros: [0.15, 0.15], lado: 512, glsl: /* glsl */ `
     vec2 q = uv + 0.012 * (vec2(fbm(uv, vec2(14.0), 2), fbm(uv + 0.4, vec2(14.0), 2)) - 0.5); vec3 w = worley(q, vec2(24.0)); float rizo = 1.0 - smoothstep(0.0, 0.75, w.x), pelo = fbm(uv, vec2(80.0), 3);
     h = rizo * 0.0034 + pelo * 0.0008; col = vec3(0.4 + 0.7 * rizo) * (0.75 + 0.4 * pelo); ru = 0.92;`,
   },
-  nailon: { metros: [0.05, 0.05], lado: 512, glsl: /* glsl */ `
-    vec2 p = uv * 34.0, i = floor(p), f = fract(p); float s = mod(i.x + i.y, 2.0);
-    float hilo = mix(sin(f.x * 3.14159), sin(f.y * 3.14159), s); vec2 rip = smoothstep(vec2(0.06), vec2(0.03), abs(fract(uv * 4.0) - 0.5));
-    h = hilo * 0.00009 + max(rip.x, rip.y) * 0.00012; col = vec3(0.86 + 0.14 * hilo); ru = 0.36 + 0.14 * (1.0 - hilo);`,
+  /** Tafetán sintético de hilo fino, con cuadrícula antidesgarro cada 8 mm y microarrugas de tela tersa. */
+  nailon: { metros: [0.1, 0.1], lado: 2048, glsl: /* glsl */ `
+    vec2 p = uv * 288.0, i = floor(p), f = fract(p); float s = mod(i.x + i.y, 2.0), hilo = mix(sin(f.x * 3.14159), sin(f.y * 3.14159), s);
+    vec2 rip = smoothstep(vec2(0.075), vec2(0.035), abs(fract(uv * 12.0) - 0.5)); vec2 w = uv + 0.05 * (vec2(fbm(uv, vec2(5.0), 3), fbm(uv + 0.37, vec2(5.0), 3)) - 0.5);
+    float a = 1.0 - abs(2.0 * vn(w * vec2(13.0, 6.0), vec2(13.0, 6.0)) - 1.0), b = 1.0 - abs(2.0 * vn((w + 0.3) * vec2(21.0, 27.0), vec2(21.0, 27.0)) - 1.0);
+    h = hilo * 0.000022 + max(rip.x, rip.y) * 0.00003 + a * a * a * 0.00022 + b * b * 0.00005; ru = 0.27 + 0.05 * (1.0 - hilo) + 0.05 * b; me = max(rip.x, rip.y);`,
   },
-  lona: { metros: [0.06, 0.06], lado: 512, glsl: /* glsl */ `
-    vec2 p = uv * 20.0, i = floor(p), f = fract(p); float s = mod(i.x + i.y, 2.0), g = fbm(uv, vec2(60.0), 3);
-    float hilo = mix(sin(f.x * 3.14159) * (0.7 + 0.3 * sin(f.y * 3.14159)), sin(f.y * 3.14159) * (0.7 + 0.3 * sin(f.x * 3.14159)), s);
-    h = hilo * 0.0004 + g * 0.00008; col = vec3(0.68 + 0.32 * hilo) * (0.9 + 0.15 * g); ru = 0.93;`,
+  /** Lona: tafetán de hilo grueso de 1,1 mm, con nudos y pasadas desiguales. */
+  lona: { metros: [0.08, 0.08], glsl: /* glsl */ `
+    vec2 p = uv * 72.0, i = floor(p), g = vec2(vn(uv * vec2(72.0, 7.0), vec2(72.0, 7.0)), vn(uv * vec2(7.0, 72.0), vec2(7.0, 72.0)));
+    vec2 f = fract(p); float s = mod(i.x + i.y, 2.0), pelo = fbm(uv, vec2(130.0), 3);
+    vec2 a = sin(f * 3.14159); float hilo = mix(a.x * (0.65 + 0.35 * a.y) * (0.6 + 0.7 * g.x), a.y * (0.65 + 0.35 * a.x) * (0.6 + 0.7 * g.y), s);
+    float nudo = smoothstep(0.72, 0.9, mix(g.x, g.y, s)); h = hilo * 0.0003 + nudo * 0.00012 + pelo * 0.00005; ru = 0.86 + 0.1 * pelo; me = clamp(nudo * 0.7 + 0.5 * smoothstep(0.6, 0.8, pelo), 0.0, 1.0);`,
   },
   /** Corte del terreno: pavimento, arena, relleno con cascotes, arcilla y roca. */
   estratos: { metros: [8, 5.6], glsl: /* glsl */ `
@@ -544,6 +555,6 @@ export function mascaraLogo() {
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
-export const texturaLogo = (color: string) => lienzo(1024, 192, (c, w, h) => pintarLogo(c, w / 2, h / 2, w * 0.94, color));
+export const texturaLogo = (color: string, ancho = 1024) => lienzo(ancho, ancho * 0.1875, (c, w, h) => pintarLogo(c, w / 2, h / 2, w * 0.94, color));
 
 export const RUIDO_GLSL = RUIDO;

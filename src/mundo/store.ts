@@ -4,7 +4,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
-import { canale, int, mecer, tela } from '../materials';
+import { int } from '../materials';
+import { cremallera, mecer, tela } from '../tejidos';
 import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
@@ -257,8 +258,8 @@ export function crearTienda(colisiones: Caja[]) {
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
-  const punto = canale(mecer(tela.punto({ vertexColors: true, sheen: 0.2 }), 0.12)), nailon = mecer(tela.nailon({ vertexColors: true, roughness: 0.7, clearcoat: 0.65, clearcoatRoughness: 0.24 }), 0.2);
-  for (const [t, { m, tono }] of relleno) raiz.add(instancias(COLGADA[t], t === 'pufferB' ? nailon : punto, m, tono), instancias(HERRAJE[t], int.cromo, m));
+  const punto = mecer(tela.punto({ vertexColors: true })), nailon = mecer(tela.nailon({ vertexColors: true }));
+  for (const [t, { m, tono }] of relleno) raiz.add(instancias(COLGADA[t], t === 'pufferB' ? nailon : punto, m, tono), instancias(HERRAJE[t], t === 'pufferB' ? cremallera : int.herraje, m));
   raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.cromo, perchas));
 
   /* ---- Colección con ficha ---- */

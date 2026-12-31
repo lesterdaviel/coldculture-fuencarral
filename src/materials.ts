@@ -209,7 +209,7 @@ for (const [k, m] of Object.entries(ext)) m.name = k;
  * del techo y vuelven rosa el rojo. Dentro de la tienda los tres valen 1 y no cambian nada.
  */
 export const techo = { value: new THREE.Vector3(1, 1, 1) };
-function bajoTecho(s: THREE.WebGLProgramParametersWithUniforms, luces: string = THREE.ShaderChunk.lights_fragment_begin) {
+export function bajoTecho(s: THREE.WebGLProgramParametersWithUniforms, luces: string = THREE.ShaderChunk.lights_fragment_begin) {
   s.uniforms.uTecho = techo;
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec3 uTecho;')
@@ -261,6 +261,8 @@ export const int = sinCalle({
   inox: fis({ ...metal('cepillado', 0.6), color: '#b4b9bf', metalness: 0.95, roughness: 0.9, anisotropy: 0.65, fog: false }), // el mapa deja la rugosidad real en torno a 0,25
   panel: std({ color: '#fafafa', roughness: 0.55, emissive: '#ffffff', emissiveIntensity: 0.1, side: THREE.DoubleSide, fog: false }),
   fundicion: fis({ color: '#f1efec', roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.14, fog: false }),
+  /** Cremalleras, ojales, botones y remaches: níquel satinado, para que no espejee como el mobiliario. */
+  herraje: std({ ...piel('cepillado', 0.6), color: '#9d9b97', roughness: 0.95, metalness: 1, fog: false }),
   negro: std({ ...piel('goma'), color: '#0d0d0e', roughness: 0.9, fog: false }),
   goma: std({ ...pbr('goma', 1.4), side: THREE.DoubleSide, fog: false }),
   carbono: fis({ ...pbr('carbono', 1.2), side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.25, fog: false }),
@@ -326,58 +328,3 @@ int.perfil.onBeforeCompile = (s, r) => {
 int.perfil.customProgramCacheKey = () => 'perfil';
 int.aceroOscuro.onBeforeCompile = int.perfil.onBeforeCompile;
 int.aceroOscuro.customProgramCacheKey = int.perfil.customProgramCacheKey;
-
-const tejido = (p: Fis) => { const m = fis(p); m.onBeforeCompile = (s) => bajoTecho(s); m.customProgramCacheKey = () => 'tejido'; return m; };
-/** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
-export const tela = {
-  punto: (p: Fis = {}) => tejido({ ...piel('punto', 0.9), sheen: 0.55, sheenRoughness: 0.55, sheenColor: '#ffffff', side: THREE.DoubleSide, fog: false, ...p }),
-  nailon: (p: Fis = {}) => tejido({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
-  denim: (p: Fis = {}) => tejido({ ...pbr('denim', 1.1), sheen: 0.12, sheenRoughness: 0.8, side: THREE.DoubleSide, fog: false, ...p }),
-  borrego: (p: Fis = {}) => tejido({ ...pbr('borrego', 1.3), sheen: 0.7, sheenRoughness: 0.75, side: THREE.DoubleSide, fog: false, ...p }),
-  lona: (p: Fis = {}) => tejido({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
-};
-/** Suma al relieve del tejido el de la tela arrugada, desplazado en cada prenda para que no se repita. */
-/** Las UV 1 de puños, cinturilla y cuello llegan desplazadas esta cantidad: ahí la tela es canalé. */
-export const CANALE = 50;
-export function canale(m: THREE.Material) {
-  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => {
-    antes(s, r);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCanal;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCanal = uv1;');
-    // Un cordón cada 4,5 mm; se apaga antes de que sea más fino que un píxel
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCanal;')
-      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-        float canal = vCanal.x * 222.0, hayCanal = step(${(CANALE / 2).toFixed(1)}, vCanal.y) * (1.0 - smoothstep(0.25, 0.7, fwidth(canal)));
-        diffuseColor.rgb *= 1.0 - 0.34 * hayCanal * (0.5 - 0.5 * cos(canal * 6.2832));`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3(0.55 * hayCanal * sin(canal * 6.2832), 0.0, 0.0));');
-  };
-  m.customProgramCacheKey = () => `${clave}canale`;
-  return m;
-}
-export function arrugar(s: THREE.WebGLProgramParametersWithUniforms, fuerza: number, desfase = '0.0') {
-  s.uniforms.tArrugas = { value: superficie('arrugas').normalMap };
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vArruga;')
-    .replace('#include <uv_vertex>', `#include <uv_vertex>\nvArruga = uv1 / 0.7 + ${desfase};`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vArruga;\nuniform sampler2D tArrugas;')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3((texture2D(tArrugas, vArruga).xy * 2.0 - 1.0) * ${fuerza.toFixed(2)}, 0.0));`);
-}
-/** Ropa colgada: el bajo se mece unos milímetros y cada percha lleva su compás. La percha está en el origen de la prenda. */
-export function mecer<T extends THREE.Material>(m: T, arruga = 0): T {
-  m.onBeforeCompile = (s) => {
-    bajoTecho(s);
-    s.uniforms.uBrisa = brisa;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBrisa;')
-      .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        float fase = instanceMatrix[3].x * 5.0 + instanceMatrix[3].z * 7.0;
-        transformed.z -= 0.014 * min(position.y, 0.0) * (sin(uBrisa * 0.8 + fase) + 0.4 * sin(uBrisa * 1.7 + fase * 2.0 + position.x * 4.0));`);
-    if (arruga) arrugar(s, arruga, 'instanceMatrix[3].x * 3.7');
-  };
-  m.customProgramCacheKey = () => `mecida${arruga}`;
-  return m;
-}
-// Las prendas llevan dos juegos de UV: el 0 proyecta el estampado y el 1 sigue el hilo del tejido
-for (const t of ['punto', 'nailon', 'lona', 'denim', 'borrego'] as const) {
-  const m = superficie(t);
-  m.normalMap.channel = m.roughnessMap.channel = 1;
-  if (t === 'denim' || t === 'borrego') m.map.channel = 1; // pedir el color de las demás obligaría a hornearlo
-}

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { arrugar, canale, int, tela } from '../materials';
+import { int } from '../materials';
+import { aplique, cremallera, tela, type Tinta } from '../tejidos';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { malla } from '../recursos';
 import { HERRAJE, SUELTA, lejanas } from './colgadas';
@@ -26,10 +27,27 @@ function pieza(g: THREE.BufferGeometry) {
     uv1[i * 2] = p.getX(i) + p.getZ(i) * 0.6; uv1[i * 2 + 1] = p.getY(i) + p.getZ(i) * 0.8;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+  if (!g.attributes.uv1) g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+  if (!g.attributes.costura) g.setAttribute('costura', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)), 4));
   return g;
 }
 const unir = (...gs: THREE.BufferGeometry[]) => mergeGeometries(gs.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+/** Cada gajo de la copa se corta al hilo: UV propias y, en `costura.y`, lo cerca que queda de la unión con el siguiente. */
+function gajos(copa: THREE.BufferGeometry) {
+  const g = copa.toNonIndexed(), p = g.attributes.position, n = p.count, uv1 = new Float32Array(n * 2), costura = new Float32Array(n * 4), paso = Math.PI / 3;
+  for (let t = 0; t < n; t += 3) {
+    let x = 0, z = 0;
+    for (let i = t; i < t + 3; i++) { x += p.getX(i); z += p.getZ(i); }
+    const centro = (Math.floor(Math.atan2(x, z) / paso) + 0.5) * paso;
+    for (let i = t; i < t + 3; i++) {
+      const r = Math.hypot(p.getX(i), p.getZ(i)); let a = Math.atan2(p.getX(i), p.getZ(i)) - centro;
+      a -= Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+      uv1.set([r * Math.sin(a), Math.atan2(r, p.getY(i)) * 0.105], i * 2);
+      costura.set([0, r < 1e-4 ? 1 : Math.max(0, 1 - ((paso / 2 - Math.abs(a)) * r) / 0.012), 0, 1], i * 4);
+    }
+  }
+  return g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2)).setAttribute('costura', new THREE.BufferAttribute(costura, 4));
+}
 function geometriaGorra() {
   const copa = new THREE.SphereGeometry(0.1, seg(72), seg(28), 0, Math.PI * 2, 0, Math.PI / 2);
   const c = copa.attributes.position;
@@ -42,17 +60,18 @@ function geometriaGorra() {
   const boton = new THREE.SphereGeometry(0.011, seg(14), seg(10)).translate(0, 0.113, 0);
   // Visera: media luna curvada hacia abajo por los lados, con pespuntes
   const visera = new THREE.CylinderGeometry(0.1, 0.1, 0.006, seg(64), seg(8));
-  const p = visera.attributes.position;
+  const p = visera.attributes.position, vueltas = new Float32Array(p.count * 4);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
+    vueltas[i * 4] = Math.hypot(x, z) / 0.1; // distancia al centro: por ahí corren los pespuntes
     p.setXYZ(i, x * 0.94, p.getY(i) + 0.008 - x * x * 2.4, z > 0 ? 0.03 + z * 1.62 : 0.03 + z * 0.2);
   }
-  visera.computeVertexNormals();
+  visera.setAttribute('costura', new THREE.BufferAttribute(vueltas, 4)).computeVertexNormals();
   const ojales = [0, 1, 2, 3, 4, 5].map((i) => {
     const a = (i + 0.5) * (Math.PI / 3);
     return pieza(new THREE.TorusGeometry(0.0045, 0.0016, seg(6), seg(14)).rotateX(-0.75).translate(0, 0.0735, 0.0685).rotateY(a).scale(0.93, 1.12, 1.1));
   });
-  return unir(pieza(copa), pieza(boton), pieza(visera), ...ojales);
+  return unir(pieza(gajos(copa)), pieza(boton), pieza(visera), ...ojales);
 }
 
 const coserGorra = (d: number) => { detalle = d; return geometriaGorra(); };
@@ -104,83 +123,104 @@ export function niveles(grupo: THREE.Object3D) {
 
 /* ---------- Estampados y bordados ---------- */
 
-/** Serigrafía proyectada en plano sobre el pecho (0,9 × 0,9 m), con tinta cuarteada. */
-function estampado({ color, tinta, grafico }: Producto) {
-  const logo = texturaLogo(tinta).image as HTMLCanvasElement;
-  const capa = document.createElement('canvas');
-  capa.width = capa.height = 1024;
-  const c = capa.getContext('2d')!, w = 1024;
-  c.strokeStyle = c.fillStyle = tinta;
-  c.save();
-  c.translate(w / 2, w * 0.4);
-  const pon = (ancho: number, y: number) => c.drawImage(logo, -ancho / 2, y, ancho, ancho * 0.1875);
-  if (grafico === 'cristal') {
-    c.lineWidth = 13; c.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      c.save(); c.rotate((i * Math.PI) / 3);
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -128);
-      for (const [y, l] of [[-50, 34], [-84, 30]]) { c.moveTo(-l, y - l * 0.7); c.lineTo(0, y); c.lineTo(l, y - l * 0.7); }
-      c.stroke(); c.restore();
-    }
-    pon(300, 150);
-  } else if (grafico === 'altavoz') {
-    for (const [r, g] of [[165, 16], [132, 5], [108, 5], [84, 5]]) { c.lineWidth = g; c.beginPath(); c.arc(0, 30, r, 0, 7); c.stroke(); }
-    c.beginPath(); c.arc(0, 30, 48, 0, 7); c.fill();
-  } else if (grafico === 'arcos') {
-    for (const x of [-78, 78]) {
-      c.beginPath(); c.moveTo(x - 62, 82); c.lineTo(x - 62, -52); c.quadraticCurveTo(x, -98, x + 62, -52); c.lineTo(x + 62, 82); c.fill();
-    }
-    pon(290, 100);
-  } else if (grafico === 'logo') pon(400, -20);
-  c.restore();
-  // Poros por los que asoma la tela
-  const r = azar(grafico.length * 31);
-  c.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 9000; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.6})`; c.fillRect(r() * w, r() * w, 1 + r() * 1.6, 1 + r() * 1.6); }
-  const t = lienzo(1024, 1024, (d) => { d.fillStyle = color; d.fillRect(0, 0, w, w); d.drawImage(capa, 0, 0); });
-  t.repeat.set(1 / 0.9, 1 / 0.9);
-  return t;
+/** Serigrafía del pecho (0,9 × 0,9 m): solo la máscara de tinta, con los poros por los que asoma la tela. */
+function estampado({ tinta, grafico }: Producto): Tinta {
+  const lado = matchMedia('(pointer: coarse)').matches ? 1024 : 2048, logo = texturaLogo('#ffffff', lado).image as HTMLCanvasElement;
+  const mascara = lienzo(lado, lado, (c) => {
+    c.fillStyle = '#000000'; c.fillRect(0, 0, lado, lado);
+    c.scale(lado / 1024, lado / 1024);
+    c.strokeStyle = c.fillStyle = '#ffffff';
+    c.save();
+    c.translate(512, 1024 * 0.4);
+    const pon = (ancho: number, y: number) => c.drawImage(logo, -ancho / 2, y, ancho, ancho * 0.1875);
+    if (grafico === 'cristal') {
+      c.lineWidth = 13; c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        c.save(); c.rotate((i * Math.PI) / 3);
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -128);
+        for (const [y, l] of [[-50, 34], [-84, 30]]) { c.moveTo(-l, y - l * 0.7); c.lineTo(0, y); c.lineTo(l, y - l * 0.7); }
+        c.stroke(); c.restore();
+      }
+      pon(300, 150);
+    } else if (grafico === 'altavoz') {
+      for (const [r, g] of [[165, 16], [132, 5], [108, 5], [84, 5]]) { c.lineWidth = g; c.beginPath(); c.arc(0, 30, r, 0, 7); c.stroke(); }
+      c.beginPath(); c.arc(0, 30, 48, 0, 7); c.fill();
+    } else if (grafico === 'arcos') {
+      for (const x of [-78, 78]) {
+        c.beginPath(); c.moveTo(x - 62, 82); c.lineTo(x - 62, -52); c.quadraticCurveTo(x, -98, x + 62, -52); c.lineTo(x + 62, 82); c.fill();
+      }
+      pon(290, 100);
+    } else if (grafico === 'logo') pon(400, -20);
+    c.restore();
+    const r = azar(grafico.length * 31);
+    for (let i = 0; i < 14000; i++) { const d = 0.4 + r() * 0.9; c.fillStyle = `rgba(0,0,0,${r() * 0.55})`; c.fillRect(r() * 1024, r() * 1024, d, d); }
+  });
+  return { mascara: unCanal(mascara), color: tinta };
 }
+/** Un dato, no un color: un solo canal y sin curva sRGB. Ocupa la cuarta parte. */
+const unCanal = (t: THREE.CanvasTexture) => Object.assign(t, { format: THREE.RedFormat, colorSpace: THREE.NoColorSpace });
 
-
-/** Dónde va el logotipo bordado de cada tipo: posición, giro y ancho en metros. */
-const BORDADO: Record<Tipo, { p: [number, number, number]; g: [number, number]; w: number }> = {
-  camiseta: { p: [0.17, -0.68, 0.06], g: [0, 0], w: 0.075 },
-  hoodie: { p: [0.318, -0.42, 0.1], g: [0, 0], w: 0.07 },
-  puffer: { p: [0.13, -0.225, 0.13], g: [0, 0], w: 0.1 },
-  gorra: { p: [0, 0.052, 0.1], g: [-0.35, 0], w: 0.1 },
+/** Logotipo aplicado de cada tipo: con qué se hace, posición, giro y ancho en metros. */
+const MARCA: Record<Tipo, { de: keyof typeof aplique; p: [number, number, number]; g: [number, number]; w: number }> = {
+  camiseta: { de: 'etiqueta', p: [0.17, -0.68, 0.06], g: [0, 0], w: 0.08 },
+  hoodie: { de: 'bordado', p: [0.318, -0.42, 0.1], g: [0, 0], w: 0.07 },
+  puffer: { de: 'caucho', p: [0.13, -0.225, 0.13], g: [0, 0], w: 0.1 },
+  gorra: { de: 'bordado', p: [0, 0.052, 0.1], g: [-0.35, 0], w: 0.1 },
 };
 
-/** Logotipo a punto de satén, proyectado sobre los pliegues reales de la prenda. */
-function bordar(o: THREE.Mesh, p: Producto) {
-  const { p: pos, g, w } = BORDADO[p.tipo];
-  const hilo = lienzo(1024, 192, (c, a, b) => {
-    c.drawImage(texturaLogo(p.tinta).image as HTMLCanvasElement, 0, 0);
-    c.globalCompositeOperation = 'source-atop';
-    c.lineWidth = 2;
-    for (let x = -b; x < a; x += 7) { c.strokeStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.moveTo(x, b); c.lineTo(x + 60, 0); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(x + 3, b); c.lineTo(x + 63, 0); c.stroke(); }
+/** Logotipo cosido, moldeado o tejido, proyectado sobre los pliegues reales de la prenda. */
+function marcar(o: THREE.Mesh, p: Producto) {
+  const { de, p: pos, g, w } = MARCA[p.tipo], W = 1024, H = 192;
+  const logo = (color: string) => texturaLogo(color).image as HTMLCanvasElement;
+  const hebras = (c: CanvasRenderingContext2D, paso: number, luz: string, sombra: string) => {
+    c.lineWidth = paso * 0.4;
+    for (let x = -H; x < W; x += paso) for (const [dx, t] of [[0, sombra], [paso * 0.5, luz]] as const) { c.strokeStyle = t; c.beginPath(); c.moveTo(x + dx, H); c.lineTo(x + dx + 60, 0); c.stroke(); }
+  };
+  const map = lienzo(W, H, (c) => {
+    if (de === 'etiqueta') {
+      c.fillStyle = p.color; c.fillRect(4, 8, W - 8, H - 16);
+      c.fillStyle = 'rgba(128,128,128,.16)'; c.fillRect(4, 8, W - 8, H - 16);
+      c.fillStyle = 'rgba(0,0,0,.1)'; for (let y = 8; y < H - 8; y += 5) c.fillRect(4, y, W - 8, 2);
+      c.drawImage(logo(p.tinta), 84, 18, W - 168, ((W - 168) * H) / W);
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 4; c.setLineDash([16, 10]);
+      for (const x of [26, W - 26]) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x, H - 14); c.stroke(); }
+      return;
+    }
+    // Sombra de contacto: lo que va encima de la tela tiene grueso
+    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 7; c.shadowOffsetY = 3; c.drawImage(logo(p.tinta), 0, 0);
+    c.shadowColor = 'transparent';
+    if (de === 'bordado') { c.globalCompositeOperation = 'source-atop'; hebras(c, 6, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.26)'); }
   });
+  const bumpMap = unCanal(lienzo(W, H, (c) => {
+    c.fillStyle = '#000000'; c.fillRect(0, 0, W, H);
+    if (de === 'etiqueta') { c.fillStyle = '#8c8c8c'; c.fillRect(4, 8, W - 8, H - 16); c.fillStyle = '#707070'; for (let y = 8; y < H - 8; y += 5) c.fillRect(4, y, W - 8, 2); c.drawImage(logo('#c0c0c0'), 84, 18, W - 168, ((W - 168) * H) / W); return; }
+    // Lomo redondo: el trazo multiplicado por su propio desenfoque (reducir y ampliar, que funciona en cualquier navegador)
+    const chico = document.createElement('canvas'); chico.width = W / 8; chico.height = H / 8;
+    chico.getContext('2d')!.drawImage(logo('#ffffff'), 0, 0, W / 8, H / 8);
+    c.drawImage(chico, 0, 0, W, H);
+    c.globalCompositeOperation = 'multiply';
+    const forma = document.createElement('canvas'); forma.width = W; forma.height = H;
+    const f = forma.getContext('2d')!; f.fillRect(0, 0, W, H); f.drawImage(logo('#ffffff'), 0, 0);
+    c.drawImage(forma, 0, 0);
+    if (de === 'bordado') { c.globalCompositeOperation = 'source-over'; hebras(c, 6, 'rgba(255,255,255,0)', 'rgba(0,0,0,.4)'); }
+  }));
   o.updateMatrixWorld();
-  // La tela manda: el hilo se apoya donde el pliegue haya quedado
+  // La tela manda: la marca se apoya donde el pliegue haya quedado
   const apoyo = new THREE.Raycaster(new THREE.Vector3(pos[0], pos[1], 1), new THREE.Vector3(0, 0, -1)).intersectObject(o, false)[0];
   const geo = new DecalGeometry(o, apoyo?.point ?? new THREE.Vector3(...pos), new THREE.Euler(g[0], g[1], 0), new THREE.Vector3(w, w * 0.1875, p.tipo === 'puffer' ? 0.1 : 0.05));
-  const d = malla(geo, new THREE.MeshStandardMaterial({
-    map: hilo, bumpMap: hilo, bumpScale: 2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.5, fog: false,
-  }));
+  const d = malla(geo, aplique[de]({ map, bumpMap }));
   d.castShadow = false;
   o.add(d);
 }
 
 /** La geometría sale simulada de Blender con el origen en el cuello; los herrajes van en su propio metal. */
 export function crearPrenda(p: Producto) {
-  const mat = p.tipo === 'puffer' ? tela.nailon({ color: p.color, vertexColors: true, roughness: 0.7, clearcoat: 0.65, clearcoatRoughness: 0.24 })
+  const mat = p.tipo === 'puffer' ? tela.nailon({ color: p.color, vertexColors: true })
     : p.tipo === 'gorra' ? tela.lona({ color: p.color })
-      : tela.punto({ map: estampado(p), vertexColors: true, sheen: 0.2 });
-  if (p.tipo === 'puffer') { const base = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { base(s, r); arrugar(s, 0.36); }; mat.customProgramCacheKey = () => 'plumas'; }
-  if (p.tipo === 'camiseta' || p.tipo === 'hoodie') canale(mat);
+      : tela.punto({ color: p.color, vertexColors: true }, estampado(p));
   const o = malla(p.tipo === 'gorra' ? GORRA : SUELTA[p.tipo], mat);
-  if (p.tipo !== 'gorra') o.add(malla(HERRAJE[p.tipo], int.cromo));
+  if (p.tipo !== 'gorra') o.add(malla(HERRAJE[p.tipo], p.tipo === 'puffer' ? cremallera : int.herraje));
   o.name = p.id;
-  bordar(o, p);
+  marcar(o, p);
   return o;
 }
