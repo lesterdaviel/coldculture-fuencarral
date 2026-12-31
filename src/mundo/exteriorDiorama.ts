@@ -557,7 +557,7 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
     // Reborde que sigue el perímetro y, 5 cm más adentro, panel y jambas en una sola chapa plegada: arriba curva, el dintel recto
     raiz.add(malla(extruir(entre(cx, metido(0.004), metido(0.052)), 0.13, 0.009, 0.009), ext.rojo, 0, 0, -0.1));
     raiz.add(malla(extruir(entre(cx, metido(0.035), luz), 0.4, 0.007, 0.007), ext.rojo, 0, 0, -0.42));
-    // Cargadero: el segundo escalón oscuro que se ve bajo el dintel, con la guía de la puerta
+    // Cargadero: el segundo escalón oscuro que se ve bajo el dintel, con su ranura
     raiz.add(caja(luz.w - 0.004, 0.13, 0.15, ext.rojo, cx, luz.h - 0.13, -0.345), caja(luz.w - 0.05, 0.004, 0.03, ext.cable, cx, luz.h - 0.133, -0.33));
     // Juntas de la chapa: encuentro del panel con las jambas y pliegue a media mocheta
     for (const l of [-1, 1]) {
@@ -592,7 +592,7 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
   focos.castShadow = false;
   raiz.add(focos, instancias(new THREE.TorusGeometry(0.038, 0.007, 8, 24).rotateX(PI2), int.acero, [-0.75, 0, 0.75].map((x) => matriz(izq + x, alto - 0.002, -0.66))));
 
-  /* ---- Entrada: umbral de piedra, felpudo y dos hojas de vidrio plegadas contra las jambas ---- */
+  /* ---- Entrada: umbral de piedra, felpudo y antenas antihurto ---- */
   raiz.add(caja(vano.w - 0.012, 0.035, 0.24, ext.sillar, der, -0.012, -0.06));
   const felpudo = envejecer(new THREE.MeshStandardMaterial({
     roughness: 0.96, envMapIntensity: 0.6,
@@ -604,18 +604,24 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
     }),
   }), 'liso');
   raiz.add(malla(new THREE.PlaneGeometry(luz.w - 0.03, 0.755).rotateX(-PI2), felpudo, der, 0.021, -0.56));
-  const marcoPuerta = new Barras();
+  // Antenas antihurto: una placa de metacrilato por lado, de canto a la calle, sobre un zócalo de acero atornillado al suelo
+  const { x: ax, z: az, ancho, alto: altura, grosor } = MEDIDAS.antena, r = 0.03, a = ancho / 2 - 0.002, b = altura - 0.002;
+  const silueta = new THREE.Shape().moveTo(-a, 0.02).lineTo(a, 0.02).lineTo(a, b - r).absarc(a - r, b - r, r, 0, PI2, false).lineTo(-a + r, b).absarc(-a + r, b - r, r, PI2, Math.PI, false);
+  const placaAntena = new THREE.ExtrudeGeometry(silueta, { depth: grosor - 0.004, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, 0.002 - grosor / 2).rotateY(PI2);
+  // La cara solo suma reflejo y apenas resta fondo; el canto pulido recoge la luz y es lo que dibuja la placa
+  const metacrilato = [
+    new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: 0.03, ior: 1.49, envMapIntensity: 1.6, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fog: false }),
+    new THREE.MeshPhysicalMaterial({ color: '#a9bab6', roughness: 0.06, ior: 1.49, envMapIntensity: 1.6, transparent: true, opacity: 0.5, depthWrite: false, fog: false }),
+  ];
+  const led = new THREE.MeshBasicMaterial({ color: '#4fe08a', fog: false }), tornillos: THREE.Matrix4[] = [];
   for (const lado of [-1, 1]) {
-    const px = der + lado * (j - 0.05), hx = px - lado * 0.05, hz = -1.4, y1 = alto - 0.04;
-    const hoja = malla(new THREE.PlaneGeometry(0.98, y1 - 0.06), ext.vidrio, (px + hx) / 2, (y1 + 0.06) / 2, (-0.42 + hz) / 2);
-    hoja.rotation.y = Math.atan2(-(hz + 0.42), hx - px);
-    lunas.push(hoja);
-    for (const y of [0.06, y1]) marcoPuerta.barra([px, y, -0.42], [hx, y, hz], 0.035, 0.06);
-    marcoPuerta.barra([px, 0.06, -0.42], [px, y1, -0.42], 0.035).barra([hx, 0.06, hz], [hx, y1, hz], 0.035);
-    marcoPuerta.barra([hx - lado * 0.05, 0.8, hz + 0.12], [hx - lado * 0.05, 1.5, hz + 0.12], 0.025);
+    const x = der + lado * ax;
+    lunas.push(malla(placaAntena, metacrilato, x, 0, az), malla(new THREE.BoxGeometry(grosor * 0.6, 0.007, 0.035), led, x, altura - 0.002, az));
+    raiz.add(caja(0.1, 0.01, ancho + 0.06, int.acero, x, 0, az), caja(grosor + 0.024, 0.1, ancho + 0.008, int.acero, x, 0.01, az));
+    for (const dx of [-0.035, 0.035]) for (const dz of [-1, 1]) tornillos.push(matriz(x + dx, 0.012, az + dz * (ancho / 2 - 0.03)));
   }
+  raiz.add(instancias(new THREE.CylinderGeometry(0.007, 0.008, 0.005, 6), int.acero, tornillos));
   for (const l of lunas) { l.castShadow = false; raiz.add(l); }
-  raiz.add(marcoPuerta.crear(int.rojo));
 
   const calle = placa(['CALLE DE', 'FUENCARRAL'], 0.62, 0.4);
   calle.position.set(-3.7, 3.35, 0.05);

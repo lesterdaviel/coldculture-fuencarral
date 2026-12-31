@@ -13,6 +13,8 @@ export const MEDIDAS = {
   vano: { w: 2.7, h: 3.76, flecha: 0.31 },
   /** Paso libre: un rectángulo, con el dintel recto. */
   luz: { w: 2.54, h: 3.28 },
+  /** Antenas antihurto de la entrada, una por lado: `x` desde el eje del hueco y `z` de su centro. Tamaño estimado sobre la foto, no medido. */
+  antena: { x: 1.12, z: -1.18, ancho: 0.4, alto: 1.55, grosor: 0.016 },
   /** Suelo de cada planta de viviendas. Menguan hacia arriba (3,40, 3,20 y 3,05 m): reparto estimado sobre la foto, no medido. */
   niveles: [4.58, 7.98, 11.18, 14.23] as const,
   /** Arranque del tejado. Con el alero queda a 17,8 m; el LiDAR da 18,2 en el cuerpo de la calle. */
