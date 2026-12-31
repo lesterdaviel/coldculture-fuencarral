@@ -107,22 +107,24 @@ const MOJADO = /* glsl */ `
   diffuseColor.rgb *= mix(1.0, 0.58, arriba * (0.6 + 0.4 * g));
   roughnessFactor = mix(roughnessFactor * 0.8, 0.045, g * arriba); gCharco = g * arriba * 0.94;`;
 
-/** Los sillares guardan sombra y mugre contra el marco de cada arco. */
+/** Los sillares guardan sombra y mugre contra cada marco, y cada placa trae su tono de la cantera. */
 const SILLAR = fachada(1, /* glsl */ `
   vec2 h = vec2(abs(abs(vMundo.x) - ${MEDIDAS.arcos[1]}), vMundo.y);
   float borde = h.y < ${MEDIDAS.vano.h.toFixed(2)} ? h.x - ${(MEDIDAS.vano.w / 2).toFixed(2)} : h.y - ${MEDIDAS.vano.h.toFixed(2)} - ${MEDIDAS.vano.flecha} * (1.0 - pow(h.x / ${(MEDIDAS.vano.w / 2).toFixed(2)}, 2.0));
   diffuseColor.rgb *= 1.0 - 0.45 * exp(-max(borde, 0.0) * 16.0);
-  float junta = smoothstep(0.004, -0.004, vMundo.z);                             // mortero al fondo de la llaga
+  vec2 cual = vec2(step(-1.95, vMundo.x) + step(1.95, vMundo.x), floor((vMundo.y - 0.66) / 0.9));
+  diffuseColor.rgb *= 0.93 + 0.14 * fract(sin(dot(cual, vec2(12.99, 78.23))) * 43758.5);
+  float junta = smoothstep(-0.006, -0.0045, vMundo.z) * smoothstep(-0.0035, -0.0045, vMundo.z);                             // mortero al fondo de la llaga
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.12, 0.105), junta * 0.7);
   roughnessFactor = mix(roughnessFactor, 0.95, junta);`);
 
-/** Laca de coche en la calle: aguas en el barniz, huellas, polvo en la parte baja y algún goteo. */
+/** Chapa lacada en la calle: aguas en el barniz, huellas, polvo en la parte baja y algún goteo. */
 const LACA = /* glsl */ `
   vec2 q = vec2(vMundo.x + vMundo.z, vMundo.y);
   float velo = smoothstep(0.48, 0.72, fbm(q * 0.23, vec2(64.0), 5));
   float gota = smoothstep(0.58, 0.72, fbm(vec2(q.x * 0.6, q.y * 0.035), vec2(64.0), 4));
   float polvo = smoothstep(0.7, 0.0, vMundo.y);
-  gVelo = 0.05 * velo + 0.03 * gota + 0.18 * polvo;
+  gVelo = 0.09 * velo + 0.04 * gota + 0.2 * polvo;
   roughnessFactor = clamp(roughnessFactor + 0.08 * velo + 0.3 * polvo, 0.0, 1.0);
   diffuseColor.rgb *= 1.0 - 0.04 * gota; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.13, 0.11), polvo * 0.16);`;
 
@@ -153,8 +155,8 @@ export const ext = {
   hormigon: envejecer(std(pbr('hormigon')), 'liso'),
   piedra: envejecer(std({ ...piel('sillar', 1.4), flatShading: true }), 'liso'),
   rojo: envejecer(fis({
-    ...piel('resina', 0.5), color: '#c0130c', roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05,
-    clearcoatNormalMap: superficie('resina').normalMap, clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
+    ...piel('resina', 0.35), color: '#de120c', roughness: 0.9, metalness: 0.04, clearcoat: 0.5, clearcoatRoughness: 0.24,
+    clearcoatNormalMap: superficie('resina').normalMap, clearcoatNormalScale: new THREE.Vector2(0.2, 0.2),
   }), 'laca', LACA),
   /**
    * Luna de escaparate: sin `transmission`, que obligaría a dibujar la escena dos veces.

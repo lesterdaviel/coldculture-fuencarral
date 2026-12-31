@@ -5,9 +5,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MEDIDAS } from '../logica';
 import { PALETA, envejecer, ext, int } from '../materials';
-import { azar, lienzo } from '../proceduralTextures';
+import { azar, lienzo, pintarLogo } from '../proceduralTextures';
 import { Barras, alisar, alisarBisel, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
-import { ejeRotulo, geometriaRotulo } from './rotulo';
+import { geometriaRotulo } from './rotulo';
 import { pano } from './ventanas';
 
 const { ancho: W, bajo: BAJO, fondo: FONDO, fondoAlto: ALTO_Z, vano, luz, niveles: NIVELES, cornisa: CORNISA } = MEDIDAS;
@@ -17,22 +17,38 @@ const MURO = 0.34;            // grueso del muro de ladrillo: lo que se retranqu
 export const P = 5.4;
 const HONDO = 4.4;            // corte del terreno bajo la maqueta
 const PI2 = Math.PI / 2;
+/** Largo del rótulo: el 85 % del ancho del hueco, como en la foto. */
+const ROTULO = 2.3;
+/** Altura de las juntas horizontales del granito. */
+const HILADAS = [0.66, 1.56, 2.46, 3.36, BAJO];
 
-type Arco = { w: number; h: number; flecha: number };
+type Hueco = { w: number; h: number; flecha?: number };
 
-/** Traza un arco rebajado de izquierda a derecha (o al revés) dentro del contorno. */
-function arco(s: THREE.Path, cx: number, a: Arco, inverso = false) {
-  const d = inverso ? -1 : 1;
-  s.lineTo(cx - (d * a.w) / 2, 0);
-  s.lineTo(cx - (d * a.w) / 2, a.h);
-  s.quadraticCurveTo(cx, a.h + a.flecha * 2, cx + (d * a.w) / 2, a.h);
-  s.lineTo(cx + (d * a.w) / 2, 0);
+/** Traza el hueco de izquierda a derecha, o al revés, dentro del contorno. Sin flecha, el dintel es recto. */
+function trazar(s: THREE.Path, cx: number, { w, h, flecha = 0 }: Hueco, inverso = false) {
+  const m = (inverso ? -w : w) / 2;
+  s.lineTo(cx - m, 0); s.lineTo(cx - m, h);
+  if (flecha) s.quadraticCurveTo(cx, h + flecha * 2, cx + m, h); else s.lineTo(cx + m, h);
+  s.lineTo(cx + m, 0);
+}
+/** El contorno del hueco de la piedra, metido `d` metros hacia dentro por igual. */
+const metido = (d: number): Hueco => {
+  const t = (4 * vano.flecha) / vano.w, baja = d * (Math.hypot(1, t) - t);
+  return { w: vano.w - 2 * d, h: vano.h - baja, flecha: vano.flecha - d + baja };
+};
+/** Pieza entre dos contornos, abierta por abajo. */
+function entre(cx: number, fuera: Hueco, dentro: Hueco) {
+  const s = new THREE.Shape();
+  s.moveTo(cx - fuera.w / 2, 0);
+  trazar(s, cx, fuera); trazar(s, cx, dentro, true);
+  s.closePath();
+  return s;
 }
 
-function muroConArcos(alto: number, medio: number, a: Arco) {
+function muroConHuecos(alto: number, medio: number, a: Hueco) {
   const s = new THREE.Shape();
   s.moveTo(-medio, 0);
-  for (const cx of MEDIDAS.arcos) arco(s, cx, a);
+  for (const cx of MEDIDAS.arcos) trazar(s, cx, a);
   s.lineTo(medio, 0); s.lineTo(medio, alto); s.lineTo(-medio, alto);
   s.closePath();
   return s;
@@ -151,7 +167,7 @@ function instalaciones(raiz: THREE.Group) {
   cables.linea([[0.4, 4.6, -10.7], [0.62, 4.36, -11], [0.62, 4.36, -13.4], [0.42, 4.6, -13.6]], 0.035);
   for (const dy of [0, 0.045]) {
     const pts: P3[] = [];
-    for (let i = 0; i <= 24; i++) pts.push([-3.66 + (i * (X + 3.66)) / 24, 4.1 + dy - 0.025 * Math.sin((i / 24) * Math.PI * 4) ** 2, 0.068]);
+    for (let i = 0; i <= 24; i++) pts.push([-3.66 + (i * (X + 3.66)) / 24, 4.14 + dy - 0.025 * Math.sin((i / 24) * Math.PI * 4) ** 2, 0.068]);
     cables.linea(pts, 0.014);
   }
   // Acometida: caja de registro y tubo que sube junto a la bajante hasta la tercera planta
@@ -317,55 +333,26 @@ function subsuelo(raiz: THREE.Group) {
 
 /* ---------- Sillería ---------- */
 
-/** Bloques de granito uno a uno: hiladas que mueren contra las dovelas de cada arco. */
+/** Placas de granito de gran formato, a haz y con la junta casi cerrada. No hay dovelas: las de arriba se recortan contra el marco. */
 function silleria(raiz: THREE.Group) {
-  const r = azar(41), hueco = 0.007, ancho = 0.42, m = vano.w / 2;
-  const intrados = (u: number) => new THREE.Vector2(-m + vano.w * u, vano.h + 4 * vano.flecha * u * (1 - u));
-  const fuera = (u: number, d: number) => {
-    const n = new THREE.Vector2(-4 * vano.flecha * (1 - 2 * u), vano.w).normalize();
-    return intrados(u).addScaledVector(n, d);
-  };
-  const bloque = (pts: THREE.Vector2[], cx: number, salida = 0) => {
-    const g = uvCaja(alisar(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.05 + salida, bevelSize: 0.012, bevelOffset: -0.012, bevelThickness: 0.014, bevelSegments: 2 })));
-    const uv = g.attributes.uv, du = r() * 2.4, dv = r() * 2.1; // cada piedra sale de otra parte de la cantera
+  const r = azar(41), junta = 0.003, m = vano.w / 2, [izq, der] = MEDIDAS.arcos;
+  /** Semiancho que ocupa el hueco a cada altura. */
+  const ocupa = (y: number) => (y <= vano.h ? m : m * Math.sqrt(Math.max(0, 1 - (y - vano.h) / vano.flecha))) + (y < vano.h + vano.flecha ? 0.002 : 0);
+  const placa = (a: (y: number) => number, b: (y: number) => number, y0: number, y1: number) => {
+    // Los bordes rectos no necesitan puntos intermedios; los que siguen la curva, sí
+    const ys = y1 <= vano.h ? [y0, y1] : [y0, ...Array.from({ length: 33 }, (_, i) => Math.max(y0, vano.h) + (Math.min(y1, vano.h + vano.flecha) - Math.max(y0, vano.h)) * Math.sin((i / 32) * PI2)), y1];
+    const pts = [...ys.map((y) => new THREE.Vector2(b(y) - junta, y)), ...ys.map((y) => new THREE.Vector2(a(y) + junta, y)).reverse()].filter((p, i, l) => !i || p.distanceTo(l[i - 1]) > 1e-4);
+    const g = uvCaja(alisar(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.05, bevelSize: 0.003, bevelOffset: -0.003, bevelThickness: 0.004, bevelSegments: 1 })));
+    const uv = g.attributes.uv, du = r() * 2.4, dv = r() * 2.1; // cada placa sale de otra parte de la cantera
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
-    raiz.add(malla(g, ext.sillar, cx, 0, -0.045 + (r() - 0.5) * 0.007));
+    raiz.add(malla(g, ext.sillar, 0, 0, -0.052 + (r() - 0.5) * 0.002));
   };
-  // Dovelas, con la clave más alta y en resalte
-  for (const cx of MEDIDAS.arcos) for (let i = 0; i < 11; i++) {
-    const clave = i === 5, d = clave ? ancho + 0.1 : ancho, k = hueco / vano.w, a = i / 11 + k, b = (i + 1) / 11 - k;
-    bloque([fuera(a, 0.004), fuera((a + b) / 2, 0.004), fuera(b, 0.004), fuera(b, d), fuera((a + b) / 2, d), fuera(a, d)], cx, clave ? 0.035 : 0);
-  }
-  // Semiancho ocupado por el arco a cada altura
-  const curva = Array.from({ length: 41 }, (_, i) => fuera(1 - i / 80, ancho + 0.012));
-  const libre = (y: number) => {
-    if (y <= vano.h) return m + 0.012;
-    if (y <= curva[0].y) return m + ((curva[0].x - m) * (y - vano.h)) / (curva[0].y - vano.h) + 0.012;
-    const i = curva.findIndex((p) => p.y >= y);
-    if (i < 1) return 0;
-    return curva[i - 1].x + ((curva[i].x - curva[i - 1].x) * (y - curva[i - 1].y)) / (curva[i].y - curva[i - 1].y);
-  };
-  const H = 0.46, [izq, der] = MEDIDAS.arcos;
-  for (let f = 0; f < 8; f++) {
-    const y0 = 0.52 + f * H + hueco, y1 = 0.52 + (f + 1) * H - hueco;
-    // Cada paño va de un borde a otro; el borde puede ser una esquina recta o la curva de un arco
-    const borde = (cx: number, s: number) => (y: number) => cx + s * libre(y);
-    const recto = (x: number) => () => x;
-    const panos: [(y: number) => number, (y: number) => number][] = [[recto(-X), borde(izq, -1)], [borde(izq, 1), borde(der, -1)], [borde(der, 1), recto(X)]];
-    for (const [a, b] of panos) {
-      const x0 = Math.min(a(y0), a(y1)), x1 = Math.max(b(y0), b(y1)), n = Math.max(1, Math.round((x1 - x0) / 0.62)), cortes: number[] = [];
-      for (let i = 1; i < n + (f % 2); i++) {
-        const c = x0 + ((x1 - x0) * (i - (f % 2) * 0.5)) / n;
-        if (c > Math.max(a(y0), a(y1)) + 0.16 && c < Math.min(b(y0), b(y1)) - 0.16) cortes.push(c);
-      }
-      const lim = [a, ...cortes.map(recto), b];
-      for (let i = 0; i < lim.length - 1; i++) {
-        const lado = (g: (y: number) => number, s: number) => Array.from({ length: 7 }, (_, q) => { const y = y0 + ((y1 - y0) * q) / 6; return new THREE.Vector2(g(y) + s * hueco, y); });
-        const i0 = lado(lim[i], 1), d0 = lado(lim[i + 1], -1);
-        const rec = (l: THREE.Vector2[]) => (l.every((p) => Math.abs(p.x - l[0].x) < 1e-6) ? [l[0], l[6]] : l);
-        if (Math.min(...d0.map((p, q) => p.x - i0[q].x)) > 0.03) bloque([...rec(i0), ...rec(d0).reverse()].reverse(), 0);
-      }
-    }
+  // Hiladas de un cuarto de la altura del hueco, como en la foto; en cada machón, una sola placa de lado a lado
+  for (let f = 0, y0 = 0; f < HILADAS.length; y0 = HILADAS[f++]) {
+    const y1 = HILADAS[f], panos: [(y: number) => number, (y: number) => number][] = [
+      [() => -X, (y) => izq - ocupa(y)], [(y) => izq + ocupa(y), (y) => der - ocupa(y)], [(y) => der + ocupa(y), () => X],
+    ];
+    for (const [a, b] of panos) placa(a, b, y0 + junta, y1 - junta);
   }
 }
 
@@ -528,13 +515,13 @@ function cornisa(raiz: THREE.Group) {
 export type Solido = (x0: number, x1: number, z0: number, z1: number, alto: number, opaca?: boolean) => void;
 
 export function crearEdificio(raiz: THREE.Group, solido: Solido) {
-  /* ---- Planta baja: granito y dos arcos ---- */
-  raiz.add(malla(extruir(muroConArcos(BAJO, X, vano), 0.36, 0.02), ext.granito, 0, 0, -0.42));
+  /* ---- Planta baja: granito y dos huecos ---- */
+  raiz.add(malla(extruir(muroConHuecos(BAJO, X, vano), 0.36, 0.02), ext.granito, 0, 0, -0.42));
   silleria(raiz);
   // Mortero a 2 cm del haz: sin él, las juntas eran ranuras negras
-  raiz.add(malla(new THREE.ShapeGeometry(muroConArcos(BAJO, X, vano), 24), ext.sillar, 0, 0, -0.005));
+  raiz.add(malla(new THREE.ShapeGeometry(muroConHuecos(BAJO, X, vano), 24), ext.sillar, 0, 0, -0.005));
   // Trasdós de la fachada, visto desde dentro
-  const trasdos = malla(extruir(muroConArcos(3.95, X - 0.32, vano), 0.03), int.rojo, 0, 0, -0.45);
+  const trasdos = malla(extruir(muroConHuecos(3.95, X - 0.32, luz), 0.03), int.rojo, 0, 0, -0.45);
   trasdos.castShadow = false;
   raiz.add(trasdos);
   const [izq, der] = MEDIDAS.arcos;
@@ -543,65 +530,74 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
   solido(izq + j, der - j, -0.45, 0, 9);
   solido(der + j, X, -0.45, 0, 9);
   solido(izq - j, izq + j, -0.4, 0.05, 9, false); // luna del escaparate
-  // Zócalo de granito en resalte
-  for (const [a, b] of [[-X, izq - vano.w / 2], [izq + vano.w / 2, der - vano.w / 2], [der + vano.w / 2, X]])
-    raiz.add(malla(new RoundedBoxGeometry(b - a - 0.02, 0.52, 0.1, 2, 0.02), ext.bordillo, (a + b) / 2, 0.25, 0.04));
 
-  /* ---- Carpintería roja, lunas y rótulos ---- */
-  // Metacrilato opal: lo modela la luz de la calle y, encendido, brilla por debajo del umbral del halo. El canto, más apagado, dibuja la letra
-  const rotulos = envejecer(new THREE.MeshStandardMaterial({ color: '#dedad3', roughness: 0.35, emissive: '#fffaf4' }), 'liso');
-  const tiraMat = new THREE.MeshBasicMaterial({ color: '#fff' });
-  const cantos = envejecer(new THREE.MeshStandardMaterial({ color: '#bdb6ad', roughness: 0.4, emissive: '#ffd9cc' }), 'liso');
-  const letras = geometriaRotulo(2.44, 0.05);
-  const haloMat = new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    map: lienzo(128, 128, (c, w, h) => {
-      const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      g.addColorStop(0, 'rgba(255,70,48,.5)'); g.addColorStop(0.35, 'rgba(230,36,24,.2)'); g.addColorStop(1, 'rgba(230,40,30,0)');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-    }),
+  /* ---- Marcos de chapa lacada y rótulos ---- */
+  // Metacrilato blanco: de día solo lo modela la luz de la calle; encendido, brilla por debajo del umbral del halo. El canto, más apagado, dibuja la letra
+  const rotulos = envejecer(new THREE.MeshStandardMaterial({ color: '#e4e2de', roughness: 0.42, emissive: '#fffaf4' }), 'liso');
+  const cantos = envejecer(new THREE.MeshStandardMaterial({ color: '#b9b4ae', roughness: 0.5, emissive: '#ffe9e0' }), 'liso');
+  const letras = geometriaRotulo(ROTULO, 0.04), PANEL = -0.012, base = luz.h + ROTULO * 0.079;
+  // Sombra de contacto de las letras sobre la chapa: la que da el cielo, que no sale en el mapa de sombras del sol
+  const apoyo = new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color: '#1c0202',
+    map: lienzo(1024, 160, (c, w, h) => { c.filter = 'blur(9px)'; pintarLogo(c, w / 2, h / 2, w * 0.92, '#fff'); pintarLogo(c, w / 2, h / 2, w * 0.92, '#fff'); }),
   });
   for (const cx of MEDIDAS.arcos) {
-    const s = new THREE.Shape();
-    s.moveTo(cx - vano.w / 2 + 0.02, 0);
-    arco(s, cx, { ...vano, w: vano.w - 0.04 });
-    arco(s, cx, luz, true);
-    s.closePath();
-    raiz.add(malla(extruir(s, 0.44, 0.045, 0.02), ext.rojo, 0, 0, -0.38));
-    raiz.add(malla(letras, [rotulos, cantos], cx, 0, 0.125));
-    for (const l of [-0.62, 0.23, 0.69]) // separadores que despegan las letras del marco, detrás de tres palos
-      raiz.add(malla(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8).rotateX(PI2), ext.rojo, cx + l, ejeRotulo(l) - 0.05, 0.1));
-    // Tira led en el intradós: perfila el arco por dentro. Solo la curva: en las jambas queda dentro del marco y su esquina asomaba como un pico blanco
-    const tira = new THREE.Path();
-    tira.moveTo(cx - luz.w / 2 + 0.012, luz.h);
-    tira.quadraticCurveTo(cx, luz.h + luz.flecha * 2 - 0.024, cx + luz.w / 2 - 0.012, luz.h);
-    const led = malla(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tira.getSpacedPoints(70).map((p) => new THREE.Vector3(p.x, p.y, -0.2))), 90, 0.011, 6), tiraMat);
-    led.castShadow = led.receiveShadow = false;
-    raiz.add(led);
-    // Neblina roja: tres láminas a distinta distancia dan volumen al resplandor
-    for (const [z, k] of [[0.14, 1], [0.5, 1.35], [0.95, 1.7]]) {
-      const halo = malla(new THREE.PlaneGeometry(3.6 * k, 2 * k), haloMat, cx, 3.1 - z * 0.35, z);
-      halo.castShadow = halo.receiveShadow = false;
-      halo.renderOrder = 5;
-      raiz.add(halo);
+    // Reborde que sigue el perímetro y, 5 cm más adentro, panel y jambas en una sola chapa plegada: arriba curva, el dintel recto
+    raiz.add(malla(extruir(entre(cx, metido(0.004), metido(0.052)), 0.13, 0.009, 0.009), ext.rojo, 0, 0, -0.1));
+    raiz.add(malla(extruir(entre(cx, metido(0.035), luz), 0.4, 0.007, 0.007), ext.rojo, 0, 0, -0.42));
+    // Cargadero: el segundo escalón oscuro que se ve bajo el dintel, con la guía de la puerta
+    raiz.add(caja(luz.w - 0.004, 0.13, 0.15, ext.rojo, cx, luz.h - 0.13, -0.345), caja(luz.w - 0.05, 0.004, 0.03, ext.cable, cx, luz.h - 0.133, -0.33));
+    // Juntas de la chapa: encuentro del panel con las jambas y pliegue a media mocheta
+    for (const l of [-1, 1]) {
+      raiz.add(caja(0.026, 0.003, 0.002, ext.cable, cx + l * (j + 0.013), luz.h, PANEL + 0.0005));
+      raiz.add(caja(0.002, luz.h - 0.14, 0.004, ext.cable, cx + l * (j - 0.0005), 0.01, -0.2));
     }
+    raiz.add(malla(letras, [rotulos, cantos], cx, base, 0.024));
+    for (const l of [-0.62, 0.2, 0.66]) // separadores que despegan las letras de la chapa
+      raiz.add(malla(new THREE.CylinderGeometry(0.01, 0.01, 0.045, 8).rotateX(PI2), ext.rojo, cx + l, base + 0.07, 0.004));
+    const mancha = malla(new THREE.PlaneGeometry(ROTULO / 0.92, (ROTULO / 0.92) * (160 / 1024)), apoyo, cx, base + ROTULO * 0.036, PANEL + 0.001);
+    mancha.castShadow = mancha.receiveShadow = false;
+    raiz.add(mancha);
   }
-  const lunaIzq = new THREE.Shape();
-  lunaIzq.moveTo(izq - j, 0);
-  arco(lunaIzq, izq, luz);
-  lunaIzq.closePath();
-  const lunas = [malla(new THREE.ShapeGeometry(lunaIzq, 24), ext.vidrio, 0, 0, -0.12)];
-  raiz.add(caja(luz.w, 0.16, 0.4, ext.rojo, izq, 0, -0.19));
-  // Puerta de dos hojas, abierta hacia dentro
+
+  /* ---- Escaparate ---- */
+  const lunas: THREE.Mesh[] = [], LUNA = -0.33, alto = luz.h - 0.13;
+  raiz.add(caja(vano.w - 0.012, 0.12, 0.46, ext.sillar, izq, 0, -0.17)); // peldaño de piedra, por delante del marco
+  raiz.add(caja(luz.w, 0.045, 0.06, ext.rojo, izq, 0.12, LUNA), caja(luz.w - 0.02, 0.008, 0.034, ext.zinc, izq, 0.165, LUNA));
+  for (const l of [-1, 1]) raiz.add(caja(0.03, alto - 0.12, 0.05, ext.rojo, izq + l * (j - 0.015), 0.12, LUNA));
+  lunas.push(malla(new THREE.PlaneGeometry(luz.w - 0.06, alto - 0.165), ext.vidrio, izq, (alto + 0.165) / 2, LUNA));
+  // El vidrio se come algo de luz: el escaparate se ve un punto más oscuro que la calle
+  const tinte = malla(new THREE.PlaneGeometry(luz.w - 0.06, alto - 0.165), new THREE.MeshBasicMaterial({ color: '#0c0203', transparent: true, opacity: 0.3, depthWrite: false, fog: false }), izq, (alto + 0.165) / 2, LUNA - 0.01);
+  tinte.renderOrder = -1;
+  lunas.push(tinte);
+  // Cajón de chapa roja detrás del vidrio, con tres focos empotrados
+  for (const l of [-1, 1]) raiz.add(caja(0.03, luz.h, 0.42, int.rojo, izq + l * (j + 0.015), 0, -0.66));
+  raiz.add(caja(luz.w + 0.06, 0.03, 0.42, int.rojo, izq, alto, -0.66));
+  const focos = instancias(new THREE.CircleGeometry(0.032, 20).rotateX(PI2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.95), fog: false }), [-0.75, 0, 0.75].map((x) => matriz(izq + x, alto - 0.002, -0.66)));
+  focos.castShadow = false;
+  raiz.add(focos, instancias(new THREE.TorusGeometry(0.038, 0.007, 8, 24).rotateX(PI2), int.acero, [-0.75, 0, 0.75].map((x) => matriz(izq + x, alto - 0.002, -0.66))));
+
+  /* ---- Entrada: umbral de piedra, felpudo y dos hojas de vidrio plegadas contra las jambas ---- */
+  raiz.add(caja(vano.w - 0.012, 0.035, 0.24, ext.sillar, der, -0.012, -0.06));
+  const felpudo = envejecer(new THREE.MeshStandardMaterial({
+    roughness: 0.96, envMapIntensity: 0.6,
+    map: lienzo(1024, 304, (c, w, h) => {
+      c.fillStyle = '#a30d12'; c.fillRect(0, 0, w, h);
+      const r = azar(5);
+      for (let i = 0; i < 26000; i++) { c.fillStyle = r() < 0.5 ? 'rgba(60,0,2,.22)' : 'rgba(255,70,60,.1)'; c.fillRect(r() * w, r() * h, 1.5, 3); }
+      pintarLogo(c, w / 2, h * 0.52, w * 0.76, '#e9e4de');
+    }),
+  }), 'liso');
+  raiz.add(malla(new THREE.PlaneGeometry(luz.w - 0.03, 0.755).rotateX(-PI2), felpudo, der, 0.021, -0.56));
   const marcoPuerta = new Barras();
   for (const lado of [-1, 1]) {
-    const px = der + lado * (j - 0.05), hx = px - lado * 0.12, hz = -1.36;
-    const hoja = malla(new THREE.PlaneGeometry(0.96, 2.4), ext.vidrio, (px + hx) / 2, 1.24, (-0.42 + hz) / 2);
+    const px = der + lado * (j - 0.05), hx = px - lado * 0.05, hz = -1.4, y1 = alto - 0.04;
+    const hoja = malla(new THREE.PlaneGeometry(0.98, y1 - 0.06), ext.vidrio, (px + hx) / 2, (y1 + 0.06) / 2, (-0.42 + hz) / 2);
     hoja.rotation.y = Math.atan2(-(hz + 0.42), hx - px);
     lunas.push(hoja);
-    for (const y of [0.05, 2.44]) marcoPuerta.barra([px, y, -0.42], [hx, y, hz], 0.05, 0.09);
-    marcoPuerta.barra([px, 0.05, -0.42], [px, 2.44, -0.42], 0.05).barra([hx, 0.05, hz], [hx, 2.44, hz], 0.05);
-    marcoPuerta.barra([hx - lado * 0.06, 0.8, hz + 0.12], [hx - lado * 0.06, 1.5, hz + 0.12], 0.03);
+    for (const y of [0.06, y1]) marcoPuerta.barra([px, y, -0.42], [hx, y, hz], 0.035, 0.06);
+    marcoPuerta.barra([px, 0.06, -0.42], [px, y1, -0.42], 0.035).barra([hx, 0.06, hz], [hx, y1, hz], 0.035);
+    marcoPuerta.barra([hx - lado * 0.05, 0.8, hz + 0.12], [hx - lado * 0.05, 1.5, hz + 0.12], 0.025);
   }
   for (const l of lunas) { l.castShadow = false; raiz.add(l); }
   raiz.add(marcoPuerta.crear(int.rojo));
@@ -660,5 +656,5 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
 
 
   const luzTren = subsuelo(raiz);
-  return { medianera, corte, trasdos, rotulos, cantos, haloMat, tiraMat, lucernario, luzTren };
+  return { medianera, corte, trasdos, rotulos, cantos, lucernario, luzTren };
 }

@@ -23,7 +23,7 @@ export function crearLuces(escena: THREE.Scene, movil: boolean) {
 
   // Rebote de cada rótulo en la acera y farola de sodio
   const rojos = [-1.95, 1.95].map((x) => {
-    const l = new THREE.PointLight('#ff2a1c', 0, 10, 1.8);
+    const l = new THREE.PointLight('#ff9c86', 0, 10, 1.8);
     l.position.set(x, 2.75, 1);
     return l;
   });

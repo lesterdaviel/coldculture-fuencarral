@@ -21,7 +21,7 @@ export const HORNEADAS = ['granito', 'sillar', 'ladrillo', 'moldura', 'revoco', 
 export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const raiz = new THREE.Group();
   const solido: Solido = (x0, x1, z0, z1, alto, opaca = true) => colisiones.push({ x0, x1, z0, z1, alto, opaca });
-  const { medianera, corte, trasdos, rotulos, cantos, haloMat, tiraMat, lucernario, luzTren } = crearEdificio(raiz, solido);
+  const { medianera, corte, trasdos, rotulos, cantos, lucernario, luzTren } = crearEdificio(raiz, solido);
 
   /* ---- Terreno, acera y calzada ---- */
   // La acera delantera rodea el hueco de la boca de Metro
@@ -155,7 +155,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   contacto.renderOrder = 1;
   raiz.add(contacto);
 
-  // Derrame de la tienda: la luz blanca del local sale por los dos arcos, se abre sobre la acera y se tiñe de rojo en los bordes
+  // Derrame de la tienda: la luz blanca del local sale por los dos huecos, se abre sobre la acera y se tiñe de rojo en los bordes
   const derrame = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 2.5).rotateX(-PI2).translate(0, 0, 1.36), new THREE.ShaderMaterial({
     name: 'derrame', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -186,12 +186,10 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   };
 
   const neon = () => {
-    // En la portada el rótulo mide 40 px: con menos brillo en letras y arco, el blanco no se come el rojo
-    tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * (2.2 - 1.3 * lejos) + paso * 6);
-    // Por debajo de 1,7, donde empieza el halo: más brillo no se ve más blanco, solo borra el bisel y los huecos de las letras
-    rotulos.emissiveIntensity = 0.3 + encendido * (0.7 - 0.1 * lejos) + paso * 0.35;
-    cantos.emissiveIntensity = 0.05 + encendido * 0.3 + paso * 0.2;
-    haloMat.opacity = encendido * 0.2 + paso * 0.55;
+    // Por debajo de 1,7, donde empieza el halo: más brillo no se ve más blanco, solo borra el bisel y los huecos de las letras.
+    // El puntero no las toca: responden la luz del local y la que sale a la acera
+    rotulos.emissiveIntensity = 0.12 + encendido * (0.7 - 0.1 * lejos);
+    cantos.emissiveIntensity = 0.02 + encendido * 0.24;
     derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
   };
 
@@ -207,7 +205,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     },
     /** La sombra proyectada pesa lo que la luz que la causa; el contacto no depende de ella. */
     asentar(intensidad: number, dia: number) { const u = sombra.material.uniforms; u.uLuz.value = Math.min(1, intensidad / 2.6); u.uDia.value = dia; },
-    /** Responde al puntero sobre la entrada: el arco de neón sube de 0 a 1. */
+    /** Responde al puntero sobre la entrada, de 0 a 1: sale algo más de luz a la acera. */
     acceso(k: number) { paso = k; neon(); },
     /** Detalle procedural sobre la maqueta horneada, de 0 a 1. */
     detalle(k: number) {
@@ -249,7 +247,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
       conoMat.uniforms.uFuerza.value = f * 0.2;
       farolMat.emissiveIntensity = f * 5;
       ext.rojo.emissive.set('#e01808');
-      ext.rojo.emissiveIntensity = n * 0.1;
+      ext.rojo.emissiveIntensity = n * 0.025;
       lucernario.color.set('#ffe2d8').multiplyScalar(0.55 + n * (0.5 + 0.8 * a));
       luzTren.color.set('#ffe2b4').multiplyScalar(1.1 + n * 1.2);
     },

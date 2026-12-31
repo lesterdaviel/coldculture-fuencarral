@@ -296,8 +296,8 @@ def luces():
         bpy.context.scene.collection.objects.link(o)
 
     for x in (-1.95, 1.95):
-        area("rotulo", (x, 3.12, 0.24), (x, 2.2, 1.6), (1, 0.2, 0.13), 30, 2.2, 0.3)
-        area("local", (x, 1.4, 0.02), (x, 0.6, 2), (1, 0.12, 0.08), 34, 2.1, 2.3)
+        area("rotulo", (x, 3.6, 0.2), (x, 2.2, 1.6), (1, 0.62, 0.52), 16, 2.2, 0.2)
+        area("local", (x, 1.65, 0.05), (x, 0.6, 2), (1, 0.42, 0.34), 34, 2.4, 3)
     bombilla = bpy.data.lights.new("farola", "POINT")
     bombilla.color, bombilla.energy, bombilla.shadow_soft_size = (1, 0.46, 0.14), 260, 0.09
     o = bpy.data.objects.new("farola", bombilla)

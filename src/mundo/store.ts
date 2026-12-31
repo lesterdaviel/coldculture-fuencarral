@@ -11,6 +11,7 @@ import productos from '../data/products.json';
 import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
+import columnaFrag from '../shaders/columna.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
 import reflejoFrag from '../shaders/reflejo.frag?raw';
 
@@ -58,7 +59,7 @@ export function crearTienda(colisiones: Caja[]) {
   const suelo = plano(X * 2, -Z_ROJO, int.rojoSuelo, 0, 0.004, Z_ROJO / 2, -PI2);
   raiz.add(suelo);
   raiz.add(plano(X * 2, Z_ROJO - Z_FIN, int.microcemento, 0, 0.003, (Z_ROJO + Z_FIN) / 2, -PI2));
-  raiz.add(plano(X * 2, -Z_ROJO, int.rojoMate, 0, TECHO, Z_ROJO / 2, PI2));
+  raiz.add(plano(X * 2, -Z_ROJO - 0.4, int.rojoMate, 0, TECHO, (Z_ROJO - 0.4) / 2, PI2)); // empieza detrás de la fachada: hasta z = 0 asomaba por el panel del rótulo
   raiz.add(plano(X * 2, Z_ROJO - Z_HORMIGON, int.blanco, 0, TECHO, (Z_ROJO + Z_HORMIGON) / 2, PI2));
   raiz.add(plano(X * 2, Z_HORMIGON - Z_FIN, int.negro, 0, TECHO, (Z_HORMIGON + Z_FIN) / 2, PI2));
 
@@ -88,9 +89,9 @@ export function crearTienda(colisiones: Caja[]) {
   solido(-X, -3.2, Z_ROJO - 0.25, Z_ROJO + 0.2, 4);
   solido(3.2, X, Z_ROJO - 0.25, Z_ROJO + 0.2, 4);
 
-  /* ---- Techo: paneles retroiluminados, del rosa cálido al blanco ---- */
+  /* ---- Techo: paneles retroiluminados ---- */
   const paneles: THREE.Matrix4[] = [], tonos: string[] = [];
-  for (const z of [-1.35, -3.15, -4.95]) for (const x of [-2.35, 0, 2.35]) { paneles.push(matriz(x, TECHO - 0.05, z, 0, PI2, [1.85, 1.35, 1])); tonos.push('#ff9f8a'); }
+  for (const z of [-1.35, -3.15, -4.95]) for (const x of [-2.35, 0, 2.35]) { paneles.push(matriz(x, TECHO - 0.05, z, 0, PI2, [1.85, 1.35, 1])); tonos.push('#ffece6'); }
   for (const z of [-7.1, -8.6, -10.1, -11.4]) for (const x of [-2.35, 0, 2.35]) { paneles.push(matriz(x, TECHO - 0.05, z, 0, PI2, [1.8, z < -11 ? 0.85 : 1.1, 1])); tonos.push(z > -8 ? '#ffe3dc' : '#fdfbff'); }
   const panelMat = new THREE.MeshBasicMaterial({ fog: false });
   const luzTecho = instancias(new THREE.PlaneGeometry(1, 1), panelMat, paneles);
@@ -172,6 +173,21 @@ export function crearTienda(colisiones: Caja[]) {
     .barra([-1.98, 1.5, -1.07], [-1.52, 1.5, -1.07], 0.03);
   raiz.add(soporte.crear(int.cromo, true));
   solido(-2.33, -1.17, -1.55, -0.55, 0.4, false);
+
+  /* ---- Columna de pantallas del escaparate: cuatro por fila de alto, algo cóncava y girada hacia la acera ---- */
+  const tramos: THREE.Matrix4[] = [], trozos: number[] = [];
+  for (let c = 0; c < 3; c++) for (let f = 0; f < 4; f++) {
+    const v = f - 1.2;
+    tramos.push(matriz(-1.13 + c * 0.43 + v * v * 0.03, 0.56 + f * 0.68, -1.34 + c * 0.155, -0.35 - c * 0.12, v * 0.05));
+    trozos.push(c, f);
+  }
+  raiz.add(instancias(uvCaja(new RoundedBoxGeometry(0.42, 0.645, 0.16, 3, 0.012)), int.negro, tramos));
+  const azul = new THREE.PlaneGeometry(0.395, 0.62).translate(0, 0, 0.082);
+  azul.setAttribute('aCelda', new THREE.InstancedBufferAttribute(new Float32Array(trozos), 2));
+  const columna = instancias(azul, new THREE.ShaderMaterial({ vertexShader: pantallaVert, fragmentShader: columnaFrag, uniforms: pantallaMat.uniforms }), tramos);
+  columna.castShadow = false;
+  raiz.add(columna, caja(0.9, 0.22, 0.3, int.negro, -0.77, 0, -1.24));
+  solido(-1.4, 0, -1.55, -0.95, 3.1);
 
   /* ---- Percheros: arcos tubulares cromados, barra y relleno de prendas ---- */
   const tubo = (z: number, largo: number, alto: number, radio: number) => {

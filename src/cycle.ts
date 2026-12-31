@@ -74,7 +74,7 @@ export function crearCiclo(
       if (e.intensidad > 0 && dir.dot(ultima) < umbral) proyectar();
       entorno.aplicar(e);
       rellenar();
-      for (const l of rojos) l.intensity = e.luces * 5.5;
+      for (const l of rojos) l.intensity = e.luces * 2.6;
       farola.intensity = e.farola * 16;
       // Ventanas de la casa: cada vecino decide cuándo enciende y el cielo, la luz que entra
       encenderVentanas(h, e.elevacion);
