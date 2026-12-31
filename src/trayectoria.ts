@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MEDIDAS, pista, type Caja } from './logica.ts';
 
 const RAD = Math.PI / 180;
-const ENTRADA = MEDIDAS.arcos[1], CORNISA = MEDIDAS.cornisa;
+const ENTRADA = MEDIDAS.arcos[1], CORNISA = MEDIDAS.cornisa, ANTENA = MEDIDAS.antena;
 
 /** Puntos del recorrido que usan la navegación y la interfaz. */
 export const HITO = { maqueta: 0, fachada: 0.5, entrada: 0.55, umbral: 0.6, tienda: 0.75 };
@@ -46,7 +46,7 @@ const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number 
   { nombre: 'Sala de hormigón', p: 0.95, pos: [-0.35, 1.54, -12.6], mira: [-1.45, 1.36, -15.8], fov: 42 },
 ];
 
-/** Volúmenes que no están entre los obstáculos de planta: dinteles, puerta, balcones, casa y cubierta. */
+/** Volúmenes que no están entre los obstáculos de planta: dinteles, antenas, balcones, casa y cubierta. */
 export const VOLUMENES: Caja[] = [
   { x0: -4.2, x1: 4.2, z0: -0.45, z1: 0.15, y0: MEDIDAS.luz.h, alto: 4.4, opaca: true },
   { x0: -4.3, x1: 4.3, z0: -9.1, z1: 0.05, y0: 4, alto: CORNISA + 0.1, opaca: true },
@@ -54,7 +54,7 @@ export const VOLUMENES: Caja[] = [
   { x0: -4.8, x1: 4.8, z0: -9.6, z1: 0.6, y0: CORNISA - 0.4, alto: CORNISA + 3.6, opaca: true },
   { x0: -4.3, x1: 4.3, z0: -17.1, z1: -9, y0: 3.95, alto: 5.8, opaca: true },
   { x0: -5.4, x1: 5.4, z0: -17.7, z1: 7.3, y0: -5, alto: 0.02, opaca: true },
-  ...[-1, 1].map((l) => ({ x0: ENTRADA + l * 1.18 - 0.07, x1: ENTRADA + l * 1.18 + 0.07, z0: -1.42, z1: -0.4, y0: 0, alto: 3.15, opaca: false })),
+  ...[-1, 1].map((l) => ({ x0: ENTRADA + l * ANTENA.x - 0.05, x1: ENTRADA + l * ANTENA.x + 0.05, z0: ANTENA.z - ANTENA.ancho / 2 - 0.03, z1: ANTENA.z + ANTENA.ancho / 2 + 0.03, y0: 0, alto: ANTENA.alto, opaca: false })),
 ];
 
 /** Abre el campo vertical en pantallas estrechas y lo contiene en las muy anchas, para no deformar los bordes. */
