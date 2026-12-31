@@ -249,5 +249,69 @@ export const horaArco = (k: number) => 6 + 24 * k;
 export const momento = (h: number, d: DiaSolar) =>
   h < d.albaCivil ? 'Madrugada' : h < d.alba + 0.75 ? 'Amanecer' : h < d.mediodia ? 'Mañana' : h < d.ocaso - 1.5 ? 'Tarde' : h < d.ocasoCivil ? 'Atardecer' : 'Noche';
 
+/**
+ * Resolución adaptativa de una zona, por escalones. En movimiento cede si va lenta; parada, vuelve a subir hasta la mayor que aguanta.
+ * Decide con la mediana de 30 fotogramas: un tirón suelto no cuenta.
+ */
+export class Resolucion {
+  dpr: number;
+  max: number;
+  readonly min: number;
+  /** Tandas lentas seguidas sin nada más que bajar. */
+  lentas = 0;
+  private ms: number[] = [];
+  private quieto = true;
+  private techo: number;
+  private previo: { media: number; dpr: number; pasos: number } | null = null;
+  private espera = 8000; // cada intento fallido dobla el plazo hasta el siguiente: así no oscila
+  private reintento = 0;
+  private fija = 0;
+
+  constructor(max: number, min: number) { this.dpr = this.techo = this.max = max; this.min = min; }
+
+  /** Nuevo máximo al cambiar el tamaño de la ventana. */
+  limitar(max: number) {
+    this.dpr = this.dpr === this.max ? max : Math.min(this.dpr, max);
+    this.max = this.techo = max;
+    this.reiniciar();
+  }
+  reiniciar() { this.ms.length = 0; this.previo = null; }
+
+  /** Anota un fotograma; devuelve si ha cambiado `dpr`. */
+  medir(ms: number, quieto: boolean, ahora: number) {
+    if (quieto !== this.quieto) { this.quieto = quieto; this.reiniciar(); }
+    if (this.ms.push(ms) < 30) return false;
+    const media = this.ms.sort((a, b) => a - b)[15], { previo, dpr } = this;
+    this.reiniciar();
+    this.lentas = media > 21 && dpr <= 1 ? this.lentas + 1 : 0;
+    const aplazar = () => { const t = ahora + this.espera; this.espera = Math.min(this.espera * 2, 120000); return t; };
+    if (media > 21) {
+      const igual = previo && media > previo.media * 0.93;
+      if (igual && (previo.pasos === 2 || dpr <= this.min)) { // bajar no sirvió: navegador a 30 fps, CPU...
+        this.dpr = previo.dpr; this.techo = this.max; this.fija = aplazar();
+        return true;
+      }
+      if (dpr <= this.min || ahora < this.fija) return false;
+      this.dpr = Math.max(this.min, dpr * 0.8);
+      // Con sincronía vertical un escalón puede no notarse y dos sí: se dan dos antes de rendirse
+      this.previo = igual ? { ...previo, pasos: 2 } : { media, dpr, pasos: 1 };
+      if (quieto) { this.techo = this.dpr; if (!igual) this.reintento = aplazar(); }
+    } else if (quieto) {
+      if (ahora > this.reintento) this.techo = this.max;
+      this.dpr = Math.min(this.techo, dpr / 0.8);
+    }
+    return this.dpr !== dpr;
+  }
+}
+
+/**
+ * Resolución máxima de la maqueta en escritorio: el doble de los píxeles de la pantalla, que al reducirse a la mitad exacta no emborrona,
+ * sin pasar de los de un 4K. Si no cabe al menos 1,5 veces la nativa, se queda en ella: ampliar menos solo emborrona.
+ */
+export const dprMaqueta = (ancho: number, alto: number, nativo: number) => {
+  const k = Math.min(2, Math.sqrt((3840 * 2160) / (ancho * alto)) / nativo);
+  return k < 1.5 ? nativo : k * nativo;
+};
+
 export type P2 = [number, number];
 

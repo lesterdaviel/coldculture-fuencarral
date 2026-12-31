@@ -7,7 +7,7 @@ import { compilados, compilar, compilarPlanos } from './compilar';
 import { crearCiclo } from './cycle';
 import { crearInteraccion } from './interaccion';
 import { crearLuces } from './lighting';
-import { suave, type Caja } from './logica';
+import { Resolucion, dprMaqueta, suave, type Caja } from './logica';
 import { Reloj } from './reloj';
 import { ESTUDIO, diaSolar } from './solar';
 import { brisa, int } from './materials';
@@ -130,9 +130,10 @@ async function iniciar() {
 
   /* ---- Tamaño y resolución adaptativa ---- */
   const nativo = Math.min(devicePixelRatio, 2);
-  // La maqueta y el interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
-  // La calle entera, hasta la puerta, tiene hierros, tejas y letras finas: en pantallas corrientes se dibuja a 1,5 y nunca baja de la nativa a 1x
-  const zonas = [{ dpr: movil ? nativo : Math.max(1.5, nativo), min: Math.min(1, nativo) }, { dpr: nativo, min: 0.7 }].map((z) => ({ ...z, fija: false, previo: null as { media: number; dpr: number } | null }));
+  // Maqueta, calle e interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
+  // La maqueta tiene hierros, tejas y letras finas: en escritorio se dibuja al doble. La calle, con sus reflejos, cuesta más: 1,5. Ninguna baja de 1x
+  const tope = () => movil ? nativo : dprMaqueta(innerWidth, innerHeight, nativo);
+  const zonas = [new Resolucion(tope(), Math.min(1, nativo)), new Resolucion(movil ? nativo : Math.max(1.5, nativo), Math.min(1, nativo)), new Resolucion(nativo, 0.7)];
   let zona = zonas[0];
   function redimensionar() {
     renderer.setPixelRatio(zona.dpr);
@@ -140,7 +141,7 @@ async function iniciar() {
     post.medir(innerWidth, innerHeight, zona.dpr);
     rec.redimensionar(innerWidth, innerHeight, ui.hueco());
   }
-  addEventListener('resize', redimensionar);
+  addEventListener('resize', () => { zonas[0].limitar(tope()); redimensionar(); });
   redimensionar();
   pintarHora();
 
@@ -165,6 +166,7 @@ async function iniciar() {
     const vitrina = 1 - suave(0.12, 0.34, p);
     ciclo.exponer(vitrina, 1 - suave(0.5, 0.6, p));
     post.ocluir(vitrina);
+    post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
     interior.lejos(p < 0.3);
@@ -187,25 +189,18 @@ async function iniciar() {
   }
 
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
-  let antes = performance.now(), suma = 0, cuadros = 0, lentas = 0, horneada = false, completa = movil;
+  let antes = performance.now(), horneada = false, completa = movil;
   renderer.setAnimationLoop((ahora) => {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
     antes = ahora;
     const dt = Math.min(ms / 1000, 0.05);
-    const nueva = zonas[+(rec.progreso > 0.56)];
-    if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; suma = cuadros = 0; if (!igual) redimensionar(); }
-    // Resolución adaptativa: baja un escalón si va lento y lo deshace si no sirvió (navegador limitado a 30 fps, CPU...)
-    // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos y bajarían la nitidez para siempre
-    if (ms < 100 && completa && (horneada || ahora > 20000)) { suma += ms; cuadros++; }
-    if (cuadros === 45) {
-      const media = suma / 45, { previo } = zona;
-      zona.previo = null;
-      if (previo && media > previo.media * 0.93) { zona.dpr = previo.dpr; zona.fija = true; redimensionar(); }
-      else if (!zona.fija && media > 21 && zona.dpr > zona.min) { zona.previo = { media, dpr: zona.dpr }; zona.dpr = Math.max(zona.min, zona.dpr * 0.8); redimensionar(); }
+    const nueva = zonas[+(rec.progreso > 0.34) + +(rec.progreso > 0.56)];
+    if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; zona.reiniciar(); if (!igual) redimensionar(); }
+    // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos
+    if (ms < 100 && completa && (horneada || ahora > 20000)) {
+      if (zona.medir(ms, rec.quieto, ahora)) redimensionar();
       // Las sombras solo se aligeran si la lentitud dura: los tirones del arranque no cuentan
-      lentas = media > 21 && zona.dpr <= 1 ? lentas + 1 : 0;
-      if (lentas === 5) { luces.aligerar(); ciclo.proyectar(); }
-      suma = cuadros = 0;
+      if (zona.lentas === 8) { zona.lentas++; luces.aligerar(); ciclo.proyectar(); }
     }
     // La hora usa el tiempo real, no el recortado de la cámara: a 10 o a 144 fps el día dura lo mismo
     if (!document.hidden) reloj.avanzar(Math.min(ms / 1000, 1));
@@ -236,7 +231,7 @@ async function iniciar() {
   if (import.meta.env.DEV) {
     const { depurar } = await import('./depuracion');
     depurar({ escena, renderer, rec, colisiones, hora: () => reloj.hora });
-    Object.assign(window, { cc: { rec, renderer, escena, reloj, ciclo, ponerHora: (h: number) => reloj.fijar(h), post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
+    Object.assign(window, { cc: { zonas, rec, renderer, escena, reloj, ciclo, ponerHora: (h: number) => reloj.fijar(h), post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
   }
 }
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
@@ -199,4 +199,52 @@ test('rótulo: todas las letras apoyan en la misma línea recta y el ™ queda a
   for (const [o, orden] of TRAZOS.flatMap((d) => [...d.matchAll(/([MLC])[^MLCZ]*/g)])) assert.equal(o.slice(1).trim().split(/\s+/).length, orden === 'C' ? 6 : 2, o);
   assert.ok(pies.slice(0, -2).every((y) => y >= LOGO.base && y <= LOGO.base + 11), pies.join());
   assert.ok(pies.slice(-2).every((y) => y < LOGO.base - 100));
+});
+
+/** Simula `s` segundos con un coste por fotograma que depende de la resolución. */
+function correr(r: Resolucion, desde: number, s: number, quieto: boolean, coste: (dpr: number) => number) {
+  let t = desde, cambios = 0;
+  while (t < desde + s * 1000) { const ms = coste(r.dpr); t += ms; cambios += +r.medir(ms, quieto, t); }
+  return { t, cambios };
+}
+
+test('resolución: cede en movimiento y al parar recupera el máximo', () => {
+  const r = new Resolucion(2, 1);
+  let { t } = correr(r, 0, 5, false, (d) => 16 + 8 * d * d);
+  assert.ok(r.dpr < 1.1);
+  ({ t } = correr(r, t, 1, true, () => 16.7));
+  assert.ok(r.dpr > 1 && r.dpr < 2, 'sube por escalones');
+  correr(r, t, 4, true, () => 16.7);
+  assert.equal(r.dpr, 2);
+});
+
+test('resolución: un tirón suelto no la baja y uno largo no la deja baja', () => {
+  const r = new Resolucion(2, 1);
+  for (let i = 0; i < 300; i++) r.medir(i % 30 < 5 ? 90 : 16.7, true, i * 17);
+  assert.equal(r.dpr, 2);
+  const { t } = correr(r, 6000, 2, true, () => 40);
+  correr(r, t, 40, true, () => 16.7);
+  assert.equal(r.dpr, 2);
+});
+
+test('resolución: parada se asienta en la que aguanta, sin oscilar', () => {
+  const r = new Resolucion(2, 1), coste = (d: number) => (d > 1.5 ? 28 : 16.7);
+  const { t } = correr(r, 0, 6, true, coste), estable = r.dpr;
+  assert.ok(estable <= 1.5 && estable > 1);
+  assert.ok(correr(r, t, 120, true, coste).cambios <= 8, 'los reintentos se espacian');
+});
+
+test('resolución: si bajar no sirve, se queda nítida', () => {
+  const r = new Resolucion(2, 1);
+  assert.ok(correr(r, 0, 60, true, () => 33.3).cambios <= 12);
+  correr(r, 60000, 4, false, () => 16.7);
+  assert.equal(correr(r, 70000, 6, true, () => 16.7) && r.dpr, 2);
+});
+
+test('resolución de la maqueta: doble exacto en pantallas corrientes, con tope de 4K y sin bajar de la nativa', () => {
+  assert.equal(dprMaqueta(1920, 1080, 1), 2);
+  assert.equal(dprMaqueta(1280, 720, 1.5), 3);
+  assert.equal(dprMaqueta(2560, 1440, 1), 1.5);
+  assert.equal(dprMaqueta(1728, 1117, 2), 2);
+  assert.equal(dprMaqueta(3840, 2160, 1), 1);
 });
