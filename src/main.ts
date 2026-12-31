@@ -65,7 +65,7 @@ async function iniciar() {
   hornear(renderer, 0.5, Infinity, MAPA_MAX); // versión ligera; la de 1024 px se hornea ya con la escena en pantalla
 
   /* ---- Entornos de reflejo ---- */
-  interior.espejo.visible = false;
+  interior.espejo.visible = interior.espejoPared.visible = false;
   // El interior se refleja a sí mismo: una captura desde la zona roja y otra desde la sala blanca
   const capturar = (z: number, x = 0.6, y = 1.9) => entorno.pmrem.fromScene(escena, 0.01, 0.1, 40, { position: new THREE.Vector3(x, y, z) }).texture;
   const zonaRoja = capturar(-3.4), salaBlanca = capturar(-10.9), delantePanel = capturar(-1.9, 2.2, 1.3); // la laca cóncava necesita ver el techo desde su sitio
@@ -74,21 +74,27 @@ async function iniciar() {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
     if (!m?.isMeshStandardMaterial) return;
     m.envMap = m === int.laca || m === int.firma ? delantePanel : rojos.includes(m) ? zonaRoja : salaBlanca;
-    m.envMapIntensity = m.metalness === 1 ? 0.9 : 0.38;
+    m.envMapIntensity = m.metalness > 0.9 ? 0.9 : 0.38;
   });
 
   // Un espejo nunca dibuja al otro: sin esto cada pasada lanzaría la siguiente
-  const espejos = [interior.espejo, exterior.espejo];
+  const espejos = [interior.espejo, exterior.espejo, interior.espejoPared];
   for (const e of espejos) {
-    const pasada = e.onBeforeRender, otro = espejos.find((x) => x !== e)!;
+    const pasada = e.onBeforeRender, vista = new THREE.Matrix4();
+    let quieta = 0;
     e.onBeforeRender = function (...a) {
-      const v = otro.visible;
-      otro.visible = false;
-      // En el agua de la calle la ropa del fondo es un borrón: basta con la versión ligera
-      const lejos = e === exterior.espejo ? interior.lejos(true) : null;
+      // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
+      if (e === interior.espejoPared) {
+        if (vista.equals(a[2].matrixWorld) && ++quieta % 8) return;
+        vista.copy(a[2].matrixWorld);
+      }
+      const ocultos = [...espejos, ...(e === interior.espejoPared ? [exterior.raiz] : [])].filter((o) => o !== e && o.visible);
+      for (const o of ocultos) o.visible = false;
+      // En el agua de la calle la ropa del fondo es un borrón, y en el espejo queda a más de 6 m: basta con la versión ligera
+      const lejos = e !== interior.espejo ? interior.lejos(true) : null;
       pasada.apply(this, a);
       if (lejos !== null) interior.lejos(lejos);
-      otro.visible = v;
+      for (const o of ocultos) o.visible = true;
     };
   }
 
@@ -176,6 +182,7 @@ async function iniciar() {
     // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));
     reflejo(interior.espejo, z > -7.5 ? suave(0.505, 0.55, p) : 0);
+    reflejo(interior.espejoPared, suave(0.58, 0.62, p));
     if (p !== dibujado) ui.ponerProgreso(p);
     dibujado = p;
   };

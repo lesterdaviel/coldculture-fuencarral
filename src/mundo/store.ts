@@ -9,6 +9,7 @@ import { RUIDO_GLSL, azar, texturaLogo } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
+import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
 import { DOBLADA, PERCHA, RELLENO, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
@@ -30,12 +31,14 @@ export interface Expuesta {
   vista: THREE.Vector3;
 }
 
+const GAMA = ['#17171a', '#ece9e0', '#8a8f96', '#c2281f', '#31425c', '#5d5b46', '#d9a3ab', '#232326', '#bdb9b0'];
+
 type Sitio = { pos: [number, number, number]; giro: number; vista: [number, number, number] };
 const SITIOS: Record<string, Sitio> = {
   'escaparate': { pos: [-1.75, 1.62, -1.05], giro: 0, vista: [-1.75, 1.45, 1.25] },
-  'perchero-1': { pos: [-2.9, 1.72, -7.75], giro: Math.PI / 2, vista: [-1.1, 1.5, -7.95] },
-  'perchero-2': { pos: [2.9, 1.72, -7.75], giro: -Math.PI / 2, vista: [1.1, 1.5, -7.95] },
-  'perchero-3': { pos: [-2.9, 1.72, -10.55], giro: Math.PI / 2, vista: [-1.1, 1.5, -10.55] },
+  'perchero-1': { pos: [-2.9, 1.81, -7.7], giro: Math.PI / 2, vista: [-1.1, 1.59, -7.9] },
+  'perchero-2': { pos: [2.9, 1.81, -7.7], giro: -Math.PI / 2, vista: [1.1, 1.59, -7.9] },
+  'perchero-3': { pos: [-2.9, 1.81, -10.4], giro: Math.PI / 2, vista: [-1.1, 1.59, -10.4] },
   'banco': { pos: [0, 0.99, -8.62], giro: 0.35, vista: [0.25, 1.45, -7.45] },
   'fondo': { pos: [-1.75, 1.66, -16.05], giro: 0, vista: [-1.75, 1.5, -14.25] },
 };
@@ -114,19 +117,13 @@ export function crearTienda(colisiones: Caja[]) {
   }
   raiz.add(celosia.crear(int.columna, true), instancias(new THREE.SphereGeometry(0.036, 12, 8), int.columna, nudos));
 
-  /* ---- Columnas de fundición con anillos ---- */
-  const perfil: [number, number][] = [
-    [0.21, 0], [0.21, 0.34], [0.17, 0.4], [0.17, 0.62], [0.115, 0.7], [0.1, 1.5], [0.095, 2.7], [0.13, 2.76], [0.1, 2.84],
-    [0.12, 3.05], [0.2, 3.24], [0.2, 3.34], [0.12, 3.38], [0.12, 3.95],
-  ];
-  const cols: THREE.Matrix4[] = [], anillos: THREE.Matrix4[] = [];
+  /* ---- Columnas de fundición estriadas ---- */
+  const cols: THREE.Matrix4[] = [];
   for (const x of [-1.72, 1.72]) for (const z of [-6.75, -11.55]) {
     cols.push(matriz(x, 0, z));
-    for (const y of [0.78, 1.02, 2.62]) anillos.push(matriz(x, y, z, 0, PI2));
     solido(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 4);
   }
-  raiz.add(instancias(new THREE.LatheGeometry(perfil.map(([a, b]) => new THREE.Vector2(a, b)), 28), int.columna, cols));
-  raiz.add(instancias(new THREE.TorusGeometry(0.115, 0.016, 10, 30), int.cromo, anillos));
+  raiz.add(instancias(columnaEstriada(), int.fundicion, cols));
 
   /* ---- Muro de altavoces 4×4 con dos bancos de pantallas ---- */
   const muroX = -3.42, muroZ = -3.2, paso = 0.62;
@@ -194,39 +191,37 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(columna, caja(0.9, 0.22, 0.3, int.negro, -0.77, 0, -1.24));
   solido(-1.4, 0, -1.55, -0.95, 3.1);
 
-  /* ---- Percheros: arcos tubulares cromados, barra y relleno de prendas ---- */
-  const tubo = (z: number, largo: number, alto: number, radio: number) => {
-    const s = new THREE.Shape();
-    const a = largo / 2;
-    s.moveTo(-a + radio, 0.12); s.lineTo(a - radio, 0.12);
-    s.absarc(a - radio, 0.12 + radio, radio, -PI2, 0, false);
-    s.lineTo(a, alto - radio); s.absarc(a - radio, alto - radio, radio, 0, PI2, false);
-    s.lineTo(-a + radio, alto); s.absarc(-a + radio, alto - radio, radio, PI2, Math.PI, false);
-    s.lineTo(-a, 0.12 + radio); s.absarc(-a + radio, 0.12 + radio, radio, Math.PI, Math.PI * 1.5, false);
-    const pts = s.getSpacedPoints(90).slice(0, -1).map((p) => new THREE.Vector3(0, p.y, p.x + z));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 140, 0.032, 10, true);
-  };
+  /* ---- Percheros: costillas de acero sobre panel cóncavo, barra, espejo y ropa por familias de color ---- */
+  const espejoPared = percheros(raiz, X, panelMat);
   const rail = new Barras();
-  const relleno: Record<'camiseta' | 'hoodie' | 'puffer', THREE.Matrix4[]> = { camiseta: [], hoodie: [], puffer: [] };
+  const relleno: Record<'camiseta' | 'hoodie' | 'puffer', { m: THREE.Matrix4[]; tono: string[] }> = { camiseta: { m: [], tono: [] }, hoodie: { m: [], tono: [] }, puffer: { m: [], tono: [] } };
   const perchas: THREE.Matrix4[] = [];
-  const colgar = (x: number, y: number, z: number, giro: number) => {
+  const uno = <T>(lista: readonly T[]) => lista[Math.floor(r() * lista.length)];
+  const colgar = (x: number, y: number, z: number, giro: number, tono: string) => {
     const t = r();
-    const tipo = t < 0.5 ? 'hoodie' : t < 0.9 ? 'camiseta' : 'puffer';
+    const tipo = t < 0.45 ? 'hoodie' : t < 0.86 ? 'camiseta' : 'puffer';
     // Colgadas de canto: se comprimen en su fondo para apretarse en la barra
     perchas.push(matriz(x, y, z, giro));
-    relleno[tipo].push(matriz(x, y, z, giro + (r() - 0.5) * 0.07, 0, [0.98, 1 + r() * 0.12, tipo === 'puffer' ? 0.27 : 0.3]));
+    relleno[tipo].m.push(matriz(x, y, z, giro + (r() - 0.5) * 0.09, 0, [0.92 + r() * 0.08, 0.94 + r() * 0.2, tipo === 'puffer' ? 0.27 : 0.27 + r() * 0.07]));
+    relleno[tipo].tono.push(tono);
   };
-  for (const lado of [-1, 1]) for (const z of [-7.75, -10.55]) {
-    for (const [l, h, rad, dx] of [[2.62, 3.05, 0.95, 0.1], [2.3, 2.88, 0.8, 0.16], [1.98, 2.71, 0.65, 0.22]])
-      raiz.add(malla(tubo(z, l, h, rad), int.cromo, lado * (X - dx), 0, 0));
-    const rx = lado * 3.42;
-    rail.barra([rx, 1.86, z - 1.16], [rx, 1.86, z + 1.16], 0.03);
-    for (const e of [-1.12, 0, 1.12]) rail.barra([rx, 1.86, z + e], [lado * X, 1.86, z + e], 0.024);
-    // Colgador frontal para la prenda destacada
-    rail.barra([rx, 1.86, z], [lado * 2.96, 1.86, z], 0.018);
-    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) colgar(rx, 1.74, z + s * (0.5 + i * 0.095), lado > 0 ? Math.PI : 0);
-    solido(lado < 0 ? -X : 2.75, lado < 0 ? -2.75 : X, z - 1.35, z + 1.35, 2, false);
-  }
+  const FAMILIA: Record<string, string[]> = {
+    N: ['#060607', '#09090b', '#0d0d10'], M: ['#0c1430', '#111d40', '#182a57'], G: ['#4b4e55', '#85898f', '#aeb1b5'], B: ['#eceae5', '#f4f3f0', '#dedcd7'], R: ['#8f1219', '#b3171b'],
+  };
+  /** Ropa de cada módulo, prenda a prenda. El del espejo va vacío. */
+  const SURTIDO = [['NNNMMMMBB', 'BBGGGNNNN', 'MMMMMNNNR', 'RNNNNGGGB', 'BBMMMMNNN', 'GGGNNNNMM'], ['MMMMNNNNB', 'BBNNNNGGG', '', 'MMMMNNNRR', 'NNNNMMMBB', 'BGGGNNNNR']];
+  SURTIDO.forEach((muro, m) => {
+    const lado = m ? 1 : -1, bx = lado * (X - BARRA.vuelo);
+    muro.forEach((ropa, k) => [...ropa].forEach((f, i) => colgar(bx, BARRA.y - 0.12, MODULO.z - MODULO.paso * (k + 0.5) + (4 - i) * 0.085, lado > 0 ? Math.PI : 0, uno(FAMILIA[f]))));
+    // Brazo frontal para la prenda protagonista
+    for (const k of [1, 4]) { const z = MODULO.z - MODULO.paso * (k + 0.5); rail.barra([bx, BARRA.y, z], [lado * 2.86, BARRA.y, z], 0.018); }
+    solido(lado < 0 ? -X : 2.75, lado < 0 ? -2.75 : X, -11.8, -6.2, 2, false);
+    solido(lado < 0 ? -X : 3.2, lado < 0 ? -3.2 : X, -11.8, -6.2, 3.2);
+  });
+  // El único brazo sin producto con ficha lleva una camiseta gris de frente
+  perchas.push(matriz(2.9, BARRA.y - 0.125, MODULO.z - MODULO.paso * 4.5, -PI2));
+  relleno.camiseta.m.push(matriz(2.9, BARRA.y - 0.14, MODULO.z - MODULO.paso * 4.5, -PI2));
+  relleno.camiseta.tono.push('#8f8e92');
 
   /* ---- Banco monolítico rojo ---- */
   // Perfil con cintura: apoya ancho, se estrecha y vuelve a abrirse en el asiento
@@ -259,8 +254,8 @@ export function crearTienda(colisiones: Caja[]) {
   rail.barra([-3.5, 1.86, -16.25], [1.1, 1.86, -16.25], 0.03);
   for (const x of [-3.4, -1.1, 1.05]) rail.barra([x, 0, -16.25], [x, 1.86, -16.25], 0.03);
   rail.barra([-1.75, 1.8, -16.25], [-1.75, 1.8, -16.02], 0.018);
-  for (let i = 0; i < 9; i++) colgar(-3.25 + i * 0.105, 1.74, -16.25, PI2);
-  for (let i = 0; i < 22; i++) colgar(-1.18 + i * 0.1, 1.74, -16.25, PI2);
+  for (let i = 0; i < 9; i++) colgar(-3.25 + i * 0.105, 1.74, -16.25, PI2, uno(GAMA));
+  for (let i = 0; i < 22; i++) colgar(-1.18 + i * 0.1, 1.74, -16.25, PI2, uno(GAMA));
   solido(-3.6, 1.2, -16.6, -15.8, 2, false);
   raiz.add(rail.crear(int.cromo, true));
 
@@ -274,9 +269,8 @@ export function crearTienda(colisiones: Caja[]) {
 
   // Prendas dobladas sobre banco, mesa y baldas
   const dobladas: THREE.Matrix4[] = [], tintes: string[] = [];
-  const GAMA = ['#17171a', '#ece9e0', '#8a8f96', '#c2281f', '#31425c', '#5d5b46', '#d9a3ab', '#232326', '#bdb9b0'];
   const pila = (x: number, y: number, z: number, n: number, giro = 0) => {
-    for (let i = 0; i < n; i++) { dobladas.push(matriz(x, y + 0.03 + i * 0.056, z, giro + (r() - 0.5) * 0.08)); tintes.push(GAMA[Math.floor(r() * GAMA.length)]); }
+    for (let i = 0; i < n; i++) { dobladas.push(matriz(x, y + 0.03 + i * 0.056, z, giro + (r() - 0.5) * 0.08)); tintes.push(uno(GAMA)); }
   };
   pila(-0.22, 0.9, -9.4, 3); pila(0.24, 0.9, -9.4, 2); pila(0, 0.9, -10.1, 4);
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
@@ -284,8 +278,8 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
   for (const t of ['camiseta', 'hoodie', 'puffer'] as const)
-    raiz.add(instancias(RELLENO[t], mecer(t === 'puffer' ? tela.nailon() : tela.punto()), relleno[t], relleno[t].map(() => GAMA[Math.floor(r() * GAMA.length)])));
-  raiz.add(instancias(PERCHA, int.cromo, perchas));
+    raiz.add(instancias(RELLENO[t], mecer(t === 'puffer' ? tela.nailon() : tela.punto()), relleno[t].m, relleno[t].tono));
+  raiz.add(instancias(PERCHA, int.soporte, perchas));
 
   /* ---- Colección con ficha ---- */
   const expuestas: Expuesta[] = (productos as Producto[]).map((producto) => {
@@ -295,7 +289,7 @@ export function crearTienda(colisiones: Caja[]) {
     prenda.position.set(...sitio.pos);
     prenda.rotation.y = sitio.giro;
     const gorra = producto.tipo === 'gorra';
-    if (/perchero|fondo/.test(producto.lugar)) prenda.add(malla(PERCHA, int.cromo, 0, 0.015, 0));
+    if (/perchero|fondo/.test(producto.lugar)) prenda.add(malla(PERCHA, int.soporte, 0, 0.015, 0));
     if (gorra) {
       prenda.scale.setScalar(1.35);
       raiz.add(malla(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 24), int.cromo, sitio.pos[0], 0.95, sitio.pos[2]));
@@ -339,9 +333,9 @@ export function crearTienda(colisiones: Caja[]) {
     area('#dbe8ff', 5.4, 3.8, 0, 3.58, -14.4, 1.25, [0, 0, -14.4]),
     area('#d8e2ea', 4.6, 2.4, -2.95, 1.7, muroZ, 0.7, [3, 1.5, muroZ]),
     foco('#ffd9c8', 20, 1.1, 3.8, -2.3, [-0.5, 0, -3.4], 1.12, true),
-    foco('#fff3e6', 17, 0.15, 3.3, -9, [0, 0, -9.1], 1.18, true),
-    foco('#ffe6cc', 20, -0.9, 3.34, -9.15, [-3.35, 1.05, -9.15], 0.95, false),
-    foco('#ffe6cc', 20, 0.9, 3.34, -9.15, [3.35, 1.05, -9.15], 0.95, false),
+    foco('#fffaf5', 18, 0.15, 3.3, -9, [0, 0, -9.1], 1.18, true),
+    foco('#fffaf5', 23, -0.9, 3.34, -9.15, [-3.35, 1.05, -9.15], 0.95, false),
+    foco('#fffaf5', 23, 0.9, 3.34, -9.15, [3.35, 1.05, -9.15], 0.95, false),
   ];
   // Raíl con proyectores
   const carril = new Barras();
@@ -355,7 +349,7 @@ export function crearTienda(colisiones: Caja[]) {
   const colgadas = expuestas.filter((e) => e.producto.tipo !== 'gorra');
 
   return {
-    raiz, espejo, expuestas,
+    raiz, espejo, espejoPared, expuestas,
     /** Ropa ligera (`true`) o completa. */
     lejos: niveles(raiz),
     /**
