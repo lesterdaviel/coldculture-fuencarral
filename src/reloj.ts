@@ -6,7 +6,6 @@ export const DURACION = 240;
 export const VELOCIDADES = [0.5, 1, 2, 4] as const;
 /** Segundos que tarda en pasar del día de la escena al de hoy, y al revés. */
 const PASO = 1.2;
-const ultimo = 24 - 1 / 60;
 /** Lo que define un día; lo demás se deriva. */
 const DATOS = ['decl', 'ecuacion', 'huso', 'abre', 'cierra'] as const;
 const ciclo = (h: number) => ((h % 24) + 24) % 24;
@@ -34,10 +33,10 @@ export class Reloj {
     this.hora = hora; this.base = base; this.dia = { ...base }; this.ahora = ahora;
   }
 
-  /** Lleva el reloj a una hora concreta, al momento. */
+  /** Lleva el reloj a una hora concreta, al momento. Pasadas las 24 sigue contando: 30 son las 6:00. */
   fijar(h: number) {
     if (this.directo) this.sincronizar(false);
-    this.hora = Math.max(0, Math.min(ultimo, h));
+    this.hora = ciclo(h);
     this.version++;
   }
 

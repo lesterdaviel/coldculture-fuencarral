@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { apartar, calcar, encendida, estadoHora, estancia, formatoHora, momento, holgura, kelvin, luminancia, pista, pixelesRueda, type Caja } from './logica.ts';
+import { apartar, calcar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, type Caja } from './logica.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
@@ -104,7 +104,7 @@ test('reloj: 240 s por día, a cualquier tasa de refresco, y pasa de 23:59 a 00:
     cerca(Math.min(r.hora, 24 - r.hora), 0.5, 1e-6);
   }
   const r = new Reloj(12, abril); r.avanzar(5); assert.equal(r.hora, 12, 'en pausa no avanza');
-  r.fijar(24); assert.equal(formatoHora(r.hora), '23:59'); r.fijar(-1); assert.equal(r.hora, 0);
+  r.fijar(30); assert.equal(r.hora, 6); r.fijar(24); assert.equal(r.hora, 0);
   r.activo = r.sujeto = true; r.avanzar(5); assert.equal(r.hora, 0, 'arrastrando espera');
 });
 
@@ -120,6 +120,11 @@ test('directo: hora y fecha de Madrid, y vuelta al día de la escena', () => {
 test('formato de reloj', () => {
   assert.equal(formatoHora(24), '00:00');
   assert.equal(formatoHora(9.0833), '09:05');
+});
+test('arco: 06 a 06, con las 18 en el centro y sin salto a medianoche', () => {
+  assert.deepEqual([6, 12, 18, 0, 5.5].map(posArco), [0, 0.25, 0.5, 0.75, 23.5 / 24]);
+  cerca(posArco(0.01) - posArco(23.99), 0.02 / 24, 1e-9);
+  for (const k of [0, 0.3, 0.75, 0.999]) cerca(posArco(horaArco(k) % 24), k, 1e-9);
 });
 test('momento del día sigue al sol de la fecha', () => {
   assert.deepEqual([0, 7.2, 9, 16, 20, 23].map((h) => momento(h, abril)), ['Madrugada', 'Amanecer', 'Mañana', 'Tarde', 'Atardecer', 'Noche']);
@@ -140,14 +145,17 @@ test('calcar cierra el contorno exterior y el hueco de una corona', () => {
   assert.ok(Math.abs(fuera / (Math.PI * 15.03 ** 2) - 1) < 0.02 && Math.abs(hueco / (Math.PI * 7.03 ** 2) - 1) < 0.03, `${fuera} ${hueco}`);
 });
 
-test('fondo: tipografía y controles siempre legibles, y sin saltos', () => {
-  const contraste = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]) };
+test('fondo: controles, logotipo y dirección siempre legibles', () => {
+  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]), '#c4201a': luminancia([196, 32, 26]), '#9c1410': luminancia([156, 20, 16]), '#ea3f34': luminancia([234, 63, 52]), '#ff6a5c': luminancia([255, 106, 92]) };
+  let sinRojo = 0;
   for (const d of [abril, dia('2027-06-21'), dia('2027-12-21')]) for (let m = 0; m < 1440; m++) {
     const e = estadoHora(m / 60, d), l = luminancia(e.fondo), q = `${formatoHora(m / 60)} ${e.fondo}`;
     assert.ok(contraste(tinta[e.tinta], l) >= 4.5, `controles ${q}`);
-    assert.ok(contraste(luminancia(e.letra), l) >= 3, `letra ${q}`);
+    assert.ok(contraste(tinta[e.acento], l) >= 4.5, `acento ${q}`);
+    if (d === abril && e.acento === e.tinta) sinRojo++;
   }
+  assert.ok(sinRojo < 150, `${sinRojo} min sin rojo`);
+  assert.equal(estadoHora(19.5, abril).acento, '#c4201a'); assert.equal(estadoHora(23, abril).acento, '#ea3f34');
 });
 test('vecinos: encienden y apagan de uno en uno', () => {
   const casas = [5, 8, 11].flatMap((v) => [-3, 0, 3].map((i) => estancia(v, i))).concat([14, 45, 48, 51].flatMap((v) => [-2, 2].map((i) => estancia(v, i)))); // plantas y huecos de la maqueta

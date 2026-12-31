@@ -1,7 +1,7 @@
 // Recorrido de cámara: de la maqueta flotante al interior, en una sola curva y en las coordenadas reales del modelo.
 // Eje: fachada en z = 0, calle hacia +z, tienda hacia -z. La entrada es el arco derecho.
 import * as THREE from 'three';
-import { MEDIDAS, pista, suave, type Caja } from './logica.ts';
+import { MEDIDAS, pista, type Caja } from './logica.ts';
 
 const RAD = Math.PI / 180;
 const ENTRADA = MEDIDAS.arcos[1];
@@ -18,11 +18,11 @@ export interface Encuadre { centro: THREE.Vector3; alto: number; ancho: number; 
  * los metros de alto que abarca el encuadre. Así el campo de visión se abre sin que cambie la escala aparente.
  */
 const FUERA: { nombre: string; p: number; mira: Lugar; giro: number; alza: number; marco: number; ancho: number; fov: number }[] = [
-  { nombre: 'Maqueta', p: 0, mira: [0, 2.2, -5], giro: 37.5, alza: 31, marco: 31.5, ancho: 28, fov: 14 },
-  { nombre: '', p: 0.05, mira: [0, 2.3, -4.95], giro: 36.6, alza: 30.8, marco: 30.9, ancho: 27.4, fov: 14.2 },
-  { nombre: 'Órbita', p: 0.1, mira: [0, 2.7, -4.8], giro: 33.5, alza: 30.2, marco: 29, ancho: 25.5, fov: 15 },
-  { nombre: '', p: 0.15, mira: [0, 4.2, -4.1], giro: 26, alza: 29, marco: 25, ancho: 21, fov: 17 },
-  { nombre: '', p: 0.2, mira: [0.05, 7, -3], giro: 15, alza: 27, marco: 19.5, ancho: 16, fov: 20 },
+  { nombre: 'Maqueta', p: 0, mira: [0, 2.2, -5], giro: 29, alza: 19, marco: 31.5, ancho: 28, fov: 14 },
+  { nombre: '', p: 0.05, mira: [0, 2.3, -4.95], giro: 28.6, alza: 19.6, marco: 30.9, ancho: 27.4, fov: 14.2 },
+  { nombre: 'Órbita', p: 0.1, mira: [0, 2.7, -4.8], giro: 27, alza: 21.5, marco: 29, ancho: 25.5, fov: 15 },
+  { nombre: '', p: 0.15, mira: [0, 4.2, -4.1], giro: 22.5, alza: 23.5, marco: 25, ancho: 21, fov: 17 },
+  { nombre: '', p: 0.2, mira: [0.05, 7, -3], giro: 14, alza: 25, marco: 19.5, ancho: 16, fov: 20 },
   { nombre: 'Aproximación', p: 0.25, mira: [0.15, 10, -1.9], giro: 3, alza: 25, marco: 14.5, ancho: 12, fov: 23.5 },
   { nombre: 'Cubierta', p: 0.3, mira: [0.35, 11.6, -1], giro: -9, alza: 21, marco: 10.5, ancho: 9, fov: 27 },
   { nombre: 'Balcones', p: 0.35, mira: [0.7, 9.2, -0.2], giro: -15, alza: 12, marco: 8, ancho: 7, fov: 30 },
@@ -91,11 +91,7 @@ export class Trayectoria {
   /** Recalcula las curvas para una proporción de pantalla. */
   medir(aspecto: number) {
     const fuera = FUERA.map(({ nombre, p, mira, giro, alza, marco, ancho, fov }): Ancla => {
-      // Portada: la maqueta baja y cede aire para que se lean las palabras de detrás; en apaisado, además, se aparta a la
-      // izquierda. En un móvil alto no hace falta: las palabras ya caben enteras por encima
-      const k = suave(0.46, 0.56, aspecto) * (1 - suave(0, 0.2, p)), l = k * suave(1, 1.5, aspecto);
-      const m = new THREE.Vector3(...mira).add(new THREE.Vector3(0.75 * l, 3.4 * k - 0.4 * l, -0.55 * l));
-      const d = Math.max(marco * (1 + 0.24 * k), (ancho * (1 + 0.16 * k)) / aspecto) / 2 / Math.tan((fov * RAD) / 2);
+      const m = new THREE.Vector3(...mira), d = Math.max(marco, ancho / aspecto) / 2 / Math.tan((fov * RAD) / 2);
       return { nombre, p, mira: m, fov, pos: new THREE.Vector3().setFromSphericalCoords(d, (90 - alza) * RAD, giro * RAD).add(m) };
     });
     const dentro = DENTRO.map(({ nombre, p, pos, mira, fov }): Ancla => ({ nombre, p, pos: new THREE.Vector3(...pos), mira: new THREE.Vector3(...mira), fov: campo(fov, aspecto) }));
@@ -121,6 +117,33 @@ export class Trayectoria {
     this.curvaPos.getPointAt(this.sPos(p), pos);
     this.curvaMira.getPointAt(this.sMira(p), mira);
     return this.fov(p);
+  }
+}
+
+/** Hueco de la pantalla que puede ocupar la maqueta, de -1 a 1 en los dos ejes. */
+export interface Hueco { x0: number; x1: number; y0: number; y1: number }
+/** Silueta de la maqueta, medida sobre su geometría: peana, barandilla, cuerpo bajo, aleros, cumbrera, chimeneas y antena. */
+const SILUETA = [
+  ...[-5.6, 5.6].flatMap((x) => [[x, -4.8, 7.45], [x, -4.8, -17.87], [x, 0, 7.4], [x, 0, -17.75], [x * 0.83, 14.4, 0.55], [x * 0.83, 14.4, -9.53], [x * 0.8, 4.9, -17.03], [x * 0.82, 15.4, -4.5]]),
+  [-5.4, 2, 2.5], [-3.3, 16.5, -6.7], [-3.3, 16.5, -2.6], [2.9, 16.5, -6.7], [2.9, 16.5, -2.6], [1, 17.6, -4.6],
+].map((p) => new THREE.Vector3(...p));
+const F = new THREE.Vector3(), D = new THREE.Vector3(), A = new THREE.Vector3(), Q = new THREE.Vector3();
+/** Acerca y desplaza la cámara, sin cambiar su dirección, hasta que la silueta proyectada llena el hueco y queda centrada en él. */
+export function encajar(pos: THREE.Vector3, mira: THREE.Vector3, fov: number, aspecto: number, h: Hueco) {
+  const t = Math.tan((fov * RAD) / 2);
+  F.subVectors(mira, pos).normalize(); D.crossVectors(F, Q.set(0, 1, 0)).normalize(); A.crossVectors(D, F);
+  // Con un campo tan cerrado la perspectiva casi no pesa: cuatro vueltas dejan el error por debajo del píxel
+  for (let i = 0; i < 4; i++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of SILUETA) {
+      Q.subVectors(p, pos);
+      const z = Q.dot(F) * t, x = Q.dot(D) / (z * aspecto), y = Q.dot(A) / z;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const s = Math.max((x1 - x0) / (h.x1 - h.x0), (y1 - y0) / (h.y1 - h.y0)), d = pos.distanceTo(mira);
+    Q.copy(D).multiplyScalar(((x0 + x1) / 2 - ((h.x0 + h.x1) / 2) * s) * d * t * aspecto).addScaledVector(A, ((y0 + y1) / 2 - ((h.y0 + h.y1) / 2) * s) * d * t);
+    mira.add(Q);
+    pos.copy(mira).addScaledVector(F, -d * s);
   }
 }
 
