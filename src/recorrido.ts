@@ -35,10 +35,11 @@ export class Recorrido {
   progreso = 0;
   meta = 0;
   prenda: Expuesta | null = null;
-  girado = false;
 
   // Órbita exterior (radianes y -1..1) y mirada interior (-1..1): valor pedido y valor suavizado
   private orbita = { giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
+  /** Orientación con la que se dejó la maqueta: al volver se recupera. */
+  private casa = { giro: 0, alza: 0 };
   private vista = { x: 0, y: 0, xMeta: 0, yMeta: 0 };
   private raton = { x: 0, y: 0, xs: 0, ys: 0 };
   private intro = { v: 0 };
@@ -96,7 +97,7 @@ export class Recorrido {
     this.ev.cerrar();
     this.viaje?.kill();
     this.viaje = null;
-    if (p < 0.1) { this.recentrar(); this.girado = false; }
+    if (p < 0.1) this.orientar();
     // Con movimiento reducido no hay vuelo automático
     if (calma.matches) { this.meta = this.progreso = p; return; }
     this.viaje = gsap.to(this, {
@@ -106,11 +107,11 @@ export class Recorrido {
   /** Arrastre del indicador: la meta salta, la cámara recorre todo el camino. */
   fijar(p: number) { this.tomar(); this.meta = clamp(p, 0, 1); }
 
-  private recentrar() {
-    const o = this.orbita;
-    // Fuera de cámara no hace falta animarlo
-    if (libertadOrbita(this.progreso) === 0) o.giro = o.alza = 0;
-    o.giroMeta = o.alzaMeta = 0;
+  /** Vuelve a la orientación que tenía la maqueta. Si ya se está en ella, la pone de frente. */
+  private orientar() {
+    const c = this.casa;
+    if (this.progreso < 0.1) c.giro = c.alza = 0;
+    this.orbita.giroMeta = c.giro; this.orbita.alzaMeta = c.alza;
   }
 
   /** El usuario toma el mando: cesan la presentación y cualquier vuelo. */
@@ -170,7 +171,9 @@ export class Recorrido {
     // En la maqueta se puede dar vueltas sin fin; fuera de ella el giro queda en ±180° y se recoge en proporción
     if (w === 1) { const n = Math.round(o.giro / (2 * PI)) * 2 * PI; if (n) { o.giro -= n; o.giroMeta -= n; } }
     else o.giroMeta = clamp(o.giroMeta, -PI, PI);
-    if (w === 0) o.giro = o.alza = o.giroMeta = o.alzaMeta = 0;
+    if (p < 0.1) { this.casa.giro = o.giroMeta; this.casa.alza = o.alzaMeta; }
+    // Dentro el giro no se ve: se deja ya puesto el de la vuelta
+    if (w === 0) { o.giro = o.giroMeta = this.casa.giro; o.alza = o.alzaMeta = this.casa.alza; }
     const s = calma.matches ? 60 : 9;
     o.giro = hacia(o.giro, o.giroMeta, s, dt);
     o.alza = hacia(o.alza, o.alzaMeta, s, dt);
@@ -243,7 +246,6 @@ export class Recorrido {
       // Con menos libertad, el mismo gesto sigue moviendo lo mismo en pantalla
       this.orbita.giroMeta -= (a * AJUSTES.giro) / Math.max(w, 0.2);
       this.orbita.alzaMeta = clamp(this.orbita.alzaMeta + (b * 2) / Math.max(w, 0.2), -1, 1);
-      this.girado = true;
     }
   }
 

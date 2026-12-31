@@ -7,7 +7,7 @@ import { PALETA, envejecer, ext, int } from '../materials';
 import { azar, lienzo } from '../proceduralTextures';
 import { Barras, alisar, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
 import { geometriaRotulo } from './rotulo';
-import { VIVIENDA, pano } from './ventanas';
+import { pano } from './ventanas';
 
 const { ancho: W, bajo: BAJO, fondo: FONDO, fondoAlto: ALTO_Z, vano, luz } = MEDIDAS;
 const X = W / 2;
@@ -118,7 +118,7 @@ function buhardilla(raiz: THREE.Group, x: number) {
     t.rotation.z = -s * Math.atan2(0.34, w / 2 + 0.1);
     raiz.add(t);
   }
-  raiz.add(pano(0.72, 0.8, VIVIENDA, x, y + 0.12, z + 0.006));
+  raiz.add(pano(0.72, 0.8, x, y + 0.12, z + 0.006));
   const v = malla(new THREE.PlaneGeometry(0.72, 0.8), ext.vidrio, x, y + 0.52, z + 0.03);
   v.castShadow = false;
   raiz.add(v);
@@ -469,7 +469,7 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
       raiz.add(moldura([[0, 0], [0.05, 0.02], [0.08, 0.06], [0.13, 0.08], [0.13, 0.12], [-0.05, 0.15]], x - 0.74, x + 0.74, -0.05, 0.04, ext.moldura, y + 2.5));
       raiz.add(malla(new RoundedBoxGeometry(0.2, 0.3, 0.1, 2, 0.02), ext.moldura, x, y + 2.42, 0.06));
       // Interior, carpintería retranqueada y vidrio
-      raiz.add(pano(1.14, 2.3, VIVIENDA, x, y, -MURO + 0.012));
+      raiz.add(pano(1.14, 2.3, x, y, -MURO + 0.012));
       const vid = malla(new THREE.PlaneGeometry(1.1, 2.26), ext.vidrio, x, y + 1.15, -MURO + 0.09);
       vid.castShadow = false; raiz.add(vid);
       const zm = -MURO + 0.11;
@@ -521,7 +521,7 @@ export function crearEdificio(raiz: THREE.Group, solido: Solido) {
   // Huecos del patio trasero
   for (let f = 0; f < 3; f++) for (const x of [-2.2, 2.2]) {
     const y = BAJO + 0.9 + f * PLANTA;
-    raiz.add(caja(1.1, 0.07, 0.16, ext.moldura, x, y - 0.06, -ALTO_Z - 0.06), pano(0.86, 1.32, VIVIENDA, x, y + 0.03, -ALTO_Z - 0.012, Math.PI));
+    raiz.add(caja(1.1, 0.07, 0.16, ext.moldura, x, y - 0.06, -ALTO_Z - 0.06), pano(0.86, 1.32, x, y + 0.03, -ALTO_Z - 0.012, Math.PI));
     for (const l of [-0.45, 0, 0.45]) raiz.add(caja(0.06, 1.38, 0.06, ext.moldura, x + l, y, -ALTO_Z - 0.03));
     raiz.add(caja(0.96, 0.06, 0.06, ext.moldura, x, y + 1.33, -ALTO_Z - 0.03));
   }

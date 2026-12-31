@@ -30,6 +30,11 @@ const metal = (nombre: Superficie, relieve = 1): Std =>
  * Suciedad que no se repite con la textura: depende de la posición real en el edificio.
  * `glsl` puede modificar `diffuseColor`, `roughnessFactor` y `gCharco` (1 = agua: alisa la normal).
  */
+/** Segundos de brisa. Todo lo que se mece lee este reloj; si se pide menos movimiento, no avanza. */
+export const brisa = { value: 0 };
+/** Alumbrado público cálido, de unos 3000 K. */
+export const LAMPARA = '#ffb46b';
+
 export function envejecer<T extends THREE.MeshStandardMaterial>(m: T, clave: string, glsl = ''): T {
   // Fuera no llegan los focos ni las luces de área del local: se quitan del shader y salen gratis
   const luces = THREE.ShaderChunk.lights_fragment_begin
@@ -109,6 +114,21 @@ export const ext = {
   }), 'liso'),
 };
 
+// Vidrio antiguo: aguas fijas que deforman el reflejo y una vibración mínima, la de una hoja con el paso de la calle
+const liso = ext.vidrio.onBeforeCompile;
+ext.vidrio.onBeforeCompile = (s, r) => {
+  liso(s, r);
+  s.uniforms.uBrisa = brisa;
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uBrisa;')
+    .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+      nonPerturbedNormal = normalize(nonPerturbedNormal + vec3(
+        0.011 * sin(vMundo.y * 2.3 + vMundo.x * 1.1) + 0.004 * sin(uBrisa * 0.42 + vMundo.y * 1.3 + vMundo.x),
+        0.008 * sin(vMundo.x * 2.9 + vMundo.y * 0.7) + 0.003 * sin(uBrisa * 0.31 + vMundo.x * 1.7), 0.0));`)
+    .replace('normal = normalize(mix(normal, nonPerturbedNormal, gCharco));', 'normal = nonPerturbedNormal;');
+};
+ext.vidrio.customProgramCacheKey = () => 'vidrio';
+
 // El nombre identifica cada material en la exportación a Blender (`blender/hornear.py`)
 for (const [k, m] of Object.entries(ext)) m.name = k;
 
@@ -150,6 +170,18 @@ export const tela = {
   nailon: (p: Fis = {}) => fis({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
   lona: (p: Fis = {}) => fis({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
 };
+/** Ropa colgada: el bajo se mece unos milímetros y cada percha lleva su compás. La percha está en el origen de la prenda. */
+export function mecer<T extends THREE.Material>(m: T): T {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uBrisa = brisa;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBrisa;')
+      .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+        float fase = instanceMatrix[3].x * 5.0 + instanceMatrix[3].z * 7.0;
+        transformed.z -= 0.014 * min(position.y, 0.0) * (sin(uBrisa * 0.8 + fase) + 0.4 * sin(uBrisa * 1.7 + fase * 2.0 + position.x * 4.0));`);
+  };
+  m.customProgramCacheKey = () => 'mecida';
+  return m;
+}
 // Las prendas llevan dos juegos de UV: el 0 proyecta el estampado y el 1 sigue el hilo del tejido
 for (const t of ['punto', 'nailon', 'lona'] as const) {
   const m = superficie(t);

@@ -5,12 +5,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { compilados, compilar } from '../compilar';
 import type { Caja } from '../logica';
-import { envejecer, ext } from '../materials';
+import { brisa, envejecer, ext, LAMPARA } from '../materials';
 import { RUIDO_GLSL } from '../proceduralTextures';
 import { Barras, caja, fundir, instancias, malla, matriz, uvCaja } from '../recursos';
 import { BOCA, crearEdificio, P, type Solido } from './exteriorDiorama';
 import type { cargarHorneado } from './horneado';
-import { cuarto } from './ventanas';
 import reflejoVert from '../shaders/reflejo.vert?raw';
 import charcoFrag from '../shaders/charco.frag?raw';
 
@@ -62,7 +61,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const banda = envejecer(new THREE.MeshPhysicalMaterial({ color: '#f4f1e8', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, emissive: '#fff2dd', emissiveIntensity: 0 }), 'liso');
   raiz.add(instancias(new THREE.CylinderGeometry(0.0535, 0.0535, 0.075, 22, 1, true), banda, xs.flatMap((x) => [0.4, 0.52].map((y) => matriz(x, y, 2.42)))));
   const fuste = torno([[0.21, 0], [0.21, 0.1], [0.18, 0.14], [0.17, 0.26], [0.12, 0.36], [0.13, 0.5], [0.13, 0.86], [0.09, 0.94], [0.1, 1], [0.06, 1.08], [0.05, 2.1], [0.065, 2.14], [0.05, 2.18], [0.042, 3.08], [0.09, 3.16], [0.09, 3.22], [0.03, 3.3]], 24);
-  const farolMat = envejecer(new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffb45e', emissiveIntensity: 0, roughness: 0.3 }), 'liso');
+  const farolMat = envejecer(new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: LAMPARA, emissiveIntensity: 0, roughness: 0.3 }), 'liso');
   const farol = malla(new THREE.CylinderGeometry(0.2, 0.11, 0.42, 4), farolMat, 4.6, 3.52, 2.25);
   farol.castShadow = false;
   const jaula = new Barras();
@@ -73,9 +72,10 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   const conoMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uFuerza: { value: 0 } },
+    uniforms: { uFuerza: { value: 0 }, uBrisa: brisa },
     vertexShader: 'varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = isPerspectiveMatrix(projectionMatrix) ? -p.xyz : vec3(0.0, 0.0, 1.0); gl_Position = projectionMatrix * p; }'.replace('void main', 'bool isPerspectiveMatrix(mat4 m) { return m[2][3] == -1.0; } void main'),
-    fragmentShader: 'uniform float uFuerza; varying float vY; varying vec3 vN, vV; void main() { float b = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(1.0, 0.56, 0.22) * uFuerza * b * b * vY * vY, 1.0); }',
+    // La humedad pasa despacio por el haz
+    fragmentShader: 'uniform float uFuerza, uBrisa; varying float vY; varying vec3 vN, vV; void main() { float b = abs(dot(normalize(vN), normalize(vV))), a = 1.0 + 0.1 * sin(vY * 9.0 + uBrisa * 0.5) * sin(vY * 4.0 - uBrisa * 0.27 + vN.x * 2.0); gl_FragColor = vec4(vec3(1.0, 0.46, 0.15) * uFuerza * a * b * b * vY * vY, 1.0); }',
   });
   const cono = malla(new THREE.CylinderGeometry(0.16, 1.55, 3.3, 40, 1, true), conoMat, 4.6, 1.68, 2.25);
   cono.castShadow = cono.receiveShadow = false;
@@ -106,7 +106,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     transparent: true, depthWrite: false, uniforms: { uFuerza: { value: 0.62 } },
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     // Distancia a la planta de la peana, 10,8 × 25 m
-    fragmentShader: 'uniform float uFuerza; varying vec2 vP; void main() { float d = length(max(abs(vP) - vec2(4.4, 11.5), 0.0)); float k = 1.0 - smoothstep(0.0, 11.0, d); gl_FragColor = vec4(0.0, 0.0, 0.0, uFuerza * k * k); }',
+    fragmentShader: 'uniform float uFuerza; varying vec2 vP; void main() { float d = length(max(abs(vP) - vec2(4.4, 11.5), 0.0)); float k = 1.0 - smoothstep(0.0, 8.5, d); gl_FragColor = vec4(0.0, 0.0, 0.0, uFuerza * k * k); }',
   }));
   sombra.rotation.x = -PI2;
   sombra.position.set(0, new THREE.Box3().setFromObject(raiz).min.y - 0.4, -5.2);
@@ -131,12 +131,29 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   contacto.renderOrder = 1;
   raiz.add(contacto);
 
+  // Derrame de la tienda: la luz blanca del local sale por los dos arcos, se abre sobre la acera y se tiñe de rojo en los bordes
+  const derrame = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 2.5).rotateX(-PI2).translate(0, 0, 1.36), new THREE.ShaderMaterial({
+    name: 'derrame', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    uniforms: { uFuerza: { value: 0 } }, vertexShader: contacto.material.vertexShader,
+    fragmentShader: `uniform float uFuerza; varying vec2 vP;
+      float haz(float c, float a) { return 1.0 - smoothstep(a * 0.55, a, abs(vP.x - c)); }
+      void main() {
+        if (vP.x < ${(BOCA.x + 0.1).toFixed(2)} && vP.y > ${BOCA.z0.toFixed(2)}) discard;
+        float z = vP.y, cae = exp(-z * 0.95) * (1.0 - smoothstep(1.9, 2.6, z)), b = max(haz(-1.95, 0.85 + z * 0.3), haz(1.95, 0.85 + z * 0.3)), r = max(haz(-1.95, 1.3 + z * 0.55), haz(1.95, 1.3 + z * 0.55));
+        gl_FragColor = vec4((vec3(1.0, 0.62, 0.45) * b + vec3(0.9, 0.05, 0.02) * r) * cae * uFuerza, 1.0);
+      }`,
+  }));
+  derrame.position.y = 0.004;
+  derrame.renderOrder = 2;
+  raiz.add(derrame);
+
   medianera.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   corte.visible = true;
 
   // Con el GLB cargado, la maqueta usa sus mapas horneados. Al acercarse, el detalle procedural, más fino, se funde
   // encima de la misma geometría: los dos se dibujan a la vez solo durante ese tramo.
-  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0, paso = 0;
+  let horneado: Awaited<ReturnType<typeof cargarHorneado>> = null, encendido = 0, abierta = 0, noche = 0, paso = 0;
   const finas = conModelo ? raiz.children.filter((o) => HORNEADAS.includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '')) : [];
   const materiales = [...new Set(finas.map((o) => (o as THREE.Mesh).material as THREE.Material))];
   const fundible = (si: boolean) => {
@@ -148,6 +165,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     tiraMat.color.setRGB(1, 0.34, 0.24).multiplyScalar(0.7 + encendido * 2.2 + paso * 6);
     rotulos.color.setScalar(1.05 + encendido * 0.6 + paso * 1.1);
     haloMat.opacity = encendido * 0.2 + paso * 0.55;
+    derrame.material.uniforms.uFuerza.value = 0.34 * encendido * (0.45 + 0.55 * abierta) * (1 + 0.5 * paso);
   };
 
   return {
@@ -181,21 +199,22 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
       for (const o of finas) o.userData.sustituida = true;
       fundible(true);
       raiz.add(horneado.raiz);
-      horneado.luces(encendido);
+      horneado.luces(noche);
       return true;
     },
-    /** Enciende rótulos, ventanas y farolas. */
-    luces(n: number) {
-      encendido = n;
-      horneado?.luces(n);
+    /** `n`: rótulos y neón. `f`: farola. `a`: tienda abierta. Van de 0 a 1. */
+    luces(n: number, f: number, a: number) {
+      encendido = n; abierta = a;
+      // El mapa nocturno trae juntas la farola y la tienda: manda la farola, que es la que más superficie alumbra
+      noche = 0.3 * n + 0.7 * f;
+      horneado?.luces(noche);
       neon();
-      banda.emissiveIntensity = n * 0.16;
-      conoMat.uniforms.uFuerza.value = n * 0.2;
-      cuarto.uniforms.uLuces.value = n;
-      farolMat.emissiveIntensity = n * 7;
+      banda.emissiveIntensity = f * 0.16;
+      conoMat.uniforms.uFuerza.value = f * 0.2;
+      farolMat.emissiveIntensity = f * 5;
       ext.rojo.emissive.set('#e01808');
       ext.rojo.emissiveIntensity = n * 0.1;
-      lucernario.color.set('#ffe2d8').multiplyScalar(0.55 + n * 1.3);
+      lucernario.color.set('#ffe2d8').multiplyScalar(0.55 + n * (0.5 + 0.8 * a));
       luzTren.color.set('#ffe2b4').multiplyScalar(1.1 + n * 1.2);
     },
   };

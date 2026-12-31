@@ -1,5 +1,6 @@
 // Luces de la escena. Quién las enciende y a qué hora lo decide `cycle.ts`.
 import * as THREE from 'three';
+import { LAMPARA } from './materials';
 
 /** Todo lo que puede dar sombra: la peana entera con el edificio. */
 const TODO = new THREE.Box3(new THREE.Vector3(-5.6, -5.2, -17.9), new THREE.Vector3(5.6, 16.2, 7.5));
@@ -26,7 +27,7 @@ export function crearLuces(escena: THREE.Scene, movil: boolean) {
     return l;
   });
   const farola = new THREE.PointLight('#fff', 0, 12, 1.8);
-  farola.color.set('#ffab5e');
+  farola.color.set(LAMPARA);
   farola.position.set(4.6, 3.4, 2.25);
   escena.add(sol, sol.target, cielo, ...rojos, farola);
 

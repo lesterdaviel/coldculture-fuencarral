@@ -10,6 +10,11 @@ export const MADRID = { lat: 40.42283, lon: -3.70113, zona: 'Europe/Madrid' };
 export const ORIENTACION = 99.6;
 /** Día de la escena: el sol culmina a 62°, la altura que ya usaba la maqueta. */
 export const DIA_ESCENA = '04-23';
+/**
+ * Horario de la tienda de Fuencarral 41, [abre, cierra], según https://coldcultureworldwide.com/es/pages/stores/madrid
+ * (consultado el 31-12-2026). La web no detalla festivos: aquí tampoco se distinguen.
+ */
+export const HORARIO = { laborable: [11, 22], domingo: [12, 21] };
 
 /** Un día solar. Los tres primeros datos lo definen; el resto son horas de reloj derivadas de ellos. */
 export interface DiaSolar {
@@ -17,6 +22,8 @@ export interface DiaSolar {
   decl: number; ecuacion: number; huso: number;
   mediodia: number; alba: number; ocaso: number;
   albaCivil: number; ocasoCivil: number; albaAstro: number; ocasoAstro: number;
+  /** Horario comercial de ese día de la semana. */
+  abre: number; cierra: number;
 }
 
 /** Horas que faltan o sobran del mediodía solar cuando el sol está a `grados` sobre el horizonte. */
@@ -49,7 +56,8 @@ export function diaSolar(t: Date): DiaSolar {
   const g = (2 * Math.PI * n) / 365;
   const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
   const ecuacion = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
-  return derivar({ decl, ecuacion, huso: z } as DiaSolar);
+  const [abre, cierra] = local.getUTCDay() ? HORARIO.laborable : HORARIO.domingo;
+  return derivar({ decl, ecuacion, huso: z, abre, cierra } as DiaSolar);
 }
 
 /** Dirección hacia el sol en ejes del modelo, escrita en `dir`. Devuelve su elevación en grados. */

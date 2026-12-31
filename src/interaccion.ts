@@ -56,8 +56,8 @@ export function crearInteraccion(
     const prenda = golpe && expuestas.find((x) => x.zona === golpe.object)!;
     if (prenda && alcance(prenda) > 0.3) return { tipo: 'prenda', prenda };
     const muro = rec.progreso < 0.55 && rayo.intersectObjects(casa, false)[0];
-    // El acceso es el frente de la planta baja, a la calle
-    return muro ? { tipo: 'tienda', acceso: muro.point.z > -0.6 && muro.point.y < 4.4 } : null;
+    // La tienda es la planta baja entera: el frente y la sección abierta del costado
+    return muro ? { tipo: 'tienda', acceso: muro.point.y < 4.4 } : null;
   };
 
   /* ---- Cursor sobre la casa: gira o entra ---- */

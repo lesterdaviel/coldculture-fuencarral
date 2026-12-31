@@ -7,6 +7,8 @@ export const VELOCIDADES = [0.5, 1, 2, 4] as const;
 /** Segundos que tarda en pasar del día de la escena al de hoy, y al revés. */
 const PASO = 1.2;
 const ultimo = 24 - 1 / 60;
+/** Lo que define un día; lo demás se deriva. */
+const DATOS = ['decl', 'ecuacion', 'huso', 'abre', 'cierra'] as const;
 const ciclo = (h: number) => ((h % 24) + 24) % 24;
 
 export class Reloj {
@@ -26,7 +28,7 @@ export class Reloj {
   private ahora: () => number;
   private hoy: DiaSolar | null = null;
   private tramo = -1;
-  private viaje = { k: 1, hora: 0, decl: 0, ecuacion: 0, huso: 0 };
+  private viaje = { k: 1, hora: 0, decl: 0, ecuacion: 0, huso: 0, abre: 0, cierra: 0 };
 
   constructor(hora: number, base: DiaSolar, ahora: () => number = Date.now) {
     this.hora = hora; this.base = base; this.dia = { ...base }; this.ahora = ahora;
@@ -44,8 +46,7 @@ export class Reloj {
     if (si === this.directo) return;
     this.directo = si;
     this.activo = true;
-    const { decl, ecuacion, huso } = this.dia;
-    this.viaje = { k: 0, hora: this.hora, decl, ecuacion, huso };
+    Object.assign(this.viaje, this.dia, { k: 0, hora: this.hora });
   }
 
   /** `s`: segundos reales desde el último fotograma, sea cual sea la tasa de refresco. */
@@ -66,7 +67,7 @@ export class Reloj {
     if (v.k >= 1) return;
     v.k = Math.min(1, v.k + s / PASO);
     const k = v.k * v.k * (3 - 2 * v.k), d = this.dia;
-    for (const c of ['decl', 'ecuacion', 'huso'] as const) d[c] = v[c] + (destino[c] - v[c]) * k;
+    for (const c of DATOS) d[c] = v[c] + (destino[c] - v[c]) * k;
     derivar(d);
     // Hacia el directo, la hora llega por el camino corto alrededor de la esfera
     if (this.directo) this.hora = ciclo(v.hora + (ciclo(this.hora - v.hora + 12) - 12) * k);

@@ -1,8 +1,8 @@
 // Ciclo de 24 horas: un solo punto que lleva la hora a sol, sombras, cielo, exposición, rótulos, ventanas, farola y charcos.
 import * as THREE from 'three';
 import { RECIBE, type crearLuces } from './lighting';
-import { crearEstado, estadoHora } from './logica';
-import { cuarto } from './mundo/ventanas';
+import { crearEstado, estadoHora, type EstadoHora } from './logica';
+import { cuarto, encenderVentanas } from './mundo/ventanas';
 import type { crearEntorno } from './proceduralEnvironment';
 import type { DiaSolar } from './solar';
 
@@ -11,13 +11,13 @@ const css = (c: readonly number[]) => `rgb(${c.join(', ')})`;
 
 export function crearCiclo(
   renderer: THREE.WebGLRenderer, escena: THREE.Scene, entorno: ReturnType<typeof crearEntorno>,
-  luces: ReturnType<typeof crearLuces>, encender: (n: number) => void, movil: boolean,
+  luces: ReturnType<typeof crearLuces>, encender: (e: EstadoHora) => void, movil: boolean,
 ) {
   const { sol, cielo, rojos, farola } = luces, raiz = document.documentElement.style;
   const e = crearEstado(), dir = new THREE.Vector3(), ultima = new THREE.Vector3();
   // El mapa se rehace cuando el sol se ha movido lo que se nota en pantalla: unos dos centímetros de sombra en el alero
   const umbral = Math.cos(((movil ? 0.16 : 0.07) * Math.PI) / 180);
-  let recibe = RECIBE.maqueta, fondo = '', letra = '', tinta = '', encendido = -1;
+  let recibe = RECIBE.maqueta, fondo = '', letra = '', tinta = '';
 
   const proyectar = () => {
     ultima.copy(dir);
@@ -48,13 +48,13 @@ export function crearCiclo(
       cielo.color.setRGB(...e.horizonte);
       // El suelo devuelve luz solo si el sol le llega: más cuanto más alto está
       cielo.groundColor.setRGB(...e.sol).multiplyScalar(0.5 * (e.intensidad / 5.2) * Math.max(0, dir.y));
-      cielo.intensity = 0.12 + 0.4 * e.dia;
+      cielo.intensity = 0.55 - 0.03 * e.dia; // de noche, el azul del cielo abre los negros
       for (const l of rojos) l.intensity = e.luces * 5.5;
-      farola.intensity = e.luces * 16;
-      // Ventanas de la casa: la hora decide quién sigue despierto y el cielo, la luz que entra
-      cuarto.uniforms.uHora.value = h;
-      cuarto.uniforms.uCielo.value.setRGB(...e.horizonte).multiplyScalar(0.25 + 0.75 * e.dia);
-      if (e.luces !== encendido) encender((encendido = e.luces));
+      farola.intensity = e.farola * 16;
+      // Ventanas de la casa: cada vecino decide cuándo enciende y el cielo, la luz que entra
+      encenderVentanas(h, e.elevacion);
+      cuarto.uniforms.uCielo.value.setRGB(...e.horizonte).multiplyScalar(0.5 + 0.5 * e.dia);
+      encender(e);
       // Estilos de la página: solo cuando el color, en 8 bits, cambia de verdad
       const f = css(e.fondo), l = css(e.letra);
       if (f !== fondo) raiz.setProperty('--fondo', (fondo = f));

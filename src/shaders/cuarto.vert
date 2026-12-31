@@ -1,4 +1,6 @@
-attribute vec4 cuarto; // ancho, alto, tipo, semilla
+attribute vec4 cuarto; // ancho, alto, hueco, semilla
+uniform vec3 uLuz[HUECOS];
+flat varying vec3 vLuz;
 varying vec2 vUv;
 varying vec3 vRayo;
 flat varying vec4 vCuarto;
@@ -8,6 +10,7 @@ flat varying vec4 vCuarto;
 void main() {
   vUv = uv;
   vCuarto = cuarto;
+  vLuz = uLuz[int(cuarto.z + 0.5)];
   vec4 mundo = modelMatrix * vec4(position, 1.0);
   // La maqueta usa cámara ortográfica: allí todos los rayos son paralelos al eje de la vista
   vec3 d = isPerspectiveMatrix(projectionMatrix) ? mundo.xyz - cameraPosition

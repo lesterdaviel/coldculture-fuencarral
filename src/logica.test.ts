@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
-import { acimut, diaSolar, posicionSol } from './solar.ts';
-import { apartar, calcar, estadoHora, formatoHora, momento, holgura, kelvin, pista, pixelesRueda, type Caja } from './logica.ts';
+import { acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
+import { apartar, calcar, encendida, estadoHora, estancia, formatoHora, momento, holgura, kelvin, luminancia, pista, pixelesRueda, type Caja } from './logica.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
@@ -138,4 +138,34 @@ test('calcar cierra el contorno exterior y el hueco de una corona', () => {
   const area = (l: [number, number][]) => Math.abs(l.reduce((s, [x, y], i) => { const [a, b] = l[(i + 1) % l.length]; return s + x * b - a * y; }, 0) / 2);
   const [fuera, hueco] = lazos.map(area).sort((a, b) => b - a);
   assert.ok(Math.abs(fuera / (Math.PI * 15.03 ** 2) - 1) < 0.02 && Math.abs(hueco / (Math.PI * 7.03 ** 2) - 1) < 0.03, `${fuera} ${hueco}`);
+});
+
+test('fondo: tipografía y controles siempre legibles, y sin saltos', () => {
+  const contraste = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const tinta: Record<string, number> = { '#000': 0, '#fff': 1, '#f2f0e6': luminancia([242, 240, 230]) };
+  for (const d of [abril, dia('2027-06-21'), dia('2027-12-21')]) for (let m = 0; m < 1440; m++) {
+    const e = estadoHora(m / 60, d), l = luminancia(e.fondo), q = `${formatoHora(m / 60)} ${e.fondo}`;
+    assert.ok(contraste(tinta[e.tinta], l) >= 4.5, `controles ${q}`);
+    assert.ok(contraste(luminancia(e.letra), l) >= 3, `letra ${q}`);
+  }
+});
+test('vecinos: encienden y apagan de uno en uno', () => {
+  const casas = [5, 8, 11].flatMap((v) => [-3, 0, 3].map((i) => estancia(v, i))).concat([14, 45, 48, 51].flatMap((v) => [-2, 2].map((i) => estancia(v, i)))); // plantas y huecos de la maqueta
+  const cuantas = (h: number) => casas.filter((c) => c.fuerza * encendida(h, estadoHora(h, abril).elevacion, c) > 0.3).length;
+  assert.equal(cuantas(14), 0);
+  assert.ok(cuantas(22) > casas.length * 0.6 && cuantas(3) > 0 && cuantas(3) < 5 && cuantas(4.5) === 0, `${[22, 3, 4.5].map(cuantas)}`);
+  let previas = 0;
+  for (let h = 19.5; h <= 28; h += 0.05) {
+    const n = cuantas(h % 24);
+    assert.ok(Math.abs(n - previas) <= 3, `salto a las ${formatoHora(h % 24)}: ${previas} → ${n}`);
+    previas = n;
+  }
+});
+test('tienda: horario publicado de lunes a sábado y de domingo', () => {
+  const sabado = dia('2027-04-24'), domingo = dia('2027-04-25'), abierta = (h: number, d: DiaSolar) => estadoHora(h, d).tienda;
+  assert.deepEqual([10.4, 11, 21.9, 22.6].map((h) => abierta(h, sabado)), [0, 1, 1, 0]);
+  assert.deepEqual([11.4, 12, 20.9, 21.6].map((h) => abierta(h, domingo)), [0, 1, 1, 0]);
+  const r = new Reloj(18.5, sabado, () => Date.parse('2027-04-25T10:00:00Z'));
+  r.sincronizar(true); r.avanzar(2);
+  assert.equal(r.dia.abre, 12);
 });

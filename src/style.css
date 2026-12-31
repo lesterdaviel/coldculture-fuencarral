@@ -1,13 +1,13 @@
 :root {
   --rojo: #e63329; --negro: #0a0a0a; --roto: #f2f0e6; --hormigon: #8c8c8c;
-  --fondo: #e63329; --letra: #f2f0e6; --tinta: #0a0a0a;
+  --fondo: #d92f26; --letra: #f2f0e6; --tinta: #000;
   --borde: clamp(16px, 2.4vw, 44px); --cabecera: 76px;
   --salida: cubic-bezier(.16, 1, .3, 1);
   font: 400 15px/1.5 'Inter Variable', system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--fondo); color: var(--tinta); }
+body { background: var(--fondo); color: var(--tinta); transition: color .6s; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 [hidden] { display: none !important; }
@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* Papel: un foco apenas perceptible y grano de imprenta */
 body::before, body::after { content: ''; position: fixed; inset: 0; z-index: -3; pointer-events: none; }
-body::before { background: radial-gradient(90% 85% at 44% 46%, color-mix(in oklab, var(--fondo), #fff 7%), transparent 60%), radial-gradient(130% 120% at 44% 40%, transparent 45%, color-mix(in oklab, var(--fondo), #000 16%)); }
+body::before { background: radial-gradient(90% 85% at 44% 46%, color-mix(in oklab, var(--fondo), #fff 7%), transparent 60%), radial-gradient(130% 120% at 44% 40%, transparent 60%, color-mix(in oklab, var(--fondo), #000 6%)); }
 body::after { z-index: -1; opacity: .11; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E"); }
 
 /* Tipografía monumental detrás de la maqueta. La primera línea va de margen a margen; la segunda deja el centro al edificio.
@@ -63,6 +63,9 @@ body::after { z-index: -1; opacity: .11; mix-blend-mode: overlay; background: ur
   padding: 0 var(--borde) max(var(--borde), env(safe-area-inset-bottom)); pointer-events: none;
 }
 .hud > * { pointer-events: auto; }
+/* La sombra de la maqueta se retira bajo la regla y los mandos: mismo color de fondo, contraste intacto */
+.hud::after { content: ''; position: absolute; inset: auto 0 0; height: 96px; z-index: -1; opacity: 0; pointer-events: none; background: linear-gradient(transparent, var(--fondo) 45%); transition: opacity .45s; }
+body[data-zona='maqueta'] .hud::after { opacity: 1; }
 /* Cada cifra ocupa el mismo hueco: el reloj no baila al correr */
 .reloj { display: flex; font: 400 clamp(64px, 8.6vw, 156px)/.9 Anton, sans-serif; height: .875em; pointer-events: none; transition: font-size .45s var(--salida); }
 .reloj span { width: .485em; margin-top: -.02em; text-align: center; }

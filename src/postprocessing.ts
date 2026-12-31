@@ -126,7 +126,7 @@ const REVELADO = /* glsl */ `
     float grano = azar(gl_FragCoord.xy + fract(uTiempo) * 91.7) + azar(gl_FragCoord.xy * 1.31 + fract(uTiempo) * 47.3) - 1.0;
     float luz = dot(f, vec3(0.333)); f += grano * 0.026 * (1.0 - 0.6 * luz) * c.a;
     float v = 1.0 - smoothstep(0.16, 0.62, r2) * 0.42;
-    gl_FragColor = vec4(max(f, 0.0) * v, 1.0 - (1.0 - c.a) * mix(1.0, v, 0.5));
+    gl_FragColor = vec4(max(f, 0.0) * v, 1.0 - (1.0 - c.a) * mix(1.0, v, 0.12));
   }`;
 
 export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {

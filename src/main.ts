@@ -10,7 +10,8 @@ import { crearLuces } from './lighting';
 import { suave, type Caja } from './logica';
 import { Reloj } from './reloj';
 import { DIA_ESCENA, diaSolar } from './solar';
-import { int } from './materials';
+import { brisa, int } from './materials';
+import { crearPolvo } from './mundo/polvo';
 import { crearTienda } from './mundo/store';
 import { crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
@@ -37,14 +38,19 @@ async function iniciar() {
   const movil = matchMedia('(pointer: coarse)').matches;
   const exterior = crearExterior(colisiones, !movil);
   const interior = crearTienda(colisiones);
-  escena.add(exterior.raiz, interior.raiz);
+  const polvo = crearPolvo(movil ? 260 : 700), neon = { k: 0 }; // `neon`: el puntero está sobre la tienda
+  escena.add(exterior.raiz, interior.raiz, polvo.puntos);
 
   // ?fecha=2027-12-21 enseña otra estación; sin ella, el día de primavera de la maqueta
   const pedida = new Date(`${new URLSearchParams(location.search).get('fecha')}T12:00:00Z`);
   const reloj = new Reloj(18.5, diaSolar(isNaN(+pedida) ? new Date(`${new Date().getUTCFullYear()}-${DIA_ESCENA}T12:00:00Z`) : pedida));
   const entorno = crearEntorno(renderer, escena, movil);
   const luces = crearLuces(escena, movil);
-  const ciclo = crearCiclo(renderer, escena, entorno, luces, (n) => { exterior.luces(n); interior.luces(n); }, movil);
+  const ciclo = crearCiclo(renderer, escena, entorno, luces, (e) => {
+    exterior.luces(e.luces, e.farola, e.tienda);
+    interior.luces(e.luces, e.tienda, neon.k);
+    polvo.aplicar(e);
+  }, movil);
 
   const post = crearPost(renderer, escena);
 
@@ -110,13 +116,16 @@ async function iniciar() {
   const rec = new Recorrido(lienzo, colisiones, destacada, { pulsar: (e) => interaccion.pulsar(e), cerrar: () => ui.cerrar() });
 
   const interaccion = crearInteraccion(lienzo, rec, interior.expuestas, colisiones, (o) => {
-    if (o.tipo === 'tienda') return rec.ir(HITO.tienda);
+    // Desde la maqueta, hasta la puerta; ya en la puerta, adentro
+    if (o.tipo === 'tienda') return rec.ir(rec.progreso < HITO.fachada ? HITO.entrada : HITO.tienda);
     rec.elegir(o.prenda, () => {
       const d = ui.abrir(o.prenda.producto);
       rec.encuadrar(d.x, d.y);
     });
-  }, (si) => gsap.to(neon, { k: +si, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: () => exterior.acceso(neon.k) }));
-  const neon = { k: 0 };
+  }, (si) => gsap.to(neon, { k: +si, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: () => {
+    exterior.acceso(neon.k);
+    interior.luces(ciclo.estado.luces, ciclo.estado.tienda, neon.k);
+  } }));
 
   /* ---- Tamaño y resolución adaptativa ---- */
   const maxDpr = Math.min(devicePixelRatio, 2);
@@ -161,6 +170,7 @@ async function iniciar() {
     if (p) post.dibujar(rec.camara, 0);
   }
 
+  const calma = matchMedia('(prefers-reduced-motion: reduce)');
   let antes = performance.now(), suma = 0, cuadros = 0, lentas = 0, horneada = false, completa = movil;
   renderer.setAnimationLoop((ahora) => {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
@@ -188,6 +198,7 @@ async function iniciar() {
     situar();
     if (rec.progreso < 0.37) ui.paralaje(rec.puntero.x, rec.puntero.y);
     interior.animar(ahora / 1000);
+    if (!calma.matches) interior.mecer(brisa.value = ahora / 1000);
     Object.assign(post.lente, rec.lente);
     post.dibujar(rec.camara, ahora / 1000);
     if (rec.quieto && !horneada) horneada = !hornear(renderer, 1, 1, MAPA_MAX);

@@ -7,7 +7,7 @@ const RAD = Math.PI / 180;
 const ENTRADA = MEDIDAS.arcos[1];
 
 /** Puntos del recorrido que usan la navegación y la interfaz. */
-export const HITO = { maqueta: 0, fachada: 0.5, umbral: 0.6, tienda: 0.75 };
+export const HITO = { maqueta: 0, fachada: 0.5, entrada: 0.55, umbral: 0.6, tienda: 0.75 };
 
 type Lugar = [x: number, y: number, z: number];
 export interface Ancla { nombre: string; p: number; pos: THREE.Vector3; mira: THREE.Vector3; fov: number }
