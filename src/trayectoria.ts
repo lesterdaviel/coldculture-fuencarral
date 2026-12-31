@@ -30,15 +30,16 @@ const FUERA: { nombre: string; p: number; mira: Lugar; giro: number; alza: numbe
   { nombre: 'Tienda', p: 0.45, mira: [0.5, 3, -0.05], giro: -9, alza: 3, marco: 6.4, ancho: 6.4, fov: 37 },
 ];
 
-/** Tramo a la altura de los ojos: posición, punto de mira y campo de visión. */
-const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number }[] = [
+/** Tramo a la altura de los ojos: posición, punto de mira y campo de visión, que se abre si hace falta para que quepan `ancho` metros. */
+const DENTRO: { nombre: string; p: number; pos: Lugar; mira: Lugar; fov: number; ancho?: number }[] = [
   { nombre: 'Escaparate', p: 0.5, pos: [0.35, 1.9, 6.7], mira: [0.95, 2, -0.3], fov: 41 },
   { nombre: 'Eje de la entrada', p: 0.55, pos: [ENTRADA - 0.12, 1.7, 5.3], mira: [ENTRADA - 0.1, 1.9, -1.6], fov: 47 }, // caben el rótulo y el felpudo, también con la barra inferior
   { nombre: '', p: 0.58, pos: [ENTRADA, 1.67, 2.4], mira: [ENTRADA - 0.15, 1.65, -3.4], fov: 48 },
   { nombre: 'Umbral', p: 0.6, pos: [ENTRADA, 1.65, 0.1], mira: [ENTRADA - 0.35, 1.63, -4.7], fov: 50 },
-  { nombre: '', p: 0.625, pos: [ENTRADA, 1.64, -1.35], mira: [ENTRADA - 1.2, 1.6, -5.8], fov: 53 },
-  { nombre: 'Interior', p: 0.655, pos: [ENTRADA, 1.64, -2.1], mira: [-0.7, 1.58, -5.9], fov: 56 },
-  { nombre: 'Muro de sonido', p: 0.7, pos: [1.6, 1.65, -2.7], mira: [-1.6, 1.55, -5.7], fov: 57 },
+  { nombre: '', p: 0.625, pos: [ENTRADA - 0.25, 1.64, -1.5], mira: [ENTRADA + 0.35, 1.6, -5.4], fov: 53 },
+  { nombre: 'Interior', p: 0.65, pos: [0.5, 1.65, -2.5], mira: [3, 1.65, -4.7], fov: 52 },
+  { nombre: 'Altavoces', p: 0.68, pos: [-2.1, 1.68, -3.15], mira: [3.2, 1.6, -3.2], fov: 45, ancho: 4.2 },
+  { nombre: '', p: 0.715, pos: [-1, 1.67, -3.5], mira: [2, 1.6, -7], fov: 54 },
   { nombre: 'Sala', p: 0.75, pos: [0.55, 1.66, -4], mira: [-0.25, 1.5, -9.4], fov: 57 },
   { nombre: 'Percheros', p: 0.8, pos: [0.2, 1.63, -6.2], mira: [1.35, 1.46, -10.2], fov: 54 },
   { nombre: '', p: 0.85, pos: [1.25, 1.6, -8.4], mira: [1, 1.42, -12.4], fov: 51 },
@@ -94,7 +95,10 @@ export class Trayectoria {
       const m = new THREE.Vector3(...mira), d = Math.max(marco, ancho / aspecto) / 2 / Math.tan((fov * RAD) / 2);
       return { nombre, p, mira: m, fov, pos: new THREE.Vector3().setFromSphericalCoords(d, (90 - alza) * RAD, giro * RAD).add(m) };
     });
-    const dentro = DENTRO.map(({ nombre, p, pos, mira, fov }): Ancla => ({ nombre, p, pos: new THREE.Vector3(...pos), mira: new THREE.Vector3(...mira), fov: campo(fov, aspecto) }));
+    const dentro = DENTRO.map(({ nombre, p, pos, mira, fov, ancho = 0 }): Ancla => {
+      const c = new THREE.Vector3(...pos), m = new THREE.Vector3(...mira);
+      return { nombre, p, pos: c, mira: m, fov: Math.max(campo(fov, aspecto), (2 * Math.atan(ancho / 2 / aspecto / c.distanceTo(m))) / RAD) };
+    });
     const fin: Ancla = { nombre: 'Prenda', p: 1, pos: new THREE.Vector3(), mira: this.destacada.centro.clone(), fov: campo(37, aspecto) };
     encuadrar(this.destacada, fin.fov, aspecto, fin.pos);
     this.anclas = [...fuera, ...dentro, fin];

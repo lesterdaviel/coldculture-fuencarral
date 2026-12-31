@@ -10,7 +10,7 @@ import { HITO, Trayectoria, campo, encajar, encuadrar, libertadMirada, libertadO
 export const AJUSTES = {
   amortiguacion: 5.5,        // 1/s: cuanto mayor, más pegada va la cámara a la entrada
   /** Avance máximo por segundo en cada punto: ni el gesto más brusco cruza la puerta corriendo. */
-  velocidadMax: pista([0, 0.4, 0.52, 0.7, 1], [0.16, 0.16, 0.085, 0.095, 0.1]),
+  velocidadMax: pista([0, 0.4, 0.52, 0.59, 0.63, 0.68, 0.745, 0.79, 1], [0.16, 0.16, 0.085, 0.085, 0.036, 0.02, 0.04, 0.095, 0.1]), // despacio al girar hacia los altavoces
   ventaja: 0.09,             // lo que la meta puede adelantarse a la cámara con rueda o dedo
   rueda: 1 / 4600,           // avance por píxel de rueda
   dedo: 0.3,                 // avance por alto de pantalla recorrido con el dedo
