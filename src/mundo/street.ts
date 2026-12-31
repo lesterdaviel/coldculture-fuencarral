@@ -127,8 +127,9 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
             s /= float(MUESTRAS);
           }
         #endif
-        float contacto = 0.55 * exp(-d * 3.2) + 0.2 * exp(-d * 0.55);
-        float a = 1.0 - (1.0 - 0.42 * uLuz * s * lejos) * (1.0 - contacto);
+        // Lo único simétrico es el roce con la base, denso y corto; el resto de la sombra lo pone la luz
+        float contacto = 0.62 * exp(-d * 4.2) + 0.13 * exp(-d * 0.6);
+        float a = 1.0 - (1.0 - 0.5 * uLuz * s * lejos) * (1.0 - contacto);
         gl_FragColor = vec4(vec3(0.05, 0.026, 0.014) * uDia, a * uFuerza);
       }`,
   }));

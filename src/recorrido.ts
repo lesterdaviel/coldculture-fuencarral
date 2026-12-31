@@ -21,7 +21,6 @@ export const AJUSTES = {
 const { clamp, lerp } = THREE.MathUtils;
 const PI = Math.PI, RAD = PI / 180;
 const calma = matchMedia('(prefers-reduced-motion: reduce)');
-const basculado = pista([0, 0.2, 0.34, 0.48, 1], [0.3, 0.35, 0.3, 0, 0]);
 const apertura = pista([0, 0.93, 1], [0, 0, 0.5]);
 
 /** Mezcla con amortiguación exponencial, igual a cualquier tasa de refresco. */
@@ -30,7 +29,7 @@ const hacia = (a: number, b: number, lambda: number, dt: number) => a + (b - a) 
 export class Recorrido {
   readonly camara = new THREE.PerspectiveCamera(14, 1, 1, 400);
   readonly mira = new THREE.Vector3();
-  readonly lente = { foco: 5, apertura: 0, basculado: 0 };
+  readonly lente = { foco: 5, apertura: 0 };
   readonly tray: Trayectoria;
   progreso = 0;
   meta = 0;
@@ -209,7 +208,6 @@ export class Recorrido {
 
     /* Postura de la prenda elegida: curva suave por el centro del pasillo y giro por slerp */
     const k = this.foco.k, l = this.lente;
-    l.basculado = basculado(p);
     l.apertura = apertura(p);
     l.foco = this.pos.distanceTo(this.mira);
     if (k > 0 && this.prenda) {

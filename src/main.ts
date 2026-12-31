@@ -129,9 +129,10 @@ async function iniciar() {
   } }));
 
   /* ---- Tamaño y resolución adaptativa ---- */
-  const maxDpr = Math.min(devicePixelRatio, 2);
+  const nativo = Math.min(devicePixelRatio, 2);
   // La maqueta y el interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
-  const zonas = [0, 1].map(() => ({ dpr: maxDpr, fija: false, previo: null as { media: number; dpr: number } | null }));
+  // La maqueta tiene hierros y tejas de menos de un píxel: en pantallas corrientes se dibuja a 1,5 y nunca baja de la nativa a 1x
+  const zonas = [{ dpr: movil ? nativo : Math.max(1.5, nativo), min: Math.min(1, nativo) }, { dpr: nativo, min: 0.7 }].map((z) => ({ ...z, fija: false, previo: null as { media: number; dpr: number } | null }));
   let zona = zonas[0];
   function redimensionar() {
     renderer.setPixelRatio(zona.dpr);
@@ -161,7 +162,9 @@ async function iniciar() {
   const situar = () => {
     const p = rec.progreso, z = rec.camara.position.z;
     ciclo.ver(p < 0.38 ? 'maqueta' : p < 0.56 ? 'fachada' : 'tienda');
-    ciclo.exponer(1 - suave(0.12, 0.34, p));
+    const vitrina = 1 - suave(0.12, 0.34, p);
+    ciclo.exponer(vitrina, 1 - suave(0.5, 0.6, p));
+    post.ocluir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
     interior.lejos(p < 0.3);
@@ -197,7 +200,7 @@ async function iniciar() {
       const media = suma / 45, { previo } = zona;
       zona.previo = null;
       if (previo && media > previo.media * 0.93) { zona.dpr = previo.dpr; zona.fija = true; redimensionar(); }
-      else if (!zona.fija && media > 21 && zona.dpr > 0.7) { zona.previo = { media, dpr: zona.dpr }; zona.dpr = Math.max(0.7, zona.dpr * 0.8); redimensionar(); }
+      else if (!zona.fija && media > 21 && zona.dpr > zona.min) { zona.previo = { media, dpr: zona.dpr }; zona.dpr = Math.max(zona.min, zona.dpr * 0.8); redimensionar(); }
       // Las sombras solo se aligeran si la lentitud dura: los tirones del arranque no cuentan
       lentas = media > 21 && zona.dpr <= 1 ? lentas + 1 : 0;
       if (lentas === 5) { luces.aligerar(); ciclo.proyectar(); }

@@ -106,11 +106,12 @@ export const ext = {
   rojo: envejecer(fis({ ...piel('resina', 0.5), color: '#c9170f', roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 }), 'liso'),
   /**
    * Luna de escaparate: sin `transmission`, que obligaría a dibujar la escena dos veces.
-   * Se suma el reflejo entero y el fondo pasa casi intacto, como en un vidrio fino real.
+   * Se suma el reflejo entero, que crece con el ángulo, y el fondo pierde lo que absorbe un laminado.
+   * El índice cuenta las dos caras de la hoja: 1,52 en cada una reflejan juntas lo que una sola de 1,85.
    */
   vidrio: envejecer(fis({
-    color: '#000000', roughness: 0.02, ior: 1.52, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.06, depthWrite: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, envMapIntensity: 1.2,
+    color: '#000000', roughness: 0.02, ior: 1.85, transparent: true, opacity: 0.14, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, envMapIntensity: 2.4,
   }), 'liso'),
 };
 
@@ -125,18 +126,44 @@ ext.vidrio.onBeforeCompile = (s, r) => {
       nonPerturbedNormal = normalize(nonPerturbedNormal + vec3(
         0.011 * sin(vMundo.y * 2.3 + vMundo.x * 1.1) + 0.004 * sin(uBrisa * 0.42 + vMundo.y * 1.3 + vMundo.x),
         0.008 * sin(vMundo.x * 2.9 + vMundo.y * 0.7) + 0.003 * sin(uBrisa * 0.31 + vMundo.x * 1.7), 0.0));`)
-    .replace('normal = normalize(mix(normal, nonPerturbedNormal, gCharco));', 'normal = nonPerturbedNormal;');
+    .replace('normal = normalize(mix(normal, nonPerturbedNormal, gCharco));', 'normal = nonPerturbedNormal;')
+    // El entorno está en el infinito y no sabe que delante hay una calle: donde el reflejo cae sobre el asfalto, se apaga
+    .replace('#include <opaque_fragment>', /* glsl */ `
+      vec3 rayo = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
+      vec2 cae = vMundo.xz + rayo.xz * (vMundo.y + 0.12) / max(-rayo.y, 1e-3);
+      outgoingLight *= mix(0.35, 1.0, max(step(-1e-3, rayo.y), smoothstep(6.9, 7.5, max(cae.y, abs(cae.x) + 1.7))));
+      #include <opaque_fragment>`);
 };
 ext.vidrio.customProgramCacheKey = () => 'vidrio';
 
 // El nombre identifica cada material en la exportación a Blender (`blender/hornear.py`)
 for (const [k, m] of Object.entries(ext)) m.name = k;
 
+/**
+ * El local tiene techo, pero la luz de cielo no proyecta sombra y lo atraviesa. `x`: parte que entra de verdad.
+ * `y`: exposición del interior visto desde fuera. `z`: brillo de lacas y resina, que desde arriba devuelven los paneles blancos
+ * del techo y vuelven rosa el rojo. Dentro de la tienda los tres valen 1 y no cambian nada.
+ */
+export const techo = { value: new THREE.Vector3(1, 1, 1) };
+function bajoTecho(s: THREE.WebGLProgramParametersWithUniforms, luces: string = THREE.ShaderChunk.lights_fragment_begin) {
+  s.uniforms.uTecho = techo;
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uTecho;')
+    .replace('#include <lights_fragment_begin>', luces.replace(/(getHemisphereLightIrradiance|getIndirectLightRadiance)\(/g, 'uTecho.x * $1('))
+    .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+      float brillo = mix(uTecho.z, 1.0, metalnessFactor);
+      reflectedLight.directSpecular *= brillo; reflectedLight.indirectSpecular *= brillo;
+      #ifdef USE_CLEARCOAT
+        clearcoatSpecularDirect *= brillo; clearcoatSpecularIndirect *= brillo;
+      #endif`)
+    .replace('#include <opaque_fragment>', 'outgoingLight *= uTecho.y;\n#include <opaque_fragment>');
+}
+
 /** Las luces puntuales son todas de la calle: dentro solo dejarían destellos a través del muro. */
 function sinCalle<T extends Record<string, THREE.Material>>(lista: T): T {
   const luces = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
   for (const m of Object.values(lista)) {
-    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', luces); };
+    m.onBeforeCompile = (s) => bajoTecho(s, luces);
     m.customProgramCacheKey = () => 'interior';
   }
   return lista;
@@ -164,15 +191,17 @@ export const int = sinCalle({
   microcemento: fis({ ...pbr('microcemento'), roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.16, fog: false }),
 });
 
+const tejido = (p: Fis) => { const m = fis(p); m.onBeforeCompile = (s) => bajoTecho(s); m.customProgramCacheKey = () => 'tejido'; return m; };
 /** Tejidos. El brillo rasante de la fibra (`sheen`) es lo que separa la tela del plástico. */
 export const tela = {
-  punto: (p: Fis = {}) => fis({ ...piel('punto', 0.9), sheen: 0.55, sheenRoughness: 0.55, sheenColor: '#ffffff', side: THREE.DoubleSide, fog: false, ...p }),
-  nailon: (p: Fis = {}) => fis({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
-  lona: (p: Fis = {}) => fis({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
+  punto: (p: Fis = {}) => tejido({ ...piel('punto', 0.9), sheen: 0.55, sheenRoughness: 0.55, sheenColor: '#ffffff', side: THREE.DoubleSide, fog: false, ...p }),
+  nailon: (p: Fis = {}) => tejido({ ...piel('nailon'), roughness: 0.95, sheen: 0.25, sheenRoughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, fog: false, ...p }),
+  lona: (p: Fis = {}) => tejido({ ...piel('lona'), sheen: 0.2, sheenRoughness: 0.7, side: THREE.DoubleSide, fog: false, ...p }),
 };
 /** Ropa colgada: el bajo se mece unos milímetros y cada percha lleva su compás. La percha está en el origen de la prenda. */
 export function mecer<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (s) => {
+    bajoTecho(s);
     s.uniforms.uBrisa = brisa;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBrisa;')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
