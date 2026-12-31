@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CANALE } from '../materials';
+import { CANALE } from '../tejidos';
 
 const SUELTAS = ['camiseta', 'hoodie', 'puffer'] as const;
 const EN_BARRA = ['camisetaB', 'hoodieB', 'hoodieC', 'sudadera', 'pufferB', 'vaquero', 'vaqueroB'] as const;
@@ -24,17 +24,41 @@ export const HERRAJE = vacias<Suelta | EnBarra>([...SUELTAS, ...EN_BARRA, 'jerse
 /** De cada geometría, la que la sustituye de lejos. */
 export const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
 
-/** Reparte el color exportado (oclusión, hilo, —, canalé) entre el color de vértice y la UV del tejido. `hilo` escala el punto. */
-function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
-  const uv = g.attributes.uv, uv1 = g.attributes.uv1, c = g.attributes.color, n = uv.count;
-  const color = new Float32Array(n * 3), u0 = new Float32Array(n * 2), u1 = new Float32Array(n * 2), tinte = denim ? [2.3, 1.75, 1.1] : [0.74, 0.74, 0.74];
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) color[i * 3 + k] = (0.2 + 0.8 * c.getX(i)) * (1 + (tinte[k] - 1) * c.getY(i));
-    u0[i * 2] = uv.getX(i); u0[i * 2 + 1] = 1 - uv.getY(i);
-    u1[i * 2] = uv1.getX(i) * escala; u1[i * 2 + 1] = (1 - uv1.getY(i)) * escala + (c.getW(i) > 0.5 ? CANALE : 0);
+/** Cercanía (0–1) de cada vértice a un pespunte: ahí la tela roza y se gasta. Se busca en una rejilla de celdas del tamaño del alcance. */
+function roce(p: THREE.BufferAttribute, hilo: (i: number) => boolean, alcance = 0.018) {
+  const celdas = new Map<number, number[]>(), k = (v: number) => Math.floor(v / alcance) + 128, cerca = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) if (hilo(i)) {
+    const c = (k(p.getX(i)) << 16) | (k(p.getY(i)) << 8) | k(p.getZ(i)), l = celdas.get(c);
+    if (l) l.push(i); else celdas.set(c, [i]);
   }
-  return new THREE.BufferGeometry().setIndex(g.index).setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal)
-    .setAttribute('uv', new THREE.BufferAttribute(u0, 2)).setAttribute('uv1', new THREE.BufferAttribute(u1, 2)).setAttribute('color', new THREE.BufferAttribute(color, 3));
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let d = alcance * alcance;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++)
+      for (const j of celdas.get(((k(x) + a) << 16) | ((k(y) + b) << 8) | (k(z) + c)) ?? []) d = Math.min(d, (p.getX(j) - x) ** 2 + (p.getY(j) - y) ** 2 + (p.getZ(j) - z) ** 2);
+    cerca[i] = 1 - Math.sqrt(d) / alcance;
+  }
+  return cerca;
+}
+
+/**
+ * Reparte el color exportado (oclusión, hilo, —, canalé) entre lo que lee cada tejido: la oclusión oscurece el color de vértice y
+ * `costura` lleva hilo, cercanía a la costura, hueco y, a cero, los cordones. `escala` agranda el punto.
+ */
+function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
+  const p = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv, uv1 = g.attributes.uv1, c = g.attributes.color, n = uv.count;
+  const color = new Float32Array(n * 3), u0 = new Float32Array(n * 2), u1 = new Float32Array(n * 2), costura = new Uint8Array(n * 4);
+  const cerca = denim ? roce(p, (i) => c.getY(i) > 0.5) : null;
+  for (let i = 0; i < n; i++) {
+    const rib = c.getW(i) > 0.5, e = rib && escala < 1 ? 0.42 : escala;
+    color.fill(0.2 + 0.8 * c.getX(i), i * 3, i * 3 + 3);
+    u0[i * 2] = uv.getX(i); u0[i * 2 + 1] = 1 - uv.getY(i);
+    u1[i * 2] = uv1.getX(i) * e; u1[i * 2 + 1] = (1 - uv1.getY(i)) * e + (rib ? CANALE : 0);
+    const cordon = Math.abs(u0[i * 2] - 3.45) < 0.002 && Math.abs(u0[i * 2 + 1] - 0.1) < 0.002;
+    costura.set([c.getY(i) * 255, cerca ? cerca[i] * 255 : 0, (1 - c.getX(i)) * 255, cordon ? 0 : 255], i * 4);
+  }
+  return new THREE.BufferGeometry().setIndex(g.index).setAttribute('position', p).setAttribute('normal', g.attributes.normal)
+    .setAttribute('uv', new THREE.BufferAttribute(u0, 2)).setAttribute('uv1', new THREE.BufferAttribute(u1, 2)).setAttribute('color', new THREE.BufferAttribute(color, 3))
+    .setAttribute('costura', new THREE.BufferAttribute(costura, 4, true));
 }
 
 /** Trae las prendas. Si el fichero no llega, la tienda abre con las perchas vacías. */
@@ -52,7 +76,7 @@ export async function cargarRopa() {
       metal(k, origen);
     };
     for (const k of EN_BARRA) barra(k, k);
-    barra('jersey', 'sudadera', 0.42); // el mismo corte en punto grueso
+    barra('jersey', 'sudadera', 0.16); // el mismo corte en punto grueso
   } catch (e) {
     console.warn('Sin prendas: no se ha podido cargar prendas.glb.', e);
   } finally {

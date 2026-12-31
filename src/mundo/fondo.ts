@@ -2,7 +2,8 @@
 // Las medidas salen de la perspectiva de la foto, tomando la barra a 1,78 m del suelo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canale, int, mecer, tela } from '../materials';
+import { int } from '../materials';
+import { mecer, tela } from '../tejidos';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { Barras, caja, instancias, malla, matriz } from '../recursos';
 import { COLGADA, GANCHO, GROSOR, HERRAJE, HOMBROS, PINZAS, type EnBarra } from './colgadas';
@@ -83,8 +84,8 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
     lote.tono.push(color);
     lotes.set(k, lote);
   }
-  const telas = { punto: canale(mecer(tela.punto({ vertexColors: true, sheen: 0.12, sheenRoughness: 0.7 }), 0.12)), denim: mecer(tela.denim({ vertexColors: true }), 0.12), borrego: mecer(tela.borrego({ vertexColors: true, sheen: 0.2 }), 0.1) };
-  for (const { corte, de, m, tono } of lotes.values()) raiz.add(instancias(COLGADA[corte], telas[de], m, tono), instancias(HERRAJE[corte], int.perfil, m));
+  const telas = { punto: mecer(tela.punto({ vertexColors: true })), denim: mecer(tela.denim({ vertexColors: true })), borrego: mecer(tela.borrego({ vertexColors: true })) };
+  for (const { corte, de, m, tono } of lotes.values()) raiz.add(instancias(COLGADA[corte], telas[de], m, tono), instancias(HERRAJE[corte], int.herraje, m));
   raiz.add(instancias(HOMBROS, int.soporte, perchas), instancias(GANCHO, int.perfil, ganchos), instancias(PINZAS, int.perfil, pinzas));
 
   /* ---- Rótulo: caja lacada de 10 cm separada del muro, con el logotipo hacia la derecha ---- */
@@ -126,7 +127,7 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number) {
   const cuero = int.soporte.clone(); cuero.side = THREE.DoubleSide; cuero.onBeforeCompile = int.soporte.onBeforeCompile; cuero.customProgramCacheKey = int.soporte.customProgramCacheKey;
   raiz.add(
     instancias(GORRA, tela.lona(), gorras, tonos), instancias(GORRA, tela.lona({ map: camuflaje() }), camu),
-    instancias(DOBLADA, tela.punto({ sheen: 0.12 }), dobladas, tintes), instancias(gorro, tela.punto({ sheen: 0.12 }), gorros, lanas),
+    instancias(DOBLADA, tela.punto(), dobladas, tintes), instancias(gorro, tela.punto(), gorros, lanas),
     instancias(rollo, cuero, correas), instancias(new THREE.SphereGeometry(0.0042, 8, 6), int.cromo, tachuelas),
   );
 
