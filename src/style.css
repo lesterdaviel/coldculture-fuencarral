@@ -40,17 +40,13 @@ body::after { z-index: -1; opacity: .06; mix-blend-mode: overlay; background: ur
 .lista #escena { opacity: 1; }
 #escena.arrastrando { cursor: grabbing; }
 
-/* Cabecera: destinos, indicación y lugar sobre la misma línea base */
-.cabecera { position: fixed; inset: env(safe-area-inset-top) 0 auto; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--cabecera); padding: 0 var(--borde); font-size: clamp(13px, 1.25dvh, 19px); font-weight: 400; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
+/* Cabecera: destinos y lugar sobre la misma línea base */
+.cabecera { position: fixed; inset: env(safe-area-inset-top) 0 auto; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: center; height: var(--cabecera); padding: 0 var(--borde); font-size: clamp(13px, 1.25dvh, 19px); font-weight: 400; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; pointer-events: none; }
 .modos { display: flex; gap: 24px; }
 .modos button { position: relative; padding: 0; min-height: 44px; font: inherit; letter-spacing: inherit; text-transform: inherit; pointer-events: auto; }
 .modos button::after { content: ''; position: absolute; inset: auto 0 6px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .5s var(--salida); }
 .modos button:is(:hover, [aria-pressed='true'])::after { transform: none; transform-origin: left; }
 .lugar { justify-self: end; }
-/* Cada texto nuevo sube dentro de su máscara */
-.ayuda { overflow: clip; white-space: nowrap; }
-:is(.ayuda, .cursor) > b { display: block; font-weight: inherit; animation: subir .5s var(--salida); }
-@keyframes subir { from { transform: translateY(110%); } }
 
 /* Avance del recorrido: una línea y una marca */
 .avance {
@@ -78,15 +74,13 @@ body[data-zona='maqueta'] .avance { visibility: hidden; }
 .marcha { width: 44px; height: 44px; display: grid; place-items: center; }
 .marcha path { transition: opacity .2s; }
 .marcha:not([aria-pressed='true']) .pausa, .marcha[aria-pressed='true'] .play { opacity: 0; }
-/* Ritmo y hora real: aparecen al usar el pie, y se quedan mientras manda la hora real */
+/* Hora real: aparece al usar el pie, y se queda mientras manda */
 .extra { position: absolute; left: 0; bottom: 100%; display: flex; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
 .hud:is(:hover, :focus-within) .extra, .extra:has([aria-pressed='true']) { opacity: 1; visibility: visible; transition: opacity .3s; }
 /* Texto a secas, con el mismo subrayado que la navegación */
 .mando { position: relative; min-width: 44px; height: 44px; padding: 0; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
-#directo { margin-left: 4px; }
 .mando::after { content: ''; position: absolute; inset: auto 0 10px; height: 1px; background: currentColor; transform: scaleX(0); transition: transform .5s var(--salida); }
-.mando:is(:hover:not(:disabled), [aria-pressed='true'])::after { transform: none; }
-.mando:disabled { opacity: .4; cursor: default; }
+.mando:is(:hover, [aria-pressed='true'])::after { transform: none; }
 
 /* Arco del día: una parábola que sube un 3 % de su ancho. La zona sensible pasa de 44 px sin engrosar la línea */
 .arco { flex: 1; min-width: 0; max-width: max(80dvh, 420px); margin-left: auto; padding: 20px 8px 0; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -109,20 +103,11 @@ body:not([data-zona='maqueta']) .extra { padding: 0 12px; margin-left: -12px; ba
 body:not([data-zona='maqueta']) .hud { color: var(--roto); padding-block: 0 max(14px, env(safe-area-inset-bottom)); }
 body:not([data-zona='maqueta']) .hud::before { transform: none; }
 body:not([data-zona='maqueta']) .cabecera { color: var(--roto); }
-body:not([data-zona='maqueta']) :is(.modos, .ayuda, .lugar) { width: fit-content; padding: 0 12px; background: var(--negro); }
-body:not([data-zona='maqueta']) :is(.ayuda, .lugar) { padding-block: 12px; justify-self: end; }
-body:not([data-zona='maqueta']) .ayuda:empty { visibility: hidden; }
+body:not([data-zona='maqueta']) :is(.modos, .lugar) { width: fit-content; padding: 0 12px; background: var(--negro); }
+body:not([data-zona='maqueta']) .lugar { padding-block: 12px; }
 body:not([data-zona='maqueta']) .modos { margin-left: -12px; }
 body:not([data-zona='maqueta']) .lugar { margin-right: -12px; }
 body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2px rgb(0 0 0 / .8)); }
-
-/* Cursor sobre el edificio: dice qué hace el gesto */
-.cursor { position: fixed; top: 0; left: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 32px; margin: -16px 0 0 -26px; padding: 0 10px; background: var(--negro); color: var(--roto); font-size: 13px; font-weight: 650; line-height: 20px; text-transform: uppercase; pointer-events: none; }
-.cursor > span { overflow: clip; }
-.cursor > span > b { display: block; font-weight: inherit; animation: subir .4s var(--salida); }
-.cursor[data-gesto='gira'] .entra, .cursor[data-gesto='entra'] .gira { display: none; }
-.cursor[data-gesto='entra'] { background: var(--roto); color: var(--negro); }
-.cursor.activo > span { display: none; }
 
 /* Etiqueta flotante y hotspots */
 .etiqueta {
@@ -130,9 +115,8 @@ body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2
   background: var(--negro); color: var(--roto); font-weight: 500; white-space: nowrap; pointer-events: none;
 }
 .etiqueta strong { font: 400 20px/1.1 Anton, sans-serif; }
-.hotspot { position: fixed; top: 0; left: 0; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; color: #fff; touch-action: none; }
-.hotspot::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--rojo); box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgb(0 0 0 / .35); transition: scale .18s ease-out; }
-.hotspot:is(:hover, :focus-visible)::before { scale: 1.5; }
+.hotspot { position: fixed; top: 0; left: 0; width: 44px; height: 44px; margin: -22px; color: #fff; touch-action: none; }
+.hotspot:focus-visible { box-shadow: 0 0 0 4px var(--negro); } /* se lee sobre pared blanca y sobre rojo */
 
 /* Ficha: una hoja entera, no una tarjeta */
 .ficha {
@@ -159,14 +143,8 @@ body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2
   body:has(.ficha.abierta) .avance { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 760px) {
-  .cabecera { grid-template-columns: 1fr auto; font-size: 12px; }
+  .cabecera { font-size: 12px; }
   .modos { gap: 16px; }
-  .ayuda { grid-area: 2 / 1; justify-self: start; }
-  /* En la portada no hay segunda línea: la ayuda ocupa un momento el sitio de la ciudad */
-  body[data-zona='maqueta'] .ayuda { grid-area: 1 / 2; justify-self: end; }
-  body[data-zona='maqueta'] .ayuda:empty { display: none; }
-  body[data-zona='maqueta'] .ayuda:not(:empty) + .lugar { display: none; }
-  body:not([data-zona='maqueta']) .ayuda { justify-self: start; margin-left: -12px; }
   .avance { height: 26vh; }
   body:has(.ficha.abierta) :is(.avance, .volver) { visibility: hidden; }
   .ficha { inset: auto 0 0; width: 100%; max-height: 62vh; translate: 0 100%; }

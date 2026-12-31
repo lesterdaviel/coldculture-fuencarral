@@ -3,7 +3,6 @@ import { derivar, diaSolar, type DiaSolar } from './solar.ts';
 
 /** Segundos reales que dura un día a velocidad ×1. */
 export const DURACION = 240;
-export const VELOCIDADES = [0.5, 1, 2, 4] as const;
 /** Segundos que tarda en pasar del día de la escena al de hoy, y al revés. */
 const PASO = 1.2;
 /** Lo que define un día; lo demás se deriva. */

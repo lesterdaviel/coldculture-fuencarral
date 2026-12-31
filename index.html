@@ -30,7 +30,6 @@
         <button type="button" data-ir="maqueta" aria-pressed="true">Maqueta</button>
         <button type="button" data-ir="tienda" aria-pressed="false">Tienda</button>
       </nav>
-      <p id="ayuda" class="ayuda" role="status"></p>
       <p class="lugar">Madrid, ES</p>
     </header>
 
@@ -43,12 +42,6 @@
     <div id="hotspots"></div>
     <div id="etiqueta" class="etiqueta" hidden></div>
 
-    <div id="cursor" class="cursor" aria-hidden="true" hidden>
-      <svg class="gira" viewBox="0 0 32 16" width="32" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2 2 8l6 6M24 2l6 6-6 6M2 8h28" /></svg>
-      <svg class="entra" viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 8h17M12 2l6 6-6 6" /></svg>
-      <span></span>
-    </div>
-
     <footer class="hud">
       <div class="mandos">
         <output id="reloj" class="reloj" for="hora" aria-live="off"></output>
@@ -56,7 +49,6 @@
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" fill="currentColor" d="M4 2v12l10-6z" /><path class="pausa" stroke="currentColor" stroke-width="1.5" d="M5 2v12M11 2v12" /></svg>
         </button>
         <div class="extra">
-          <button type="button" id="ritmo" class="mando">×1</button>
           <button type="button" id="directo" class="mando" aria-pressed="false" aria-label="Hora real de Madrid">Ahora</button>
         </div>
       </div>
