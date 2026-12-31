@@ -7,6 +7,7 @@ import { MEDIDAS } from '../logica';
 import { PALETA, envejecer, ext, int } from '../materials';
 import { azar, lienzo, mascaraLogo, pintarLogo } from '../proceduralTextures';
 import { Barras, alisar, alisarBisel, caja, instancias, malla, matriz, moldura, plano, uvCaja, type P3 } from '../recursos';
+import { trenMetro } from './metro';
 import { geometriaRotulo } from './rotulo';
 import { pano } from './ventanas';
 
@@ -298,20 +299,8 @@ function subsuelo(raiz: THREE.Group) {
   via.barra([-P, Y + R - 0.14, Z], [P, Y + R - 0.14, Z], 0.03);
   raiz.add(via.crear(int.acero));
 
-  // Coche de Metro
-  const blanco = envejecer(new THREE.MeshPhysicalMaterial({ color: '#dfe3e6', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }), 'liso');
-  const azul = envejecer(new THREE.MeshPhysicalMaterial({ color: '#123f8c', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }), 'liso');
-  const luzTren = new THREE.MeshBasicMaterial({ color: '#ffe9c8' });
-  const fy = Y - 0.02;
-  raiz.add(malla(new RoundedBoxGeometry(8.6, 1.72, 1.66, 6, 0.22), blanco, -0.3, fy, Z));
-  raiz.add(malla(new RoundedBoxGeometry(8.64, 0.36, 1.7, 4, 0.12), azul, -0.3, fy - 0.62, Z));
-  for (const l of [-1, 1]) for (let i = 0; i < 6; i++) {
-    const v = plano(0.95, 0.56, luzTren, -3.7 + i * 1.3, fy + 0.22, Z + l * 0.836, 0, l > 0 ? 0 : Math.PI);
-    v.receiveShadow = false; raiz.add(v);
-  }
-  const frente = plano(1.1, 0.62, ext.cable, 4.006, fy + 0.24, Z, 0, PI2);
-  raiz.add(frente);
-  for (const d of [-0.52, 0.52]) { const f = malla(new THREE.CircleGeometry(0.08, 16), luzTren, 4.012, fy - 0.32, Z + d); f.rotation.y = PI2; f.castShadow = false; raiz.add(f); }
+  // El centro y el largo son los de siempre; las ruedas bajan hasta la cabeza del carril
+  const luzTren = trenMetro(raiz, -0.3, Y - 0.02, Z, 0.51 - R);
 
   // Colectores y conducciones que asoman por el corte
   const boca = (x: number, y: number, z: number, r: number, lateral: boolean, m: THREE.Material) => {
