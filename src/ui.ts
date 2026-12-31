@@ -1,6 +1,6 @@
 // HUD editorial: reloj, control de hora, avance del recorrido y ficha de prenda.
 import { formatoHora, horaArco, momento, posArco, suave } from './logica';
-import { VELOCIDADES, type Reloj } from './reloj';
+import type { Reloj } from './reloj';
 import type { DiaSolar } from './solar';
 import { HITO } from './trayectoria';
 import type { Producto } from './mundo/prendas';
@@ -8,46 +8,28 @@ import { precio } from './interaccion';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
-const dedo = matchMedia('(pointer: coarse)').matches;
-const AYUDA = { girar: 'Arrastra y gira', entrar: dedo ? 'Desliza y entra' : 'Rueda arriba y entra', explorar: 'Mira alrededor', prenda: 'Elige una prenda' };
-
-/** Cambia un texto dentro de su máscara: el nuevo nodo entra desde abajo (animación «subir»). */
-export function rotular(caja: Element, texto: string) {
-  if (caja.textContent === texto) return;
-  const b = document.createElement('b');
-  b.textContent = texto;
-  caja.replaceChildren(...(texto ? [b] : []));
-}
-
 export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: number): void; cerrada(devolverFoco: boolean): void }) {
-  const reloj = $('#reloj'), rango = $<HTMLInputElement>('#hora'), ficha = $('#ficha'), ayuda = $('#ayuda');
+  const reloj = $('#reloj'), rango = $<HTMLInputElement>('#hora'), ficha = $('#ficha');
   const avance = $<HTMLInputElement>('#avance'), volver = $('#volver'), portada = $('.portada'), hueco = $('.hueco'), ventana = $('.ventanal');
-  const marcha = $('#marcha'), ritmo = $('#ritmo'), directo = $('#directo');
+  const marcha = $('#marcha'), directo = $('#directo');
   const arco = $('.arco'), curva = $('.curva'), astro = document.querySelector<SVGElement>('.astro')!, sombra = document.querySelector('#sombra')!;
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
   const botones = [...document.querySelectorAll<HTMLButtonElement>('.modos [data-ir]')];
-  let progreso = 0, girada = false, sitio = -1, aviso = 0;
+  let sitio = -1;
   /** Llevado a mano al extremo derecho: las 06:00 del día siguiente, no las de hoy. */
   let final = false;
 
   /** Botones según el estado del reloj. */
   const refrescar = () => {
-    const { activo, directo: vivo, velocidad } = tiempo;
+    const { activo, directo: vivo } = tiempo;
     marcha.setAttribute('aria-pressed', String(activo));
     marcha.setAttribute('aria-label', activo ? 'Pausar el día' : 'Reproducir el día');
-    ritmo.textContent = `×${String(velocidad).replace('.', ',')}`;
-    ritmo.setAttribute('aria-label', `Velocidad ${ritmo.textContent}`);
-    ritmo.toggleAttribute('disabled', vivo); // la hora real no se acelera
     directo.setAttribute('aria-pressed', String(vivo));
   };
   marcha.addEventListener('click', () => {
     const activo = !tiempo.activo;
     tiempo.sincronizar(false);
     tiempo.activo = activo;
-    refrescar();
-  });
-  ritmo.addEventListener('click', () => {
-    tiempo.velocidad = VELOCIDADES[(VELOCIDADES.indexOf(tiempo.velocidad as 1) + 1) % VELOCIDADES.length];
     refrescar();
   });
   directo.addEventListener('click', () => { tiempo.sincronizar(!tiempo.directo); refrescar(); });
@@ -76,15 +58,6 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
   volver.addEventListener('click', () => ev.ir(HITO.fachada));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
 
-  // La portada no lleva instrucciones: salen unos segundos al tocar la maqueta. Primero a girar; ya girada, a entrar
-  const lienzo = $('#escena');
-  lienzo.addEventListener('pointerdown', () => {
-    clearTimeout(aviso);
-    aviso = window.setTimeout(() => { aviso = 0; orientar(); }, 4000);
-    orientar();
-  });
-  lienzo.addEventListener('pointerup', () => { girada = true; }, { once: true });
-
   /** Al dar la vuelta a las 06:00 el astro se funde de un extremo al otro: nunca barre el arco hacia atrás. */
   function relevar() {
     if (calma.matches) return;
@@ -94,18 +67,11 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
     astro.animate({ opacity: [0, 1] }, 500);
   }
 
-  function orientar() {
-    const p = progreso;
-    const texto = !ficha.inert ? '' : p < 0.1 ? (!aviso ? '' : girada ? AYUDA.entrar : AYUDA.girar) : p < 0.4 ? '' : p < 0.58 ? AYUDA.entrar : p < 0.66 ? '' : p < 0.8 ? AYUDA.explorar : AYUDA.prenda;
-    rotular(ayuda, texto);
-  }
-
   function cerrar() {
     if (ficha.inert) return;
     const teniaFoco = ficha.contains(document.activeElement);
     ficha.inert = true;
     ficha.classList.remove('abierta');
-    orientar();
     ev.cerrada(teniaFoco);
   }
 
@@ -138,7 +104,6 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       return { x0: (x / innerWidth) * 2 - 1, x1: ((x + w) / innerWidth) * 2 - 1, y0: 1 - ((y + h) / innerHeight) * 2, y1: 1 - (y / innerHeight) * 2 };
     },
     ponerProgreso(p: number) {
-      progreso = p;
       avance.value = String(Math.round(p * 1000));
       avance.setAttribute('aria-valuetext', `${Math.round(p * 100)} %`);
       avance.style.setProperty('--p', `${p * 100}%`);
@@ -155,7 +120,6 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       document.body.dataset.zona = p < 0.09 ? 'maqueta' : p < HITO.umbral ? 'fachada' : 'tienda';
       volver.hidden = p < HITO.umbral;
       for (const b of botones) b.setAttribute('aria-pressed', String((b.dataset.ir === 'tienda') === p >= HITO.umbral));
-      orientar();
     },
     cerrar,
     /** Abre la ficha y devuelve cuánto hay que apartar el encuadre, en píxeles. */
@@ -177,7 +141,6 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       x.addEventListener('click', cerrar);
       ficha.inert = false;
       ficha.classList.add('abierta');
-      orientar();
       x.focus({ preventScroll: true });
       const r = ficha.getBoundingClientRect();
       return innerWidth > 760 ? { x: r.width / 2, y: 0 } : { x: 0, y: r.height / 2 };

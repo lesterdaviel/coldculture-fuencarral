@@ -4,7 +4,6 @@ import type { Caja } from './logica';
 import { suave } from './logica';
 import type { Recorrido } from './recorrido';
 import type { Expuesta } from './mundo/store';
-import { rotular } from './ui';
 
 export type Objetivo = { tipo: 'prenda'; prenda: Expuesta } | { tipo: 'tienda'; acceso: boolean };
 
@@ -17,7 +16,6 @@ export function crearInteraccion(
 ) {
   const rayo = new THREE.Raycaster(), raton = new THREE.Vector2(), v = new THREE.Vector3(), p = new THREE.Vector3(), corte = new THREE.Vector3();
   const etiqueta = document.querySelector<HTMLElement>('#etiqueta')!;
-  const cursor = document.querySelector<HTMLElement>('#cursor')!;
   const capa = document.querySelector<HTMLElement>('#hotspots')!;
 
   // La casa entera como blanco para el puntero: cuerpo alto y local
@@ -60,17 +58,9 @@ export function crearInteraccion(
     return muro ? { tipo: 'tienda', acceso: muro.point.y < 4.4 } : null;
   };
 
-  /* ---- Cursor sobre la casa: gira o entra ---- */
+  /* ---- La entrada responde al puntero con su propia luz ---- */
   let acceso = false;
-  const apuntado = (gesto: 'gira' | 'entra' | null, x = 0, y = 0, activo = false) => {
-    if (acceso !== (gesto === 'entra')) resaltar(acceso = !acceso);
-    cursor.hidden = !gesto;
-    if (!gesto) return;
-    cursor.dataset.gesto = gesto;
-    cursor.classList.toggle('activo', activo);
-    rotular(cursor.lastElementChild!, gesto === 'entra' ? 'Entrar' : 'Arrastra');
-    cursor.style.translate = `${x}px ${y}px`;
-  };
+  const apuntado = (entra: boolean) => { if (acceso !== entra) resaltar(acceso = entra); };
 
   /* ---- Etiqueta ---- */
   const mostrar = (o: Objetivo & { tipo: 'prenda' } | null, x: number, y: number) => {
@@ -86,17 +76,16 @@ export function crearInteraccion(
 
   const senalar = (e: PointerEvent) => {
     const raton = e.pointerType !== 'touch' && !rec.volando;
-    const o = raton && !e.buttons ? buscar(e) : null, girando = raton && e.buttons === 1 && rec.progreso < 0.4;
-    if (o?.tipo === 'tienda') apuntado(o.acceso ? 'entra' : 'gira', e.clientX, e.clientY);
-    else apuntado(girando ? 'gira' : null, e.clientX, e.clientY, true);
-    lienzo.style.cursor = !cursor.hidden ? 'none' : o ? 'pointer' : '';
+    const o = raton && !e.buttons ? buscar(e) : null;
+    apuntado(o?.tipo === 'tienda' && o.acceso);
+    lienzo.style.cursor = acceso || o?.tipo === 'prenda' ? 'pointer' : ''; // sobre el resto de la casa, la mano de girar
     mostrar(o?.tipo === 'prenda' ? o : null, e.clientX, e.clientY);
   };
   // También al soltar: el arrastre termina y vuelve a mandar lo que haya debajo
   for (const ev of ['pointermove', 'pointerup'] as const) lienzo.addEventListener(ev, senalar);
-  lienzo.addEventListener('pointerleave', () => { mostrar(null, 0, 0); apuntado(null); });
+  lienzo.addEventListener('pointerleave', () => { mostrar(null, 0, 0); apuntado(false); });
 
-  /* ---- Hotspots: botones reales, alcanzables con teclado ---- */
+  /* ---- Hotspots: botones reales sobre cada prenda. No se dibujan: solo muestran el foco del teclado ---- */
   const puntos = expuestas.map((prenda) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -117,7 +106,7 @@ export function crearInteraccion(
       if (rec.volando || rec.prenda) return;
       const o = buscar(e);
       mostrar(null, 0, 0);
-      apuntado(null);
+      apuntado(false);
       if (o) elegir(o);
     },
     /** Devuelve el foco al hotspot de la prenda cuya ficha se acaba de cerrar. */
@@ -128,8 +117,8 @@ export function crearInteraccion(
     },
     ocultar: () => mostrar(null, 0, 0),
     actualizar() {
-      // La cámara puede moverse sin que lo haga el ratón: fuera de la fachada no hay nada que girar ni a donde entrar
-      if (!cursor.hidden && (rec.volando || rec.progreso >= 0.55)) { apuntado(null); lienzo.style.cursor = ''; }
+      // La cámara puede moverse sin que lo haga el ratón: fuera de la fachada no hay a donde entrar
+      if (acceso && (rec.volando || rec.progreso >= 0.55)) { apuntado(false); lienzo.style.cursor = ''; }
       for (const { b, prenda } of puntos) {
         const k = rec.prenda || rec.volando ? 0 : alcance(prenda);
         let ver = k > 0.02;
@@ -137,7 +126,6 @@ export function crearInteraccion(
           p.copy(prenda.centro).project(rec.camara);
           ver = p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.92;
           b.style.translate = `${((p.x + 1) / 2) * innerWidth}px ${((1 - p.y) / 2) * innerHeight}px`;
-          b.style.opacity = k.toFixed(2);
         }
         if (b.hidden === ver) b.hidden = !ver;
       }
