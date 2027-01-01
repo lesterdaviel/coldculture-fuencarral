@@ -93,5 +93,5 @@ Sin oscilaciones ni errores. Si un peldaño recuperado no se aguanta, el siguien
 
 ## Pendiente
 
-- **Un teléfono de verdad.** Nada de esto lo sustituye.
+- **Cifras en un teléfono de verdad.** Solo hay una prueba a la vista (ver `qa-report.md`).
 - Repetir la carga contra la web pública cuando se publique.
