@@ -75,7 +75,11 @@ function placa(txt: string[], w: number, h: number) {
       txt.forEach((t, i) => c.fillText(t, cw / 2, ch * ((i + 1) / (txt.length + 1)) + ch * 0.02, cw * 0.82));
     }),
   }), 'liso');
-  return malla(new THREE.BoxGeometry(w, h, 0.03), m);
+  // Chapa esmaltada: el canto redondeado recoge la luz, y cuatro tornillos la sujetan a la piedra
+  const o = malla(new RoundedBoxGeometry(w, h, 0.03, 2, 0.006), m);
+  o.add(instancias(new THREE.SphereGeometry(0.0085, 10, 4, 0, Math.PI * 2, 0, PI2).scale(1, 0.5, 1).rotateX(PI2), int.acero,
+    [-1, 1].flatMap((a) => [-1, 1].map((b) => matriz(a * (w / 2 - 0.02), b * (h / 2 - 0.02), 0.015)))));
+  return o;
 }
 
 /* ---------- Cubierta ---------- */
@@ -178,7 +182,12 @@ function instalaciones(raiz: THREE.Group) {
   for (const x of [-X + 0.13, X - 0.13]) {
     // Rodean la imposta con un codo, como las de verdad
     tubos.linea([[x, CORNISA - 0.2, 0.1], [x, 4.62, 0.1], [x, 4.5, 0.21], [x, 4.16, 0.21], [x, 4.04, 0.1], [x, 0.35, 0.1], [x, 0.22, 0.2]], 0.095);
-    for (let y = 1; y < CORNISA - 1; y += 1.6) tubos.barra([x, y, 0.1], [x, y + 0.05, 0.1], 0.125);
+    for (let y = 1; y < CORNISA - 1; y += 1.6) {
+      // Cada abrazadera va cogida al muro por una pletina con dos tacos
+      const z = y < BAJO ? 0.04 : 0.012;
+      tubos.barra([x, y, 0.1], [x, y + 0.05, 0.1], 0.125).barra([x - 0.095, y + 0.025, z], [x + 0.095, y + 0.025, z], 0.03);
+      for (const s of [-1, 1]) tubos.barra([x + s * 0.08, y + 0.025, z], [x + s * 0.08, y + 0.025, z + 0.024], 0.022);
+    }
   }
   tubos.barra([-3.2, 4.4, -16.2], [-3.2, 5.7, -16.2], 0.22).barra([-3.2, 5.7, -16.2], [-3.2, 5.82, -16.2], 0.34);
   // Antena de televisión

@@ -241,6 +241,13 @@ test('resolución: si bajar no sirve, se queda nítida', () => {
   assert.equal(correr(r, 70000, 6, true, () => 16.7) && r.dpr, 2);
 });
 
+test('resolución: solo da por firme el equipo que aguanta parado al máximo', () => {
+  const firmes = (quieto: boolean, ms: number) => { const r = new Resolucion(2, 1); correr(r, 0, 3, quieto, () => ms); return r.firmes; };
+  assert.ok(firmes(true, 16.7) >= 2);
+  assert.equal(firmes(false, 16.7), 0);
+  assert.equal(firmes(true, 20), 0);
+});
+
 test('resolución de la maqueta: doble exacto en pantallas corrientes, con tope de 4K y sin bajar de la nativa', () => {
   assert.equal(dprMaqueta(1920, 1080, 1), 2);
   assert.equal(dprMaqueta(1280, 720, 1.5), 3);

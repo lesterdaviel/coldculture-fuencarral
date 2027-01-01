@@ -4,7 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { Caja } from '../logica';
-import { int } from '../materials';
+import { int, muestra } from '../materials';
 import { tela } from '../tejidos';
 import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
@@ -82,7 +82,7 @@ export function crearTienda(colisiones: Caja[]) {
     color: '#ff6a58', textureWidth: 1024, textureHeight: 1024, multisample: 0, clipBias: 0.002,
     shader: {
       name: 'ReflejoResina',
-      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uFuerza: { value: 0 } },
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uFuerza: { value: 0 }, uMuestra: muestra },
       vertexShader: reflejoVert, fragmentShader: RUIDO_GLSL + reflejoFrag,
     },
   });

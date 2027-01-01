@@ -259,6 +259,8 @@ export class Resolucion {
   readonly min: number;
   /** Tandas lentas seguidas sin nada más que bajar. */
   lentas = 0;
+  /** Tandas seguidas, parada, a la resolución máxima y sin perder el paso. */
+  firmes = 0;
   private ms: number[] = [];
   private quieto = true;
   private techo: number;
@@ -284,6 +286,7 @@ export class Resolucion {
     const media = this.ms.sort((a, b) => a - b)[15], { previo, dpr } = this;
     this.reiniciar();
     this.lentas = media > 21 && dpr <= 1 ? this.lentas + 1 : 0;
+    this.firmes = quieto && media <= 18 && dpr === this.max ? this.firmes + 1 : 0;
     const aplazar = () => { const t = ahora + this.espera; this.espera = Math.min(this.espera * 2, 120000); return t; };
     if (media > 21) {
       const igual = previo && media > previo.media * 0.93;

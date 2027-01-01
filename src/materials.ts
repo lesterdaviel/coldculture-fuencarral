@@ -7,6 +7,31 @@ export const PALETA = {
   rojo: '#e63329', negro: '#0a0a0a', roto: '#f2f0e6', hormigon: '#8c8c8c',
 } as const;
 
+/**
+ * Filtrado de toda la escena. El relieve que ya no cabe en un píxel no se pierde: al promediarse, su normal se acorta, y ese hueco pasa a
+ * rugosidad (Toksvig). Así un metal cepillado o una piedra se ven igual de lejos que de cerca, sin destellos que saltan.
+ * Parada, además, el color y el relieve se leen más finos (`uMuestra[1]`, en niveles de mapa): lo que en movimiento bailaría lo alisa la suma.
+ */
+const trozos = THREE.ShaderChunk;
+/**
+ * [0]: muestra de la acumulación, de 0 a 1. Gira los filtros con grano por píxel (sombras, oclusión, reflejos) para que, parada, la suma los
+ * deje lisos. [1]: cuánto más finos se leen los mapas. En una matriz tipada, que al clonar los uniformes de cada material se comparte en vez de copiarse.
+ */
+export const muestra = { value: new Float32Array(2) };
+Object.assign(THREE.ShaderLib.physical.uniforms, { uMuestra: muestra });
+trozos.shadowmap_pars_fragment = trozos.shadowmap_pars_fragment
+  .replace('return fract( 52.9829189', '#ifdef STANDARD\nposition.x += uMuestra[0] * 97.0;\n#endif\nreturn fract( 52.9829189');
+trozos.map_pars_fragment += '\n#ifdef STANDARD\nuniform float uMuestra[2];\n#define FINO , uMuestra[1]\n#else\n#define FINO\n#endif\n';
+trozos.map_fragment = trozos.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv FINO )');
+trozos.normal_fragment_maps = trozos.normal_fragment_maps
+  .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv )', 'vec3 mapN = texture2D( normalMap, vNormalMapUv FINO )')
+  .replace('mapN.xy *= normalScale;', /* glsl */ `
+    #ifdef STANDARD
+      float corta = min(dot(mapN, mapN), 1.0), falta = max(1.0 - corta - 0.012, 0.0); // menos de eso es redondeo de 8 bits
+      roughnessFactor = pow(pow(roughnessFactor, 4.0) + min(falta / (sqrt(corta) * (3.0 - corta)) * dot(normalScale, normalScale) * 0.5, 0.25), 0.25);
+    #endif
+    mapN.xy *= normalScale;`);
+
 type Std = THREE.MeshStandardMaterialParameters;
 type Fis = THREE.MeshPhysicalMaterialParameters;
 const std = (p: Std) => new THREE.MeshStandardMaterial(p);
@@ -33,6 +58,7 @@ const metal = (nombre: Superficie, relieve = 1): Std =>
  */
 /** Segundos de brisa. Todo lo que se mece lee este reloj; si se pide menos movimiento, no avanza. */
 export const brisa = { value: 0 };
+
 /** Alumbrado público cálido, de unos 3000 K. */
 export const LAMPARA = '#ffb46b';
 
@@ -191,6 +217,8 @@ ext.vidrio.onBeforeCompile = (s, r) => {
         0.011 * sin(vMundo.y * 2.3 + vMundo.x * 1.1) + 0.004 * sin(uBrisa * 0.42 + vMundo.y * 1.3 + vMundo.x),
         0.008 * sin(vMundo.x * 2.9 + vMundo.y * 0.7) + 0.003 * sin(uBrisa * 0.31 + vMundo.x * 1.7), 0.0));`)
     .replace('normal = normalize(mix(normal, nonPerturbedNormal, gCharco));', 'normal = nonPerturbedNormal;')
+    // El rebote de los rótulos es una superficie, no una bombilla: en la luna se veía como un punto de luz flotando ante la ropa
+    .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\nif ( UNROLLED_LOOP_INDEX < 2 ) directLight.color *= 0.0;')
     // El entorno está en el infinito y no sabe que delante hay una calle: donde el reflejo cae sobre el asfalto, se apaga
     .replace('#include <opaque_fragment>', /* glsl */ `
       vec3 rayo = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);

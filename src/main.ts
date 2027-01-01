@@ -137,18 +137,37 @@ async function iniciar() {
 
   /* ---- Tamaño y resolución adaptativa ---- */
   const nativo = Math.min(devicePixelRatio, 2);
+  // El perfil lo decide lo que se mide, no el tipo de equipo: en escritorio se empieza por el intermedio y se sube si, con la maqueta
+  // parada al máximo, sobra tiempo. Una vez bajado no se vuelve a subir: cambiar de sombras a cada rato se notaría más que no tenerlas
+  const PERFILES = { ultra: { muestras: 16, sombra: 4096 }, alto: { muestras: 12, sombra: 2048 }, movil: { muestras: 8, sombra: 1024 } };
+  let perfil: keyof typeof PERFILES = movil ? 'movil' : 'alto', bajado = movil;
+  const calidad = (n: typeof perfil) => {
+    perfil = n;
+    post.acumular(PERFILES[n].muestras);
+    luces.sombra(PERFILES[n].sombra);
+    ciclo.proyectar();
+    azogar();
+  };
+  // El espejo de la pared devuelve la ropa sin deformarla: con margen, a la resolución de la pantalla. Los suelos la emborronan y les basta con la suya
+  const azogar = () => {
+    const k = perfil === 'ultra' ? Math.min(1, 2048 / Math.max(innerWidth, innerHeight) / nativo) * nativo : 0;
+    interior.espejoPared.getRenderTarget().setSize(k ? innerWidth * k : 1024, k ? innerHeight * k : 1024);
+  };
+  post.acumular(PERFILES[perfil].muestras);
   // Maqueta, calle e interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
   // La maqueta tiene hierros, tejas y letras finas: en escritorio se dibuja al doble. La calle, con sus reflejos, cuesta más: 1,5. Ninguna baja de 1x
   const tope = () => movil ? nativo : dprMaqueta(innerWidth, innerHeight, nativo);
   const zonas = [new Resolucion(tope(), Math.min(1, nativo)), new Resolucion(movil ? nativo : Math.max(1.5, nativo), Math.min(1, nativo)), new Resolucion(nativo, 0.7)];
   let zona = zonas[0];
+  // El lienzo tiene siempre los píxeles de la pantalla: lo que cambia con la carga es la resolución de la escena, y eso no se ve saltar
+  const escalar = () => post.escalar(zona.dpr, innerWidth, innerHeight, nativo);
   function redimensionar() {
-    renderer.setPixelRatio(zona.dpr);
+    renderer.setPixelRatio(nativo);
     renderer.setSize(innerWidth, innerHeight, false);
-    post.medir(innerWidth, innerHeight, zona.dpr);
+    post.medir(innerWidth, innerHeight, nativo, zona.dpr);
     rec.redimensionar(innerWidth, innerHeight, ui.hueco());
   }
-  addEventListener('resize', () => { zonas[0].limitar(tope()); redimensionar(); });
+  addEventListener('resize', () => { zonas[0].limitar(tope()); redimensionar(); azogar(); });
   redimensionar();
   pintarHora();
 
@@ -176,10 +195,13 @@ async function iniciar() {
     post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
-    interior.lejos(p < 0.3 ? Infinity : z - 8); // a 8 m una prenda mide menos de 80 píxeles
+    interior.lejos(p < 0.3 ? Infinity : z - (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112))); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
-    if (exterior.rotular(1 - suave(0.06, 0.16, p))) ciclo.proyectar();
-    exterior.detalle(Math.max(suave(0.28, 0.4, p), carga.k));
+    // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil
+    const cam = rec.camara, ppm = (innerHeight * nativo) / 2 / Math.tan((cam.fov * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
+    if (exterior.rotular(1 - Math.max(suave(0.06, 0.16, p), suave(18.6, 32, ppm)))) ciclo.proyectar();
+    // La portada se queda siempre con el modelo horneado, que trae la luz de la noche
+    exterior.detalle(Math.max(suave(0.28, 0.4, p), Math.min(suave(66, 123, ppm), suave(0.16, 0.26, p)), carga.k));
     // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));
     reflejo(interior.espejo, z > -7.5 ? suave(0.505, 0.55, p) : 0);
@@ -197,29 +219,33 @@ async function iniciar() {
   }
 
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
-  let antes = performance.now(), horneada = false, completa = movil;
+  let antes = performance.now(), ahoraFue = reloj.hora, horneada = false, completa = movil;
   renderer.setAnimationLoop((ahora) => {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
     antes = ahora;
     const dt = Math.min(ms / 1000, 0.05);
     const nueva = zonas[+(rec.progreso > 0.34) + +(rec.progreso > 0.56)];
-    if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; zona.reiniciar(); if (!igual) redimensionar(); }
+    if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; zona.reiniciar(); if (!igual) escalar(); }
     // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos
     if (ms < 100 && completa && (horneada || ahora > 20000)) {
-      if (zona.medir(ms, rec.quieto, ahora)) redimensionar();
-      // Las sombras solo se aligeran si la lentitud dura: los tirones del arranque no cuentan
-      if (zona.lentas === 8) { zona.lentas++; luces.aligerar(); ciclo.proyectar(); }
+      if (zona.medir(ms, rec.quieto, ahora)) escalar();
+      if (!bajado && perfil === 'alto' && zona === zonas[0] && zona.firmes === 2) calidad('ultra');
+      // Solo se aligera si la lentitud dura: los tirones del arranque no cuentan
+      if (zona.lentas === 8 && perfil !== 'movil') { zona.lentas = 0; bajado = true; calidad(perfil === 'ultra' ? 'alto' : 'movil'); }
     }
     // La hora usa el tiempo real, no el recortado de la cámara: a 10 o a 144 fps el día dura lo mismo
     if (!document.hidden) reloj.avanzar(Math.min(ms / 1000, 1));
     pintarHora();
+    // La imagen parada suma fotogramas. El día a su paso normal y la ropa que mece el aire caben en la suma; arrastrar la hora o rozar una prenda la acortan
+    const salto = Math.abs(((ahoraFue - reloj.hora + 36) % 24) - 12), memoria = Math.min(Math.max(3, 0.5 / interior.fisica.prisa), 0.06 / Math.max(salto, 1e-6));
+    ahoraFue = reloj.hora;
     rec.actualizar(dt);
     situar();
     interior.animar(ahora / 1000);
     if (!calma.matches) brisa.value = ahora / 1000;
     if (rec.progreso > 0.3 && interior.mecer(dt, rec.camara, interaccion.suelto, interaccion.alcanza, rec.elegida, rec.mando, calma.matches)) renderer.shadowMap.needsUpdate = true;
     Object.assign(post.lente, rec.lente);
-    post.dibujar(rec.camara, ahora / 1000);
+    post.dibujar(rec.camara, ahora / 1000, memoria);
     if (rec.quieto && !horneada) horneada = !hornear(renderer, 1, 1, MAPA_MAX);
     interaccion.actualizar();
   });
@@ -240,7 +266,7 @@ async function iniciar() {
   if (import.meta.env.DEV) {
     const { depurar } = await import('./depuracion');
     depurar({ escena, renderer, rec, colisiones, hora: () => reloj.hora });
-    Object.assign(window, { cc: { zonas, rec, renderer, escena, reloj, ciclo, ponerHora: (h: number) => reloj.fijar(h), post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
+    Object.assign(window, { cc: { calidad, get perfil() { return perfil; }, zonas, rec, renderer, escena, reloj, ciclo, ponerHora: (h: number) => reloj.fijar(h), post, luces, gsap, exterior, interior, exportar: async () => (await import('./exportar')).exportar(renderer, exterior.raiz) } });
   }
 }
 
