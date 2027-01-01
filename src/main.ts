@@ -23,10 +23,13 @@ import { crearUI } from './ui';
 
 const marca = (n: string) => performance.mark(`cc:${n}`);
 marca('modulos');
-/** Un destino pulsado antes de que haya escena no se pierde: se viaja a él en cuanto se puede. */
-let pedido = '';
-const pedir = (e: Event) => { pedido = (e.target as Element).closest<HTMLElement>('[data-ir]')?.dataset.ir ?? pedido; };
-document.addEventListener('click', pedir);
+/**
+ * Cuánto del trabajo hasta tener la tienda dentro está hecho, de 0 a 100. Cada tramo es trabajo real terminado: la maqueta hasta el 10,
+ * la ropa por bytes hasta el 50, los shaders y las piezas de la tienda por cuenta hasta el 100.
+ */
+let cargado = 0, avisar = (_k: number) => {};
+const cargar = (k: number) => { if (k > cargado) avisar(cargado = Math.round(Math.min(100, k))); };
+cargar(2);
 
 async function iniciar() {
   const lienzo = document.querySelector<HTMLCanvasElement>('#escena')!;
@@ -40,10 +43,15 @@ async function iniciar() {
 
   /* ---- Qué equipo es: el dedo solo dice cómo se maneja, no lo que puede ---- */
   const movil = matchMedia('(pointer: coarse)').matches, { memoria, red } = { memoria: (navigator as { deviceMemory?: number }).deviceMemory, red: (navigator as { connection?: { saveData: boolean; effectiveType: string } }).connection };
-  const equipo = movil ? equipar({
+  // Sin gráfica (WebGL por software) o con poca memoria o pocos núcleos, también un ordenador arranca en el perfil ligero
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''));
+  const modesto = software || (memoria ?? 8) < 4 || navigator.hardwareConcurrency < 4;
+  const equipo = movil || modesto ? equipar({
     memoria, nucleos: navigator.hardwareConcurrency, textura: renderer.capabilities.maxTextureSize, ahorro: red?.saveData, red: red?.effectiveType,
-    compacta: ['astc', 'etc', 's3tc'].some((x) => renderer.extensions.has(`WEBGL_compressed_texture_${x}`)), caida: !!sessionStorage.getItem('caida'),
+    compacta: ['astc', 'etc', 's3tc'].some((x) => renderer.extensions.has(`WEBGL_compressed_texture_${x}`)), caida: software || !!sessionStorage.getItem('caida'),
   }) : { perfil: 'alto' as const, modelo: true };
+  const ligero = equipo.perfil === 'basico';
   // Si el sistema retira la gráfica, las texturas generadas se pierden: se vuelve a empezar, y ya con el perfil que menos memoria pide
   lienzo.addEventListener('webglcontextlost', () => { sessionStorage.setItem('caida', '1'); document.body.classList.remove('lista'); });
   lienzo.addEventListener('webglcontextrestored', () => location.reload());
@@ -52,7 +60,7 @@ async function iniciar() {
   compilarPlanos(renderer, post.materiales);
   // Las texturas de rótulos se pintan con estas fuentes: hay que esperarlas
   await Promise.all([document.fonts.load("900 40px 'Inter Variable'"), document.fonts.load('40px Anton')]);
-  marca('recursos');
+  marca('recursos'); cargar(4);
 
   const colisiones: Caja[] = [...VOLUMENES];
   const exterior = crearExterior(colisiones, equipo.modelo);
@@ -83,15 +91,15 @@ async function iniciar() {
 
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
   ciclo.aplicar(reloj.hora, reloj.dia); // el entorno forma parte de cada variante: tiene que existir ya
-  marca('exterior');
+  marca('exterior'); cargar(6);
   const aLaVista: THREE.Object3D[] = [];
   escena.traverseVisible((o) => { if (material(o) && o.layers.mask === 1) aLaVista.push(o); });
   const calle = usadas(aLaVista.map((o) => material(o)!));
   compilarPlanos(renderer, recetas(calle));
   await compilarSinParar(renderer, aLaVista, escena, () => 16);
-  marca('compilados');
+  marca('compilados'); cargar(8);
   // Por metro de superficie, 1024 ya supera lo que cabe en la pantalla de un teléfono: las de 2048 solo le costarían 300 MB
-  const mapaMax = !movil ? 2048 : equipo.perfil === 'basico' ? 512 : 1024;
+  const mapaMax = ligero ? 512 : !movil ? 2048 : 1024;
   hornear(renderer, 0.5, Infinity, mapaMax, calle); // versión ligera; la de 1024 px se hornea ya con la escena en pantalla
   marca('horneado');
 
@@ -105,8 +113,21 @@ async function iniciar() {
     ui.ponerHora(reloj.hora, reloj.dia, ciclo.estado.farola);
   };
 
+  /**
+   * Un destino al que aún no se puede llegar no arranca el viaje: la portada se queda diciendo cuánto falta y se entra al terminar.
+   * Si la tienda no ha podido cargarse, pedirla otra vez recarga la página y entra sola al acabar.
+   */
+  let espera = 0, fallida = false;
+  const ir = (p: number) => {
+    if (fallida && p > rec.limite) { sessionStorage.setItem('pedido', String(p)); return location.reload(); }
+    espera = p > rec.limite ? p : 0;
+    ui.esperar(espera ? cargado : null);
+    if (!espera) rec.ir(p);
+  };
+  avisar = (k) => { if (espera) ui.esperar(k); };
+
   const ui = crearUI(reloj, {
-    ir: (p) => rec.ir(p),
+    ir,
     fijar: (p) => rec.fijar(p),
     cerrada(devolverFoco) {
       const prenda = rec.prenda;
@@ -119,7 +140,7 @@ async function iniciar() {
 
   const interaccion = crearInteraccion(lienzo, rec, colisiones, (o) => {
     // Desde la maqueta, hasta la puerta; ya en la puerta, adentro
-    if (o.tipo === 'tienda') return rec.ir(rec.progreso < HITO.fachada ? HITO.entrada : HITO.tienda);
+    if (o.tipo === 'tienda') return ir(rec.progreso < HITO.fachada ? HITO.entrada : HITO.tienda);
     rec.elegir(o.prenda, () => {
       const d = ui.abrir(o.prenda.producto);
       rec.encuadrar(d.x, d.y);
@@ -155,14 +176,14 @@ async function iniciar() {
     const k = perfil === 'ultra' ? Math.min(1, 2048 / Math.max(innerWidth, innerHeight) / nativo) * nativo : 0;
     interior?.espejoPared.getRenderTarget().setSize(k ? innerWidth * k : 1024, k ? innerHeight * k : 1024);
   };
-  if (perfil === 'basico') nativo = Math.min(nativo, 1.5);
+  if (perfil === 'basico') nativo = Math.min(nativo, software ? 1 : 1.5);
   post.acumular(PERFILES[perfil].muestras);
   // Maqueta, calle e interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
   // La maqueta tiene hierros, tejas y letras finas: en escritorio se dibuja al doble. La calle, con sus reflejos, cuesta más: 1,5. Ninguna baja de 1x
-  const tope = () => movil ? nativo : dprMaqueta(innerWidth, innerHeight, nativo);
+  const tope = () => movil || ligero ? nativo : dprMaqueta(innerWidth, innerHeight, nativo);
   // Un teléfono parado prefiere la nitidez al paso: no cede resolución mientras no baje de 30 por segundo, y tras un viaje la recupera
   const parado = movil ? 34 : 21, suelo = movil && perfil !== 'basico' ? 1 : 0.7;
-  const zonas = [new Resolucion(tope(), Math.min(1, nativo), parado), new Resolucion(movil ? nativo : Math.max(1.5, nativo), Math.min(1, nativo), parado), new Resolucion(nativo, suelo, parado)];
+  const zonas = [new Resolucion(tope(), Math.min(1, nativo), parado), new Resolucion(movil || ligero ? nativo : Math.max(1.5, nativo), Math.min(1, nativo), parado), new Resolucion(nativo, suelo, parado)];
   let zona = zonas[0];
   // El lienzo tiene siempre los píxeles de la pantalla: lo que cambia con la carga es la resolución de la escena, y eso no se ve saltar
   const escalar = () => post.escalar(zona.dpr, innerWidth, innerHeight, nativo);
@@ -251,11 +272,13 @@ async function iniciar() {
   // El primer dibujo, el que lo sube todo a la gráfica, ocurre con la imagen de portada delante: el relevo ya va fluido
   await new Promise((r) => requestAnimationFrame(r));
   document.body.classList.add('lista');
-  marca('interactiva');
+  marca('interactiva'); cargar(10);
   // El día echa a andar cuando termina la presentación
   rec.presentar(() => { reloj.activo = true; ui.refrescar(); });
-  document.removeEventListener('click', pedir);
-  if (pedido) rec.ir(HITO[pedido as 'tienda']);
+  removeEventListener('click', (window as unknown as { pedir: EventListener }).pedir);
+  const pedido = document.documentElement.dataset.pedido, previo = sessionStorage.getItem('pedido');
+  sessionStorage.removeItem('pedido');
+  if (pedido) ir(HITO[pedido as 'tienda']); else if (previo) ir(+previo);
   // Al volver a la pestaña el reloj sigue donde estaba, sin cobrarse el tiempo oculto
   document.addEventListener('visibilitychange', () => { antes = performance.now(); });
 
@@ -273,20 +296,22 @@ async function iniciar() {
   };
   async function abrir() {
     const { bajarRopa, crearTienda } = await import('./mundo/store');
-    const [ropa] = await Promise.all([bajarRopa(), new Promise((r) => setTimeout(r, 1600))]); // la presentación, sola
+    const [ropa] = await Promise.all([bajarRopa((k) => cargar(10 + 40 * k)), new Promise((r) => setTimeout(r, 1600))]); // la presentación, sola
     const tienda = await crearTienda(colisiones, focos, ropa), { espejo, espejoPared } = tienda, llega = [tienda.raiz, ...deTienda];
-    marca('tienda');
+    marca('tienda'); cargar(55);
     const espejos = [espejo, exterior.espejo, espejoPared];
     espejo.visible = espejoPared.visible = false;
     ver(llega, 1);
     escena.add(tienda.raiz);
     // Lo que falta de la calle (letras corpóreas, reflejo) y todo el interior
-    const cupo = () => rec.meta > rec.limite ? 16 : 5; // con alguien esperando a la puerta, deprisa
-    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, bruma], escena, cupo);
-    for (const m of recetas()) { compilarPlanos(renderer, [m]); await compilados(renderer, cupo()); await respirar(); }
+    const cupo = () => espera || rec.meta > rec.limite ? 16 : 5; // con alguien esperando a la puerta, deprisa
+    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, bruma], escena, cupo, (k) => cargar(55 + 20 * k));
+    const todas = recetas();
+    for (const [i, m] of todas.entries()) { compilarPlanos(renderer, [m]); await compilados(renderer, cupo()); await respirar(); cargar(75 + (8 * i) / todas.length); }
     await compilados(renderer);
     marca('tiendaCompilada');
     while (hornear(renderer, 1, 1, mapaMax)) await respirar(0);
+    cargar(84);
     marca('tiendaHorneada');
 
     // A la gráfica, de pocos en pocos objetos
@@ -294,7 +319,9 @@ async function iniciar() {
     for (const r of llega) r.traverse((o) => { if (material(o) && o.visible) piezas.push(o); });
     escena.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(2); });
     const conSombra = focos.map(({ l }) => l).filter((l): l is THREE.SpotLight => l.castShadow);
+    const cuantas = piezas.length;
     while (piezas.length) {
+      cargar(84 + 12 * (1 - piezas.length / cuantas));
       const lote = piezas.splice(0, cupo() > 5 ? 6 : 2), cabia = lote.map((o) => o.frustumCulled);
       for (const o of lote) { o.layers.set(2); o.frustumCulled = false; }
       conSombra[0].shadow.needsUpdate = true; // de paso, los shaders de su sombra
@@ -373,6 +400,9 @@ async function iniciar() {
     ciclo.proyectar();
     azogar();
     rec.limite = 1;
+    cargar(100);
+    ui.esperar(null);
+    if (espera) { const p = espera; espera = 0; rec.ir(p); }
     marca('interior');
   }
   async function mejorar() {
@@ -385,9 +415,10 @@ async function iniciar() {
     await gsap.to(carga, { k: 0, duration: 1, delay: 0.1 });
   }
   // Mientras queden cosas por llegar no se mide el equipo: esos tirones pasan solos
-  const tienda = abrir().catch((e) => { console.error(e); rec.limite = 1; }); // sin tienda, al menos el paseo
-  // En un teléfono, el modelo espera su turno: ni compite por la red ni suma memoria a la vez
-  void (movil ? tienda.then(mejorar) : Promise.all([tienda, mejorar()])).finally(() => setTimeout(() => { completa = true; marca('definitiva'); }, 400));
+  // Sin tienda, al menos el paseo hasta la puerta; el botón lo dice y pedirla otra vez reintenta
+  const tienda = abrir().catch((e) => { console.error(e); fallida = true; espera = 0; rec.limite = HITO.entrada; ui.esperar('fallo'); });
+  // El modelo espera a la tienda: es lo que se ha pedido, y en una red lenta sus 18 MB le quitarían el ancho de banda a la ropa
+  void tienda.then(mejorar).finally(() => setTimeout(() => { completa = true; marca('definitiva'); }, 400));
 
   if (import.meta.env.DEV) {
     const { depurar } = await import('./depuracion');

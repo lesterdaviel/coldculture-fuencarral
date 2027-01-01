@@ -9,6 +9,17 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path d='M0 8V3q4-4 8 0v5z' fill='%23e63329'/></svg>" />
+    <!-- Lo que se pulse antes de que llegue el 3D no se pierde: main.ts lo recoge y lo cumple en cuanto puede -->
+    <script>
+      function pedir(e) {
+        var d = e.target.closest && e.target.closest('[data-ir]');
+        if (!d) return;
+        document.documentElement.dataset.pedido = d.dataset.ir;
+        var r = document.querySelector('.entrar .rotulo');
+        if (d.dataset.ir === 'tienda' && r) r.textContent = 'Preparando la tienda · 0 %';
+      }
+      addEventListener('click', pedir);
+    </script>
   </head>
   <body data-zona="maqueta">
     <canvas id="escena" aria-label="Maqueta 3D de la tienda Cold Culture en la calle Fuencarral"></canvas>
@@ -27,7 +38,8 @@
         <source media="(min-aspect-ratio: 1/1)" srcset="/src/portada/horizontal.webp" />
         <img src="/src/portada/vertical.webp" alt="" fetchpriority="high" draggable="false" />
       </picture></div>
-      <button type="button" class="entrar" data-ir="tienda"><span>Entrar en la tienda <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" /></svg></span></button>
+      <button type="button" class="entrar" data-ir="tienda"><span><span class="rotulo" aria-live="polite">Entrar en la tienda</span> <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" /></svg></span></button>
+      <p class="aviso">Concepto independiente, no encargado por la marca · <a href="https://lesterdaviel.github.io/lstr-lab-portfolio/es/work/cold-culture/">Volver al portfolio</a></p>
     </div>
 
     <header class="cabecera">

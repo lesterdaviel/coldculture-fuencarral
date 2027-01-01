@@ -83,8 +83,16 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
     ev.cerrada(teniaFoco);
   }
 
+  const entrar = $<HTMLButtonElement>('.entrar'), rotulo = $('.entrar .rotulo'), textos = ['Entrar en la tienda', 'Tienda']; // el HTML puede traer ya el porcentaje de un clic temprano
   return {
     refrescar,
+    /** La tienda pedida aún no está: el porcentaje cargado, `fallo` si no ha podido cargarse, o `null` para volver al rótulo de siempre. */
+    esperar(k: number | 'fallo' | null) {
+      const [boton, cabecera] = k === null ? textos : k === 'fallo' ? ['No se ha podido cargar la tienda · Reintentar', 'Reintentar'] : [`Preparando la tienda · ${k} %`, `Tienda · ${k} %`];
+      if (rotulo.textContent !== boton) rotulo.textContent = boton;
+      botones[1].textContent = cabecera;
+      entrar.setAttribute('aria-busy', String(typeof k === 'number'));
+    },
     /** Quien ya avanza con dos dedos no necesita la indicación. */
     usar(g: 'mirar' | 'avanzar') { if (g === 'avanzar') { guiada = true; guia.classList.remove('visible'); } },
     /** `noche`: la luz de la calle, de 0 a 1. Es la que convierte el sol en luna. */
