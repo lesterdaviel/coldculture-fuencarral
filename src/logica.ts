@@ -269,7 +269,9 @@ export class Resolucion {
   private reintento = 0;
   private fija = 0;
 
-  constructor(max: number, min: number) { this.dpr = this.techo = this.max = max; this.min = min; }
+  /** `aguanta`: milisegundos por fotograma que se admiten con la cámara parada, donde importa más la nitidez que el paso. */
+  constructor(max: number, min: number, aguanta = 21) { this.dpr = this.techo = this.max = max; this.min = min; this.aguanta = aguanta; }
+  private aguanta: number;
 
   /** Nuevo máximo al cambiar el tamaño de la ventana. */
   limitar(max: number) {
@@ -288,7 +290,7 @@ export class Resolucion {
     this.lentas = media > 21 && dpr <= 1 ? this.lentas + 1 : 0;
     this.firmes = quieto && media <= 18 && dpr === this.max ? this.firmes + 1 : 0;
     const aplazar = () => { const t = ahora + this.espera; this.espera = Math.min(this.espera * 2, 120000); return t; };
-    if (media > 21) {
+    if (media > (quieto ? this.aguanta : 21)) {
       const igual = previo && media > previo.media * 0.93;
       if (igual && (previo.pasos === 2 || dpr <= this.min)) { // bajar no sirvió: navegador a 30 fps, CPU...
         this.dpr = previo.dpr; this.techo = this.max; this.fija = aplazar();
@@ -305,6 +307,17 @@ export class Resolucion {
     }
     return this.dpr !== dpr;
   }
+}
+
+/** Lo que un teléfono dice de sí mismo antes de medirlo. Safari no da memoria ni red: ahí decide la gráfica. */
+export interface Equipo { memoria?: number; nucleos: number; textura: number; compacta: boolean; ahorro?: boolean; red?: string; caida: boolean }
+/**
+ * Con qué empieza un teléfono. `basico` evita que se quede sin memoria gráfica; los demás arrancan en `movil` y suben a `premium` si, medidos
+ * con la maqueta a toda resolución, les sobra tiempo. `modelo`: si merece la pena bajar la maqueta horneada.
+ */
+export function equipar(e: Equipo) {
+  const basico = e.caida || (e.memoria ?? 8) < 4 || e.nucleos < 4 || e.textura < 8192;
+  return { perfil: basico ? 'basico' as const : 'movil' as const, modelo: !basico && e.compacta && !e.ahorro && !/2g|3g/.test(e.red ?? '') };
 }
 
 /**

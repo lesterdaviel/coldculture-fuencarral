@@ -8,11 +8,14 @@ import { int, muestra } from '../materials';
 import { tela } from '../tejidos';
 import { RUIDO_GLSL, azar } from '../proceduralTextures';
 import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja } from '../recursos';
+import { respirar } from '../compilar';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
-import { FIBRA, GANCHO, GROSOR, HOMBROS, type EnBarra } from './colgadas';
+import { FIBRA, GANCHO, GROSOR, HOMBROS, prepararRopa, type EnBarra } from './colgadas';
 import { crearFisica, type CuerpoColgado, type Pieza } from './fisica';
 import { PLUMIFERO, expositor } from './fondo';
+import { FINAL } from '../trayectoria';
+import { TECHO, X, Z_FIN, Z_HORMIGON, Z_ROJO, type crearFocos } from './local';
 import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
 import { DOBLADA, crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
@@ -20,9 +23,7 @@ import pantallaFrag from '../shaders/pantalla.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
 import reflejoFrag from '../shaders/reflejo.frag?raw';
 
-const X = 3.88;      // cara interior de los muros
-const TECHO = 3.95;
-const Z_ROJO = -6, Z_HORMIGON = -12, Z_FIN = -16.65;
+export { bajarRopa } from './colgadas';
 
 /** Una prenda de la colección colocada en la tienda, con el encuadre desde el que se mira. */
 export interface Expuesta {
@@ -47,13 +48,15 @@ const SITIOS: Record<string, Sitio> = {
   'perchero-3': { pos: [-2.9, 1.81, -10.4], giro: Math.PI / 2, vista: [-1.1, 1.59, -10.4] },
   'banco': { pos: [0, 0.99, -8.62], giro: 0.35, vista: [0.25, 1.45, -7.45] },
   // Se mira algo desde la izquierda, sin que las prendas vecinas lo tapen
-  'fondo': { pos: [PLUMIFERO.x, PLUMIFERO.y, Z_FIN + PLUMIFERO.vuelo], giro: PLUMIFERO.giro, vista: [-0.7, 1.5, -14.3] },
+  'fondo': { ...FINAL, giro: PLUMIFERO.giro },
 };
 
 /** Cuánto se deja girar cada prenda elegida, en radianes: en los brazos y en el fondo hay otras justo detrás. */
 const GIRO: Record<string, number> = { escaparate: 0.7, banco: Math.PI, fondo: 0.04 };
 
-export function crearTienda(colisiones: Caja[]) {
+/** Se construye por trozos, devolviendo el hilo entre uno y otro: mientras tanto la maqueta sigue a 60 fotogramas. */
+export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof crearFocos>, ropa: THREE.Group | null) {
+  if (ropa) await prepararRopa(ropa);
   const raiz = new THREE.Group();
   const r = azar(7);
   const solido = (x0: number, x1: number, z0: number, z1: number, alto: number, opaca = true) =>
@@ -103,6 +106,7 @@ export function crearTienda(colisiones: Caja[]) {
   solido(-X, -3.2, Z_ROJO - 0.25, Z_ROJO + 0.2, 4);
   solido(3.2, X, Z_ROJO - 0.25, Z_ROJO + 0.2, 4);
 
+  await respirar();
   /* ---- Techo: paneles retroiluminados ---- */
   const paneles: THREE.Matrix4[] = [], tonos: string[] = [];
   for (const z of [-1.35, -3.15, -4.95]) for (const x of [-2.35, 0, 2.35]) { paneles.push(matriz(x, TECHO - 0.05, z, 0, PI2, [1.85, 1.35, 1])); tonos.push('#ffece6'); }
@@ -127,6 +131,7 @@ export function crearTienda(colisiones: Caja[]) {
   }
   raiz.add(celosia.crear(int.columna, true), instancias(new THREE.SphereGeometry(0.036, 12, 8), int.columna, nudos));
 
+  await respirar();
   /* ---- Columnas de fundición estriadas ---- */
   const cols: THREE.Matrix4[] = [];
   for (const x of [-1.72, 1.72]) for (const z of [-6.75, -11.55]) {
@@ -175,10 +180,12 @@ export function crearTienda(colisiones: Caja[]) {
   raiz.add(caja(0.75, 0.34, 5.1, int.rojo, -3.45, 0, muroZ));
   solido(-X, -2.95, muroZ - 2.7, muroZ + 2.55, 3.1);
 
+  await respirar();
   /* ---- Instalación de altavoces: en la pared derecha, frente a la puerta ---- */
   instalacionAltavoces(raiz, 3.4, X, -3.2);
   solido(2.95, X, -5.25, -1.15, 3.25);
 
+  await respirar();
   /* ---- Escaparate: podio y busto ---- */
   raiz.add(malla(new RoundedBoxGeometry(1.15, 0.34, 0.95, 4, 0.06), int.rojo, -1.75, 0.17, -1.05));
   // Mástil por detrás de la sudadera, con un brazo del que cuelga la percha
@@ -188,6 +195,7 @@ export function crearTienda(colisiones: Caja[]) {
 
   /* ---- Percheros: costillas de acero sobre panel cóncavo, barra, espejo y ropa por familias de color ---- */
   const espejoPared = percheros(raiz, X, panelMat);
+  await respirar();
   const rail = new Barras();
   const fisica = crearFisica(), relleno: Pieza[] = [];
   const uno = <T>(lista: readonly T[]) => lista[Math.floor(r() * lista.length)];
@@ -226,6 +234,7 @@ export function crearTienda(colisiones: Caja[]) {
   // El único brazo sin producto con ficha lleva una camiseta gris de frente
   colgar('camisetaB', matriz(2.9, BARRA.y - 0.123, MODULO.z - MODULO.paso * 4.5, -PI2), '#8f8e92');
 
+  await respirar();
   /* ---- Banco monolítico rojo ---- */
   // Perfil con cintura: apoya ancho, se estrecha y vuelve a abrirse en el asiento
   const perfilBanco = new THREE.Shape();
@@ -242,6 +251,7 @@ export function crearTienda(colisiones: Caja[]) {
   expositor(raiz, Z_FIN, TECHO, fisica);
   solido(-3.45, 1.55, Z_FIN, Z_FIN + 0.8, 2, false);
 
+  await respirar();
   // Mesa de cemento
   raiz.add(caja(1.7, 0.16, 1.1, int.cemento, 0.5, 0.66, -14.2));
   for (const x of [-0.2, 1.2]) raiz.add(caja(0.18, 0.66, 1.0, int.cemento, x, 0, -14.2));
@@ -260,10 +270,15 @@ export function crearTienda(colisiones: Caja[]) {
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
   raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
 
-  for (const lado of [-1, 1]) fisica.perchero(raiz, relleno.filter((p) => p.m.elements[12] * lado > 0), int.cromo, new THREE.Vector3(lado, 0, 0));
+  for (const lado of [-1, 1]) {
+    await respirar();
+    fisica.perchero(raiz, relleno.filter((p) => p.m.elements[12] * lado > 0), int.cromo, new THREE.Vector3(lado, 0, 0));
+  }
 
   /* ---- Colección con ficha ---- */
-  const expuestas: Expuesta[] = (productos as Producto[]).map((producto) => {
+  const expuestas: Expuesta[] = [];
+  for (const producto of productos as Producto[]) {
+    await respirar();
     const sitio = SITIOS[producto.lugar];
     if (!sitio) throw new Error(`products.json: "${producto.id}" usa el lugar desconocido "${producto.lugar}"`);
     const prenda = crearPrenda(producto);
@@ -284,46 +299,10 @@ export function crearTienda(colisiones: Caja[]) {
     zona.rotation.y = sitio.giro;
     zona.visible = false; // el raycaster lo sigue viendo
     raiz.add(prenda, zona);
-    return { producto, malla: prenda, caja, cuerpo, zona, centro, vista: new THREE.Vector3(...sitio.vista) };
-  });
+    expuestas.push({ producto, malla: prenda, caja, cuerpo, zona, centro, vista: new THREE.Vector3(...sitio.vista) });
+  }
 
-  /* ---- Luces: superficies luminosas del techo y del mural, y focos en raíl ---- */
   RectAreaLightUniformsLib.init();
-  const area = (color: string, w: number, h: number, x: number, y: number, z: number, i: number, mira: [number, number, number]) => {
-    const l = new THREE.RectAreaLight(color, i, w, h);
-    l.position.set(x, y, z);
-    l.lookAt(...mira);
-    raiz.add(l);
-    return { l: l as THREE.Light, i };
-  };
-  const foco = (color: string, i: number, x: number, y: number, z: number, mira: [number, number, number], ang: number, sombra: boolean) => {
-    const l = new THREE.SpotLight(color, i, 11, ang, 0.85, 1.9);
-    l.position.set(x, y, z);
-    l.target.position.set(...mira);
-    if (sombra) {
-      l.castShadow = true;
-      l.shadow.mapSize.set(1024, 1024);
-      l.shadow.bias = -0.0006; l.shadow.normalBias = 0.02; l.shadow.radius = 4;
-      l.shadow.camera.near = 0.3;
-      // La tienda no se mueve: basta con calcular su sombra una vez
-      l.shadow.autoUpdate = false; l.shadow.needsUpdate = true;
-    }
-    raiz.add(l, l.target);
-    return { l: l as THREE.Light, i };
-  };
-  const luces = [
-    area('#ffab95', 6.4, 5, 0, TECHO - 0.06, -3.15, 0.9, [0, 0, -3.15]),
-    area('#fff4ec', 6.4, 5, 0, TECHO - 0.06, -9.2, 0.62, [0, 0, -9.2]),
-    area('#fff6ec', 5.4, 3.8, 0, 3.58, -14.4, 0.75, [0, 0, -14.4]),
-    area('#d8e2ea', 4.6, 2.4, -2.95, 1.7, muroZ, 0.7, [3, 1.5, muroZ]),
-    foco('#ffd9c8', 20, 1.1, 3.8, -2.3, [-0.5, 0, -3.4], 1.12, true),
-    foco('#fffaf5', 18, 0.15, 3.3, -9, [0, 0, -9.1], 1.18, true),
-    foco('#fffaf5', 23, -0.9, 3.34, -9.15, [-3.35, 1.05, -9.15], 0.95, false),
-    foco('#fffaf5', 23, 0.9, 3.34, -9.15, [3.35, 1.05, -9.15], 0.95, false),
-    // Expositor del fondo: un foco sobre la ropa y otro sobre las baldas, rasantes para que la sombra caiga en la pared y el suelo
-    foco('#fff5e8', 40, -1.7, 3.68, -14.55, [-1.05, 0.95, -16.3], 0.78, true),
-    foco('#fff5e8', 30, 0.95, 3.68, -14.55, [0.85, 1.05, -16.6], 0.6, true),
-  ];
   // Raíl con proyectores
   const carril = new Barras();
   for (const s of [-1, 1]) {
@@ -332,7 +311,9 @@ export function crearTienda(colisiones: Caja[]) {
   }
   raiz.add(carril.crear(int.negro, true));
 
+  await respirar();
   fundir(raiz, expuestas.map((e) => e.malla));
+  await respirar();
   // Las sombras de la tienda están fijas: se rehace solo la del foco que ilumina una prenda en movimiento, una cada tres fotogramas.
   // El aire mueve la tela tan despacio que basta con la del foco más cercano, cinco veces por segundo
   const conSombra = luces.map(({ l }) => l).filter((l): l is THREE.SpotLight => l.castShadow), pendientes = new Set<THREE.SpotLight>(), haz = new THREE.Vector3(), rumbo = new THREE.Vector3();

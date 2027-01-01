@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, separar, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, separar, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
 import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
@@ -271,4 +271,12 @@ test('dos prendas vecinas nunca se cruzan', () => {
   const [a, b] = separar(0.03, -0.01, 0.01)!;
   assert.ok(Math.abs(a - b - 0.01) < 1e-9);
   assert.ok(Math.abs(a + b - 0.02) < 1e-9);
+});
+
+test('el teléfono justo de medios no recibe el modelo y el capaz sí', () => {
+  const bueno = { memoria: 8, nucleos: 8, textura: 8192, compacta: true, caida: false };
+  assert.deepEqual(equipar(bueno), { perfil: 'movil', modelo: true });
+  assert.deepEqual(equipar({ ...bueno, memoria: undefined }), { perfil: 'movil', modelo: true }); // Safari no la dice
+  for (const peor of [{ memoria: 2 }, { nucleos: 2 }, { textura: 4096 }, { caida: true }]) assert.deepEqual(equipar({ ...bueno, ...peor }), { perfil: 'basico', modelo: false });
+  for (const red of [{ ahorro: true }, { red: '3g' }, { compacta: false }]) assert.deepEqual(equipar({ ...bueno, ...red }), { perfil: 'movil', modelo: false });
 });

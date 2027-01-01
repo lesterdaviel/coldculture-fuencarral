@@ -6,6 +6,7 @@ import { int } from '../materials';
 import { tela } from '../tejidos';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { Barras, caja, instancias, malla, matriz } from '../recursos';
+import { FINAL } from '../trayectoria';
 import { GROSOR, type EnBarra } from './colgadas';
 import type { Fisica, Pieza } from './fisica';
 import { DOBLADA, GORRA } from './prendas';
@@ -19,7 +20,7 @@ const X0 = -2;
 const MONTANTES: [x: number, alto: boolean][] = [[-3.35, false], [-2.23, true], [-1.11, false], [0.01, true], [1.46, true]];
 
 /** Dónde cuelga el plumífero: extremo derecho, de canto y algo abierto hacia la sala. */
-export const PLUMIFERO = { x: X0 + 1.95, y: BARRA - CUELLO, vuelo: VUELO, giro: -1.13 };
+export const PLUMIFERO = { x: FINAL.pos[0], giro: -1.13 };
 
 /** La colección, de izquierda a derecha: distancia desde X0, corte, color y lado hacia el que mira el frente. */
 const COLECCION: [x: number, corte: EnBarra, tela: 'punto' | 'denim' | 'borrego', color: string, mira?: 1 | -1][] = [

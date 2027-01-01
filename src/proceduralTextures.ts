@@ -430,25 +430,31 @@ const deriva = new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader: DERIVA, depthTest: false,
   uniforms: { tDatos: { value: null as THREE.Texture | null }, uNormal: { value: true }, M: { value: new THREE.Vector2() } },
 });
+export type Superficies = ReadonlySet<Superficie>;
+/** Las superficies que gastan los materiales de una lista. */
+export function usadas(materiales: Iterable<THREE.Material>): Superficies {
+  const mapas = new Set<unknown>();
+  for (const m of materiales) for (const v of Object.values(m)) if (v instanceof THREE.Texture) mapas.add(v);
+  return new Set([...juegos].filter(([, j]) => j.rt.some((r) => mapas.has(r.texture))).map(([n]) => n));
+}
 /** Materiales del horneado, para compilarlos por adelantado. Sirven igual para las dos resoluciones. */
-export const recetas = () => [deriva, ...[...juegos.values()].map((j) => j.mat)];
+export const recetas = (solo?: Superficies) => [deriva, ...[...juegos].filter(([n]) => solo?.has(n) ?? true).map(([, j]) => j.mat)];
 
 /**
  * Hornea las superficies pedidas que aún no tengan esa resolución. `factor` 0,5 da la versión ligera
  * del arranque; la definitiva de 1024 px se genera después, `limite` superficies por fotograma.
- * Devuelve si quedaba algo por hacer.
+ * Devuelve si quedaba algo por hacer. Con `solo`, no toca las demás superficies.
  */
-export function hornear(renderer: THREE.WebGLRenderer, factor = 1, limite = Infinity, maximo = Infinity) {
+export function hornear(renderer: THREE.WebGLRenderer, factor = 1, limite = Infinity, maximo = Infinity, solo?: Superficies) {
   const meta = (n: Superficie) => Math.min(maximo, (RECETAS[n] as Receta).lado ?? 1024) * factor;
-  if (![...juegos].some(([n, j]) => j.lado < meta(n))) return false;
+  const falta = [...juegos].filter(([n, j]) => j.lado < meta(n) && (solo?.has(n) ?? true));
+  if (!falta.length) return false;
   const antes = renderer.getRenderTarget(), tono = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping;
   const quad = new FullScreenQuad();
-  for (const [nombre, j] of juegos) {
+  for (const [nombre, j] of falta.slice(0, limite)) {
     const receta: Receta = RECETAS[nombre];
     const lado = meta(nombre);
-    if (j.lado >= lado) continue;
-    if (limite-- <= 0) break;
     j.lado = lado;
     const datos = new THREE.WebGLRenderTarget(lado, lado, {
       depthBuffer: false, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,

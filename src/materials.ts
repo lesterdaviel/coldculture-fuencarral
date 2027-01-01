@@ -37,6 +37,36 @@ type Fis = THREE.MeshPhysicalMaterialParameters;
 const std = (p: Std) => new THREE.MeshStandardMaterial(p);
 const fis = (p: Fis) => new THREE.MeshPhysicalMaterial(p);
 
+/**
+ * Three escribe el cálculo del brillo entero una vez por luz. Con seis focos y cuatro superficies luminosas, cada material de la tienda tardaba
+ * de medio segundo a dos en compilarse. Aquí solo se despliega la sombra de cada foco, que no puede ir en un bucle, y el brillo se calcula en
+ * uno de verdad: la misma cuenta, con una sola copia. De paso, el foco que no llega a un punto no se calcula.
+ */
+trozos.lights_fragment_begin = trozos.lights_fragment_begin
+  .replace(/#if \( NUM_SPOT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, /* glsl */ `#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )
+    vec4 tapado = vec4(1.0);
+    #if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS > 0
+      if (receiveShadow) {
+        #pragma unroll_loop_start
+        for ( int i = 0; i < NUM_SPOT_LIGHT_SHADOWS; i ++ ) {
+          tapado[ i ] = getShadow( spotShadowMap[ i ], spotLightShadows[ i ].shadowMapSize, spotLightShadows[ i ].shadowIntensity, spotLightShadows[ i ].shadowBias, spotLightShadows[ i ].shadowRadius, vSpotLightCoord[ i ] );
+        }
+        #pragma unroll_loop_end
+      }
+    #endif
+    for (int j = 0; j < NUM_SPOT_LIGHTS; j ++) {
+      getSpotLightInfo( spotLights[ j ], geometryPosition, directLight );
+      if (!directLight.visible) continue;
+      #if NUM_SPOT_LIGHT_SHADOWS > 0
+        if (j < NUM_SPOT_LIGHT_SHADOWS) directLight.color *= dot(tapado, vec4(equal(ivec4(j), ivec4(0, 1, 2, 3))));
+      #endif
+      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
+  #endif`)
+  // Las de área no llevan sombra: caben en un bucle de verdad
+  .replace(/(RectAreaLight rectAreaLight;\s*)#pragma unroll_loop_start([\s\S]*?)#pragma unroll_loop_end/, '$1$2');
+trozos.lights_physical_pars_fragment = trozos.lights_physical_pars_fragment.replace('texture2D( ltc_2, uv )', 'textureLod( ltc_2, uv, 0.0 )'); // no tiene niveles, y una derivada obligaría a desplegarlo
+
 /** Color + normal + rugosidad + oclusión de una superficie. La rugosidad del mapa manda (factor 1). */
 export function pbr(nombre: Superficie, relieve = 1): Std {
   const { map, normalMap, roughnessMap, aoMap } = superficie(nombre);
