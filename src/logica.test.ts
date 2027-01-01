@@ -3,9 +3,9 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, separar, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, seguir, separar, vuelta, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
-import { Trayectoria, VOLUMENES, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
+import { Trayectoria, VOLUMENES, libertadMirada, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
 
@@ -54,6 +54,43 @@ for (const [nombre, aspecto] of [['escritorio', 16 / 9], ['móvil', 390 / 844], 
 const dia = (f: string) => diaSolar(new Date(`${f}T10:00:00Z`));
 const abril = dia('2027-04-23'), min = (h: number, m: number) => h + m / 60;
 const cerca = (a: number, b: number, e: number, q = '') => assert.ok(Math.abs(a - b) <= e, `${q} ${a} ≠ ${b}`);
+
+test('avance: igual a 30 que a 144 fotogramas, sin rebasar la meta ni el tope, y se detiene del todo', () => {
+  const correr = (fps: number, seg: number) => {
+    const e = { x: 0, v: 0 }; let punta = 0;
+    for (let i = 0; i < fps * seg; i++) { const x = e.x; seguir(e, 6, 10, 2.7, 1 / fps); assert.ok(e.x >= x && e.x <= 6); punta = Math.max(punta, (e.x - x) * fps); }
+    return { ...e, punta };
+  };
+  for (const seg of [0.5, 1, 2]) for (const fps of [30, 60, 144]) assert.ok(Math.abs(correr(fps, seg).x - correr(120, seg).x) < 0.03, `${fps} fps a los ${seg} s`);
+  const fin = correr(60, 5);
+  assert.ok(Math.abs(fin.x - 6) < 1e-3 && Math.abs(fin.v) < 1e-2);
+  assert.ok(fin.punta < 2.75 && correr(60, 0.2).x > 0.15);
+  // Frenar en seco: si la meta pasa a estar detrás, no sigue de largo
+  const e = { x: 0, v: 2.7 };
+  seguir(e, 0, 10, 2.7, 1 / 60);
+  assert.ok(e.x < 0.05);
+});
+
+test('recorrido en metros: ida y vuelta exactas y la velocidad no salta entre tramos', () => {
+  const t = new Trayectoria(puffer);
+  for (const aspecto of [16 / 9, 390 / 844]) {
+    t.medir(aspecto);
+    for (let i = 0; i <= 500; i++) assert.ok(Math.abs(t.avance(t.metros(i / 500)) - i / 500) < 1e-5);
+    // Metros por segundo reales dentro de la tienda, al tope de velocidad
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Vector3(), paso = 0.05, v: number[] = [];
+    for (let s = t.metros(0.6); s < t.metros(1) - paso; s += paso) { t.muestra(t.avance(s), a, m); t.muestra(t.avance(s + paso), b, m); v.push((a.distanceTo(b) / paso) * 2.7); }
+    assert.ok(Math.max(...v) < 4, `${Math.max(...v)}`);
+    for (let i = 4; i < v.length; i++) assert.ok(Math.abs(v[i] - v[i - 4]) < 1.5, `salto de ${v[i - 4]} a ${v[i]} m/s`);
+  }
+});
+
+test('mirada: vuelta completa sin saltos, y dentro entera hasta el final', () => {
+  cerca(vuelta(7 * Math.PI + 0.1), -Math.PI + 0.1, 1e-9);
+  cerca(vuelta(-0.3), -0.3, 1e-12);
+  for (const p of [0.3, 0.5, 0.6, 0.68, 0.9, 1]) assert.equal(libertadMirada(p), 1);
+  assert.equal(libertadMirada(0.05), 0);
+  assert.equal(libertadOrbita(0.05), 1);
+});
 
 test('sol de Madrid: solsticios, equinoccio y altura al mediodía', () => {
   // Valores de efemérides para Madrid, con dos o tres minutos de margen

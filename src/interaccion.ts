@@ -61,11 +61,11 @@ export function crearInteraccion(
   let acceso = false;
   const apuntado = (entra: boolean) => { if (acceso !== entra) resaltar(acceso = entra); };
 
-  /** Puntero suelto sobre la escena, para que la ropa lo note. Los hotspots tapan el centro de cada prenda: también cuentan. */
+  /** Puntero suelto sobre la escena, para que la ropa lo note. */
   const suelto = new THREE.Vector2();
   let roza = false;
   addEventListener('pointermove', (e) => {
-    roza = e.pointerType !== 'touch' && !e.buttons && (e.target === lienzo || !!(e.target as Element).closest?.('.hotspot'));
+    roza = e.pointerType !== 'touch' && !e.buttons && e.target === lienzo;
     suelto.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
   });
 
@@ -92,7 +92,7 @@ export function crearInteraccion(
   for (const ev of ['pointermove', 'pointerup'] as const) lienzo.addEventListener(ev, senalar);
   lienzo.addEventListener('pointerleave', () => { mostrar(null, 0, 0); apuntado(false); });
 
-  /* ---- Hotspots: botones reales sobre cada prenda. No se dibujan: solo muestran el foco del teclado ---- */
+  /* ---- Hotspots: botones reales sobre cada prenda, para el teclado y el lector de pantalla. El puntero los atraviesa: así un giro puede empezar sobre la ropa ---- */
   const punto = (prenda: Expuesta) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -100,9 +100,8 @@ export function crearInteraccion(
     b.hidden = true;
     b.setAttribute('aria-label', `${prenda.producto.nombre}, ${precio(prenda.producto.precio)}, ${prenda.producto.estado}`);
     const ver = () => { const r = b.getBoundingClientRect(); mostrar({ tipo: 'prenda', prenda }, r.right, r.top + 12); };
-    b.addEventListener('pointerenter', ver);
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) ver(); });
-    for (const ev of ['pointerleave', 'blur']) b.addEventListener(ev, () => mostrar(null, 0, 0));
+    b.addEventListener('blur', () => mostrar(null, 0, 0));
     b.addEventListener('click', () => { mostrar(null, 0, 0); elegir({ tipo: 'prenda', prenda }); });
     capa.append(b);
     return { b, prenda };
@@ -118,12 +117,14 @@ export function crearInteraccion(
     /** Igual para la ropa de los percheros, que cuelga metida en el volumen de su pared. */
     alcanza: (p: THREE.Vector3) => visible(p, 0.6),
     get suelto() { return roza && !rec.volando ? suelto : null; },
+    /** Devuelve si había algo debajo. */
     pulsar(e: PointerEvent) {
-      if (rec.volando || rec.prenda) return;
+      if (rec.volando || rec.prenda) return true;
       const o = buscar(e);
       mostrar(null, 0, 0);
       apuntado(false);
       if (o) elegir(o);
+      return !!o;
     },
     /** Devuelve el foco al hotspot de la prenda cuya ficha se acaba de cerrar. */
     enfocar(prenda: Expuesta) {

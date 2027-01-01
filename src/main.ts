@@ -14,6 +14,7 @@ import { crearFocos, crearVolumen } from './mundo/local';
 import { crearPolvo } from './mundo/polvo';
 import type { crearTienda } from './mundo/store';
 import { crearExterior } from './mundo/street';
+import { crearVecindario } from './mundo/vecindario';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
 import { hornear, recetas, usadas } from './proceduralTextures';
@@ -56,10 +57,10 @@ async function iniciar() {
 
   const colisiones: Caja[] = [...VOLUMENES];
   const exterior = crearExterior(colisiones, equipo.modelo);
-  const focos = crearFocos(escena), volumen = crearVolumen();
+  const focos = crearFocos(escena), volumen = crearVolumen(), barrio = crearVecindario();
   let interior: Awaited<ReturnType<typeof crearTienda>> | null = null;
   const polvo = crearPolvo(movil ? 260 : 700), neon = { k: 0 }; // `neon`: el puntero está sobre la tienda
-  escena.add(exterior.raiz, volumen, polvo.puntos);
+  escena.add(exterior.raiz, barrio.malla, volumen, polvo.puntos);
   /** Capa 1: está en la escena, con sus luces y sus reflejos, pero la cámara del visitante aún no lo ve. */
   const ver = (lista: THREE.Object3D[], capa: number) => { for (const r of lista) r.traverse((o) => o.layers.set(capa)); };
   const material = (o: THREE.Object3D) => (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -79,6 +80,7 @@ async function iniciar() {
     interior?.luces(e.luces, e.tienda, neon.k);
     volumen.material.color.setScalar(techo.value.y * (0.7 + 0.3 * e.luces) * (0.55 + 0.45 * e.tienda));
     polvo.aplicar(e);
+    barrio.luces(e.dia, e.luces);
   }, movil);
 
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
@@ -115,7 +117,7 @@ async function iniciar() {
     },
   });
 
-  const rec = new Recorrido(lienzo, colisiones, { pulsar: (e) => interaccion.pulsar(e), cerrar: () => ui.cerrar() });
+  const rec = new Recorrido(lienzo, colisiones, { pulsar: (e) => interaccion.pulsar(e), cerrar: () => ui.cerrar(), usar: (g) => ui.usar(g) });
 
   const interaccion = crearInteraccion(lienzo, rec, colisiones, (o) => {
     // Desde la maqueta, hasta la puerta; ya en la puerta, adentro
@@ -200,16 +202,17 @@ async function iniciar() {
     post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
+    barrio.mostrar(suave(0.27, 0.34, p));
     interior?.lejos(p < 0.3 ? Infinity : z - (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112))); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil
-    const cam = rec.camara, ppm = (innerHeight * nativo) / 2 / Math.tan((cam.fov * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
+    const cam = rec.camara, ppm = (innerHeight * nativo) / 2 / Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
     if (exterior.rotular(1 - Math.max(suave(0.06, 0.16, p), suave(18.6, 32, ppm)))) ciclo.proyectar();
     // La portada se queda siempre con el modelo horneado, que trae la luz de la noche
     exterior.detalle(Math.max(suave(0.28, 0.4, p), Math.min(suave(66, 123, ppm), suave(0.16, 0.26, p)), carga.k));
-    // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez
+    // Cada reflejo repite la escena entera: se relevan ante la puerta para no pagar los dos a la vez. Fuera de cuadro no cuestan nada
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));
-    if (interior) { reflejo(interior.espejo, z > -7.5 ? suave(0.505, 0.55, p) : 0); reflejo(interior.espejoPared, suave(0.58, 0.62, p)); }
+    if (interior) { reflejo(interior.espejo, suave(0.505, 0.55, p)); reflejo(interior.espejoPared, suave(0.58, 0.62, p)); }
     if (p !== dibujado) ui.ponerProgreso(p);
     dibujado = p;
   };
@@ -253,6 +256,7 @@ async function iniciar() {
   marca('interactiva');
   // El día echa a andar cuando termina la presentación
   rec.presentar(() => { reloj.activo = true; ui.refrescar(); });
+  if (movil) setTimeout(ui.guiar, 2400);
   document.removeEventListener('click', pedir);
   if (pedido) rec.ir(HITO[pedido as 'tienda']);
   // Al volver a la pestaña el reloj sigue donde estaba, sin cobrarse el tiempo oculto
@@ -281,7 +285,7 @@ async function iniciar() {
     escena.add(tienda.raiz);
     // Lo que falta de la calle (letras corpóreas, reflejo) y todo el interior
     const cupo = () => rec.meta > rec.limite ? 16 : 5; // con alguien esperando a la puerta, deprisa
-    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz], escena, cupo);
+    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, barrio.malla], escena, cupo);
     for (const m of recetas()) { compilarPlanos(renderer, [m]); await compilados(renderer, cupo()); await respirar(); }
     await compilados(renderer);
     marca('tiendaCompilada');
@@ -335,13 +339,13 @@ async function iniciar() {
 
     // Un espejo nunca dibuja al otro: sin esto cada pasada lanzaría la siguiente
     for (const e of espejos) {
-      const pasada = e.onBeforeRender, vista = new THREE.Matrix4();
+      const pasada = e.onBeforeRender, vista = new THREE.Matrix4(), lente = new THREE.Matrix4();
       let quieta = 0;
       e.onBeforeRender = function (...a) {
         // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
         if (e === espejoPared) {
-          if (vista.equals(a[2].matrixWorld) && ++quieta % (tienda.fisica.viva ? 3 : 8)) return;
-          vista.copy(a[2].matrixWorld);
+          if (vista.equals(a[2].matrixWorld) && lente.equals(a[2].projectionMatrix) && ++quieta % (tienda.fisica.viva ? 3 : 8)) return;
+          vista.copy(a[2].matrixWorld); lente.copy(a[2].projectionMatrix);
         }
         const ocultos = [...espejos, ...(e === espejoPared ? [exterior.raiz] : [])].filter((o) => o !== e && o.visible);
         for (const o of ocultos) o.visible = false;

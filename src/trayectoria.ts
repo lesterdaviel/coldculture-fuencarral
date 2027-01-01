@@ -75,11 +75,13 @@ export function encuadrar(e: Encuadre, fov: number, aspecto: number, pos: THREE.
   pos.y += 0.12;
 }
 
-/** Libertad de giro alrededor del edificio: 1 = vuelta completa, 25° en la fachada, 10° ante el escaparate y 0 al cruzar. */
-export const libertadOrbita = pista([0, 0.1, 0.25, 0.4, 0.55, 0.585, 1], [1, 1, 0.3, 25 / 180, 10 / 180, 0, 0]);
-/** Libertad para mirar alrededor dentro de la tienda, y para rodear la prenda al final. */
-export const libertadMirada = pista([0, 0.63, 0.7, 0.9, 0.97, 1], [0, 0, 1, 1, 0, 0]);
-export const libertadPrenda = pista([0, 0.9, 0.98, 1], [0, 0, 1, 1]);
+/** Libertad de giro alrededor del edificio: vuelta completa en la maqueta, y se recoge mientras la cámara baja a la fachada. */
+export const libertadOrbita = pista([0, 0.1, 0.25, 0.34, 1], [1, 1, 0.3, 0, 0]);
+/** Su relevo: la mirada en primera persona, entera desde antes de llegar a los balcones y hasta el final. */
+export const libertadMirada = pista([0, 0.12, 0.24, 1], [0, 0, 1, 1]);
+
+/** Muestras con las que se mide el recorrido. */
+const TRAMOS = 800;
 
 export class Trayectoria {
   anclas: Ancla[] = [];
@@ -88,6 +90,8 @@ export class Trayectoria {
   private sPos!: (p: number) => number;
   private sMira!: (p: number) => number;
   private fov!: (p: number) => number;
+  /** Recorrido acumulado en cada muestra de avance. */
+  private largo = new Float32Array(TRAMOS + 1);
 
   private destacada: Encuadre;
   constructor(destacada: Encuadre) { this.destacada = destacada; this.medir(16 / 9); }
@@ -117,6 +121,31 @@ export class Trayectoria {
     [this.curvaPos, this.sPos] = curva(this.anclas.map((a) => a.pos));
     [this.curvaMira, this.sMira] = curva(this.anclas.map((a) => a.mira));
     this.fov = pista(ps, this.anclas.map((a) => a.fov));
+
+    // Lo que se nota al avanzar: los metros, a la escala de lo que se tiene delante, y lo que gira la mirada (2,2 m por radián)
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), da = new THREE.Vector3(), db = new THREE.Vector3(), m = new THREE.Vector3();
+    this.muestra(0, a, m);
+    da.subVectors(m, a).normalize();
+    for (let i = 1; i <= TRAMOS; i++) {
+      this.muestra(i / TRAMOS, b, m);
+      const lejos = db.subVectors(m, b).length();
+      this.largo[i] = this.largo[i - 1] + Math.hypot(a.distanceTo(b) / Math.max(1, lejos / 4), da.angleTo(db.divideScalar(lejos)) * 2.2);
+      a.copy(b); da.copy(db);
+    }
+  }
+
+  /** Avance de 0 a 1 convertido en recorrido, y al revés. El mismo gesto mueve lo mismo en cualquier tramo. */
+  metros(p: number) {
+    const x = Math.max(0, Math.min(1, p)) * TRAMOS, i = Math.min(TRAMOS - 1, Math.floor(x));
+    return this.largo[i] + (this.largo[i + 1] - this.largo[i]) * (x - i);
+  }
+  avance(s: number) {
+    const l = this.largo;
+    if (s <= 0) return 0;
+    if (s >= l[TRAMOS]) return 1;
+    let a = 0, b = TRAMOS;
+    while (b - a > 1) { const c = (a + b) >> 1; if (l[c] <= s) a = c; else b = c; }
+    return (a + (s - l[a]) / (l[b] - l[a])) / TRAMOS;
   }
 
   /** Escribe posición y punto de mira para un avance de 0 a 1 y devuelve el campo de visión. */
@@ -159,6 +188,6 @@ export function orbitar(pos: THREE.Vector3, mira: THREE.Vector3, giro: number, a
   esf.setFromVector3(pos.sub(mira));
   const el = Math.PI / 2 - esf.phi;
   esf.theta += giro;
-  esf.phi = Math.PI / 2 - (alza > 0 ? el + (Math.max(el, 62 * RAD) - el) * alza : el + (el - Math.min(el, 8 * RAD)) * alza);
+  esf.phi = Math.PI / 2 - (alza > 0 ? el + (Math.max(el, 75 * RAD) - el) * alza : el + (el - Math.min(el, 8 * RAD)) * alza);
   pos.setFromSpherical(esf).add(mira);
 }
