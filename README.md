@@ -2,9 +2,9 @@
 
 Una maqueta 3D del edificio de la calle Fuencarral 41, en Madrid, en la que se puede entrar: se gira por fuera, se cruza la puerta haciendo scroll y se miran las prendas de cerca.
 
-**[Ver la web](https://lesterdaviel.github.io/coldculture-fuencarral/)**
+**[Ver la web](https://lesterdaviel.github.io/coldculture-fuencarral/)** · [Ficha en el portfolio](https://lesterdaviel.github.io/lstr-lab-portfolio/es/work/cold-culture/)
 
-> **Proyecto conceptual de LSTR LAB, no oficial.** Sin relación con Cold Culture. La marca, los nombres y los diseños son de sus titulares. Aquí no se vende nada: cada ficha enlaza a la tienda oficial.
+> **Concepto independiente, no encargado por la marca.** Es un proyecto personal de portfolio, de LSTR LAB. No hay relación comercial con Cold Culture: los nombres, la ropa y los enlaces a su web se usan solo para ilustrar el concepto, y son de sus titulares. Aquí no se vende nada.
 
 ![Maqueta, fachada y tienda en ordenador](docs/capturas/21-escritorio.jpg)
 ![Maqueta, fachada y tienda en móvil emulado](docs/capturas/21-movil.jpg)
@@ -52,7 +52,7 @@ Materiales PBR con tejido, pliegues y costuras; luz solar según la hora; oclusi
 
 ## Optimización
 
-- La maqueta se puede usar mientras la tienda llega por detrás.
+- La maqueta se puede usar mientras la tienda llega por detrás. Si se pide antes de tiempo, el botón dice cuánto falta; si falla, permite reintentar.
 - Geometría comprimida, varios niveles de detalle y un modelo más ligero para móvil: 21 MB en ordenador, 11 MB en móvil.
 - La tienda pasó de 3,82 a 1,90 millones de triángulos por fotograma sin cambio visible.
 - La calidad baja y sube sola según el equipo, y se puede fijar a mano.
@@ -74,16 +74,25 @@ Apagada. Para activarla hace falta un identificador de GA4, y aun así no se car
 
 ## Desarrollo
 
+Hace falta Node 24, el mismo que usa la publicación.
+
 ```bash
-npm install
-npm run dev      # servidor local
-npm test         # pruebas
-npm run build    # versión de producción en dist/
+npm ci            # dependencias exactas del package-lock.json
+npm run dev       # servidor local
+npm test          # pruebas
+npm run build     # comprueba los tipos y genera dist/
+npm run preview   # sirve dist/ tal como quedará publicado
 ```
+
+Con `?fecha=2027-12-21` en la dirección se ve el sol real de ese día en Madrid; sin ella, la luz de estudio. En desarrollo, la consola tiene el objeto `cc` para inspeccionar la escena.
 
 Con `?debug` en la dirección aparece el panel de rendimiento. `node herramientas/medir.mjs <url> [movil] [fria] [cpu=4]` repite las mediciones.
 
-Cada cambio en `main` se publica automáticamente en GitHub Pages.
+Cada `push` a `main` pasa las pruebas, compila y publica `dist/` en GitHub Pages (`.github/workflows/pages.yml`).
+
+## Cómo se hizo
+
+Lester Gutiérrez define el concepto, dirige el proyecto, prueba cada versión y decide qué se queda. El código se escribe con ayuda de IA (Claude Code). Por eso `CLAUDE.md` y la carpeta `.claude/` están a la vista: `CLAUDE.md` recoge las reglas de dirección que el asistente debe respetar siempre, como cómo se comporta la cámara o qué no se añade a la escena.
 
 ## Licencias
 

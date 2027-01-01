@@ -82,6 +82,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 ## CC-21 · Cierre
 
 - **Hecho:** README, imagen para compartir, capturas de ordenador y móvil, aviso de proyecto no oficial, revisión de dependencias, licencias, enlaces, código sin uso y secretos.
+- **Integrado con `main`:** el cambio `dde4a72` (porcentaje de carga, reintento, modo ligero y enlace al portfolio) llegó mientras se trabajaba en esta rama. Se conservan las dos partes; una prenda pedida durante la carga también espera en la portada.
 - **No se etiqueta v1.0.0:** el criterio «rendimiento validado en móviles físicos» no se cumple.
 
 | Criterio de la versión 1.0 | Estado |

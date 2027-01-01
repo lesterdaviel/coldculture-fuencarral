@@ -19,13 +19,14 @@ export function compilar(renderer: THREE.WebGLRenderer, objeto: THREE.Object3D, 
  * Los shaders de una lista de objetos, sin repetir variantes y con un máximo de `cupo` a la vez: el controlador los reparte entre hilos, pero
  * pedirlos todos de golpe deja al navegador sin responder.
  */
-export async function compilarSinParar(renderer: THREE.WebGLRenderer, raices: THREE.Object3D[], escena: THREE.Scene, cupo: () => number) {
+export async function compilarSinParar(renderer: THREE.WebGLRenderer, raices: THREE.Object3D[], escena: THREE.Scene, cupo: () => number, hecho?: (k: number) => void) {
   const lista = new Map<string, THREE.Object3D>();
   for (const r of raices) r.traverse((x) => {
     const o = x as THREE.InstancedMesh;
     if (o.material) lista.set(`${(o.material as THREE.Material).uuid}${!!o.isInstancedMesh}${!!o.instanceColor}${o.receiveShadow}${Object.keys(o.geometry.attributes)}`, o);
   });
-  for (const o of lista.values()) {
+  for (const [i, o] of [...lista.values()].entries()) {
+    hecho?.(i / lista.size);
     compilar(renderer, o, escena);
     await compilados(renderer, cupo());
     await respirar();

@@ -47,6 +47,8 @@ Lighthouse, móvil: accesibilidad 100, buenas prácticas 100, SEO 92. Lo que res
 | Página congelada en segundo plano y reanudada (simulado) | Sigue en el mismo sitio |
 | Sin WebGL | Lista de prendas con enlaces |
 | Sin los modelos 3D | La tienda abre, con perchas vacías |
+| Entrar, o pedir una prenda, antes de que cargue la tienda | Espera en la portada con el porcentaje y entra al terminar |
+| La tienda no carga | El botón lo dice; reintentar recarga y entra |
 | Seis enlaces a la tienda oficial | Responden |
 | Errores de consola | Ninguno |
 | `npm test` | 36 de 36 |

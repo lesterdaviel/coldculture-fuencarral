@@ -99,10 +99,10 @@ async function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
 }
 
 /** Trae las prendas. Si el fichero no llega, la tienda abre con las perchas vacías. */
-export async function bajarRopa() {
+export async function bajarRopa(progreso?: (k: number) => void) {
   const draco = new DRACOLoader();
   try {
-    return (await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}modelos/prendas.glb`)).scene;
+    return (await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}modelos/prendas.glb`, (e) => { if (e.total) progreso?.(Math.min(1, e.loaded / e.total)); })).scene;
   } catch (e) {
     console.warn('Sin prendas: no se ha podido cargar prendas.glb.', e);
     return null;
