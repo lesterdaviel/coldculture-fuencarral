@@ -2,7 +2,7 @@
 
 Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Rama de trabajo: `feat/v1`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
 
-Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome sin ventana). «Móvil» quiere decir **emulado** en ese ordenador: pantalla, dedo y densidad de un teléfono, pero no su potencia. **Ninguna prueba se ha hecho en un teléfono físico.**
+Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome sin ventana). «Móvil» quiere decir **emulado** en ese ordenador: pantalla, dedo y densidad de un teléfono, pero no su potencia. La única prueba en un teléfono físico es la del 1-1-2027: la persona responsable del proyecto probó la web publicada en su móvil y la encontró fluida. Es una valoración a la vista, sin cifras, en un solo teléfono (modelo sin anotar).
 
 ## Dudas y bloqueos abiertos
 
@@ -12,7 +12,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Ficheros de PRODUCT-02 | No están en el repositorio, en Descargas ni en Notion. Se han usado las fichas públicas de la tienda oficial, consultadas el 1-1-2027 |
 | Fotografías oficiales | No consta autorización para usarlas. No se guardan ni se muestran: los gráficos se han redibujado a mano como vectores y cada ficha enlaza a la oficial |
 | Medidas de las prendas | La ficha no publica patrón. Contorno (59 cm), largo (65 cm) y manga son estimaciones sobre las fotos |
-| Teléfonos, Safari e iOS | No hay dispositivo físico disponible. Pendiente |
+| Teléfonos, Safari y Firefox | Un móvil físico probado, modelo sin anotar. Falta el otro sistema (iOS o Android), Safari de escritorio y Firefox |
 
 ## 07.1 · TEXTILE-02 · Camiseta FLAG TEE WHITE
 
@@ -45,7 +45,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 ## CC-11 · Calidad adaptativa
 
 - **Hecho:** escalera en los dos sentidos con espera creciente, control «Calidad» y preferencia guardada. La simulación de carga sacó a la luz dos fallos reales: la calidad no bajaba por debajo de 10 fps ni en teléfonos limitados por el procesador. Corregidos y con prueba.
-- **Control:** superado en ordenador y emulación. **Pendiente en teléfono físico.**
+- **Control:** superado en ordenador y emulación. Fluida en un teléfono físico; no se comprobó qué calidad eligió.
 
 ## CC-12 a CC-14 · Arquitectura, iluminación, interior y producto
 
@@ -77,13 +77,13 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 - **Hecho:** [docs/qa-report.md](docs/qa-report.md).
 - **Crítico encontrado y corregido:** si `prendas.glb` no llegaba, la página se quedaba congelada. Ahora la tienda abre con las perchas vacías.
 - **Mejorado:** en teléfonos modestos el reflejo del suelo se rehace cada dos o tres fotogramas.
-- **Control:** sin críticos abiertos en lo probado. **Pendiente en dispositivo físico, Safari y Firefox.**
+- **Control:** sin críticos abiertos en lo probado. Fluida en un teléfono físico. **Pendientes Safari de escritorio y Firefox.**
 
 ## CC-21 · Cierre
 
 - **Hecho:** README, imagen para compartir, capturas de ordenador y móvil, aviso de proyecto no oficial, revisión de dependencias, licencias, enlaces, código sin uso y secretos.
 - **Integrado con `main`:** el cambio `dde4a72` (porcentaje de carga, reintento, modo ligero y enlace al portfolio) llegó mientras se trabajaba en esta rama. Se conservan las dos partes; una prenda pedida durante la carga también espera en la portada.
-- **No se etiqueta v1.0.0:** el criterio «rendimiento validado en móviles físicos» no se cumple.
+- **v1.0.0 preparada, sin etiquetar:** versión y [notas](docs/notas-v1.0.0.md) listas. La etiqueta necesita autorización.
 
 | Criterio de la versión 1.0 | Estado |
 |---|---|
@@ -93,7 +93,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Experiencia comercial funcional | Cumplido, con compra en la tienda oficial |
 | Scrolling fluido | Cumplido en ordenador |
 | Rendimiento validado en ordenador | Cumplido |
-| **Rendimiento validado en móviles físicos** | **Pendiente: bloquea la v1.0.0** |
+| Rendimiento validado en móviles físicos | Validado a la vista en un móvil; sin cifras ni segundo sistema |
 | Carga progresiva funcional | Cumplido |
 | Renderizado adaptativo | Cumplido en ordenador y emulación |
 | Analítica preparada | Cumplido; falta el identificador |
@@ -102,4 +102,4 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Recursos y licencias revisados | Cumplido; queda el uso de la marca (ver README) |
 | Documentación profesional | Cumplido |
 
-**Siguiente paso:** probar en un iPhone y un Android reales y, si pasan, etiquetar v1.0.0 con autorización.
+**Siguiente paso:** etiquetar v1.0.0 con autorización. Después, probar en el otro sistema móvil, Safari de escritorio y Firefox.

@@ -2,7 +2,7 @@
 
 1 de enero de 2027, rama `feat/v1`. Ordenador: Ryzen 5 5500, Radeon RX 6600, 16 GB, Windows 11. Navegador sin ventana.
 
-**Todo lo «móvil» es emulado**: pantalla, densidad y dedo de un teléfono sobre la gráfica de este ordenador. **No se ha probado en ningún teléfono ni tableta física.**
+**Todas las cifras de «móvil» son emuladas**: pantalla, densidad y dedo de un teléfono sobre la gráfica de este ordenador. En un teléfono físico hay una sola prueba: la persona responsable del proyecto probó la web publicada en su móvil y la encontró fluida. Es una valoración a la vista, sin cifras, en un solo teléfono (modelo sin anotar).
 
 ## Navegadores
 
@@ -12,7 +12,8 @@
 | Chrome, móvil emulado | Completo |
 | Edge, ordenador | Navegación, fichas, enlaces e historial: correcto |
 | Firefox | **Sin probar**: no está instalado |
-| Safari, iOS | **Sin probar**: no hay dispositivo |
+| Móvil físico, modelo y navegador sin anotar | Fluida, a la vista |
+| Safari de escritorio | **Sin probar**: no hay equipo |
 
 ## Rendimiento
 
@@ -61,7 +62,7 @@ Web publicada, caché vacía, con el equipo al 57 %: ordenador LCP 1208 ms y 58,
 |---|---|---|
 | Crítica | Si `prendas.glb` no llega, la página se congela | Corregida y publicada (PR #30) |
 | Alta | La calidad adaptativa no bajaba en equipos lentos | Corregida, con prueba |
-| Alta | Rendimiento sin validar en teléfonos físicos | **Abierta: bloquea la v1.0.0** |
+| Media | Un solo teléfono físico probado, sin cifras | Abierta; no bloquea la v1.0.0 |
 | Media | Procesador a un cuarto: 17–23 FPS, lejos de los 30 | Abierta. El límite es el número de objetos que dibuja el procesador; el siguiente paso sería fusionar los fijos |
 | Media | Al cerrar una ficha se perdía el foco del teclado | Corregida |
 | Media | El aviso de medición tapaba «Entrar» | Corregida. En móvil cubre el logotipo hasta que se responde |

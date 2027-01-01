@@ -63,7 +63,7 @@ En un ordenador con Radeon RX 6600 y Chrome: 57–60 FPS en todo el recorrido, L
 
 ## Limitaciones conocidas
 
-- **Sin probar en teléfonos físicos, Safari ni Firefox.**
+- Probada en un solo teléfono físico, a la vista y sin medir FPS. **Firefox y Safari de escritorio, sin probar.**
 - Con el procesador reducido a un cuarto, como en un móvil de gama baja, va a 17–23 FPS.
 - Las medidas de las prendas se estimaron a partir de fotos, y la capucha del puffer es aproximada por detrás.
 - Precios y tallas son una copia con fecha: manda la tienda oficial.
