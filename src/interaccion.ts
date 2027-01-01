@@ -85,7 +85,7 @@ export function crearInteraccion(
     const raton = e.pointerType !== 'touch' && !rec.volando;
     const o = raton && !e.buttons ? buscar(e) : null;
     apuntado(o?.tipo === 'tienda' && o.acceso);
-    lienzo.style.cursor = acceso || o?.tipo === 'prenda' ? 'pointer' : ''; // sobre el resto de la casa, la mano de girar
+    lienzo.style.cursor = acceso || o?.tipo === 'prenda' ? 'pointer' : ''; // sobre el resto, la mano de girar donde se pueda
     mostrar(o?.tipo === 'prenda' ? o : null, e.clientX, e.clientY);
   };
   // También al soltar: el arrastre termina y vuelve a mandar lo que haya debajo

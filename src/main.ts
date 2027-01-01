@@ -200,7 +200,7 @@ async function iniciar() {
     post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
-    bruma.visible = z < -0.3;
+    bruma.visible = rec.suelta; // por avance y no por sitio: al dar la vuelta a la maqueta la cámara también pasa por detrás
     interior?.lejos(p < 0.3 ? Infinity : z - (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112))); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil

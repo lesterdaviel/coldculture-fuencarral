@@ -75,8 +75,8 @@ export function encuadrar(e: Encuadre, fov: number, aspecto: number, pos: THREE.
   pos.y += 0.12;
 }
 
-/** Vaivén de la maqueta con el puntero: un par de grados, que se apagan al bajar a la calle. Fuera no hay más giro que ese. */
-export const vaiven = pista([0, 0.1, 0.25, 0.34, 1], [1, 1, 0.3, 0, 0]);
+/** Órbita de la maqueta: vuelta completa en la portada, y se recoge hasta quedar de frente mientras la cámara baja a la fachada. */
+export const libertadOrbita = pista([0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.34, 1], [1, 1, 0.88, 0.66, 0.4, 0.17, 0, 0]); // reparto parejo por metro: desde la trasera no se gira a golpes
 /** Mirada libre: nada hasta haber cruzado la puerta (p 0,61 es z = -0,6) y entera ante los altavoces. */
 export const libertadMirada = pista([0, 0.61, 0.7, 1], [0, 0, 1, 1]);
 /** Lo que puede apartarse la mirada del recorrido, en radianes: se abre desde cero al entrar y acaba sin tope. */
@@ -190,6 +190,6 @@ export function orbitar(pos: THREE.Vector3, mira: THREE.Vector3, giro: number, a
   esf.setFromVector3(pos.sub(mira));
   const el = Math.PI / 2 - esf.phi;
   esf.theta += giro;
-  esf.phi = Math.PI / 2 - (alza > 0 ? el + (Math.max(el, 75 * RAD) - el) * alza : el + (el - Math.min(el, 8 * RAD)) * alza);
+  esf.phi = Math.PI / 2 - (alza > 0 ? el + (Math.max(el, 62 * RAD) - el) * alza : el + (el - Math.min(el, 8 * RAD)) * alza);
   pos.setFromSpherical(esf).add(mira);
 }

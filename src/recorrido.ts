@@ -1,11 +1,12 @@
 // Controlador único de cámara. El avance decide dónde está: todas las entradas mueven `meta` y `progreso` la persigue.
-// Hacia dónde mira: en la maqueta y en la calle, a donde está rodado; solo dentro de la tienda puede elegirlo el visitante.
+// Tres cámaras en una, con relevo gradual: en la maqueta, órbita alrededor del edificio; en la calle, la que está rodada; dentro de la tienda,
+// la mirada del visitante desde el mismo punto del recorrido.
 // La hora del día no interviene aquí: son dos estados independientes.
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { apartar, contener, pista, pixelesRueda, seguir, suave, vuelta, type Caja } from './logica';
 import type { Expuesta } from './mundo/store';
-import { FINAL, HITO, Trayectoria, abertura, campo, encajar, encuadrar, libertadMirada, orbitar, vaiven, type Encuadre, type Hueco } from './trayectoria';
+import { FINAL, HITO, Trayectoria, abertura, campo, encajar, encuadrar, libertadMirada, libertadOrbita, orbitar, type Encuadre, type Hueco } from './trayectoria';
 
 /** Ajustes de tacto. Las distancias son metros a la escala de lo que se ve: ver `Trayectoria.metros`. */
 export const AJUSTES = {
@@ -14,10 +15,12 @@ export const AJUSTES = {
   ventaja: 2.2,              // lo que la meta puede adelantarse a la cámara: de ahí no pasa la inercia
   rueda: 1 / 120,            // por píxel de rueda
   dedo: 11,                  // por alto de pantalla recorrido con uno o dos dedos
+  pellizco: 7,               // separar dos dedos al doble, fuera de la tienda, acerca unos 5
+  giro: 4.2,                 // radianes por ancho de pantalla arrastrado alrededor de la maqueta
   pagina: 3,                 // por pulsación de Espacio, Av Pág y Re Pág
   mirada: { mouse: 1.5, touch: 2.6 }, // giro de la mirada respecto a lo que se desplaza la imagen bajo el puntero
   seguimiento: 18,           // 1/s: lo que tarda la mirada en alcanzar al puntero
-  tecla: 1.7,                // radianes por segundo con A y D
+  tecla: 1.7,                // radianes por segundo con las flechas
   inercia: 0.16,             // segundos de velocidad que se conservan al soltar
   zoom: 1.8,                 // aumento máximo del pellizco
 };
@@ -47,6 +50,10 @@ export class Recorrido {
 
   /** Velocidad del avance, en metros por segundo. */
   private paso = { x: 0, v: 0 };
+  /** Órbita de la maqueta, en radianes y de -1 a 1: valor pedido y valor suavizado. */
+  private orbita = { giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
+  /** Orientación con la que se dejó la maqueta: al volver se recupera. */
+  private casa = { giro: 0, alza: 0 };
   /** Giro ante la prenda elegida (-1..1): valor pedido y valor suavizado. */
   private vista = { x: 0, y: 0, xMeta: 0, yMeta: 0 };
   /** Mirada elegida a mano, en radianes absolutos: los giros del recorrido no la arrastran. */
@@ -99,12 +106,14 @@ export class Recorrido {
   get mando() { return this.vista.x; }
   /** Ya se puede mirar alrededor: se ha cruzado la puerta. */
   get suelta() { return libertadMirada(this.progreso) > 0; }
+  /** Se puede dar la vuelta a la maqueta. */
+  private get orbitable() { return libertadOrbita(this.progreso) > 0.02; }
   get dentro() { return this.progreso >= HITO.umbral; }
   get quieto() {
-    const { libre: l, aparte: a, vista: v, zoom: z } = this, E = 0.001;
+    const { libre: l, aparte: a, orbita: o, vista: v, zoom: z } = this, E = 0.001;
     return Math.abs(Math.min(this.meta, this.limite) - this.progreso) < 0.0008 && Math.abs(this.paso.v) < 0.03 && (this.foco.k === 0 || this.foco.k === 1)
       && (l.activa ? Math.abs(l.giroMeta - l.giro) + Math.abs(l.alzaMeta - l.alza) < E : Math.abs(a.giro) + Math.abs(a.alza) < E)
-      && Math.abs(v.xMeta - v.x) + Math.abs(v.yMeta - v.y) < E && Math.abs(z.meta - z.k) < E;
+      && Math.abs(o.giroMeta - o.giro) + Math.abs(o.alzaMeta - o.alza) < E && Math.abs(v.xMeta - v.x) + Math.abs(v.yMeta - v.y) < E && Math.abs(z.meta - z.k) < E;
   }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
   get volando() { return !!this.viaje || (this.foco.k > 0 && this.foco.k < 1); }
@@ -128,7 +137,8 @@ export class Recorrido {
     this.ev.cerrar();
     this.viaje?.kill();
     this.viaje = null;
-    this.recentrar(); // un viaje de un destino a otro se ve como está rodado
+    if (p < 0.1) this.orientar();
+    if (this.suelta) this.recentrar(); // un viaje de un destino a otro se ve como está rodado
     // Con movimiento reducido no hay vuelo automático
     if (calma.matches) { this.meta = p; this.progreso = Math.min(p, this.limite); return; }
     const t = { s: this.tray.metros(this.meta) }, s = this.tray.metros(p);
@@ -140,10 +150,18 @@ export class Recorrido {
   /** Arrastre del indicador: la meta salta, la cámara recorre todo el camino. */
   fijar(p: number) { this.tomar(); this.meta = clamp(p, 0, 1); }
 
-  /** Devuelve la mirada al recorrido, y el zoom a su sitio. */
+  /** Vuelve a la orientación que tenía la maqueta. Si ya se está en ella, la pone de frente. */
+  private orientar() {
+    const c = this.casa;
+    if (this.progreso < 0.1) c.giro = c.alza = 0;
+    this.orbita.giroMeta = c.giro; this.orbita.alzaMeta = c.alza;
+  }
+
+  /** De frente otra vez: la maqueta, o la mirada a la del recorrido y el zoom a su sitio. */
   recentrar() {
     const a = this.aparte;
     this.zoom.meta = 1;
+    if (!this.suelta) this.orbita.giroMeta = this.orbita.alzaMeta = 0;
     if (!this.libre.activa) return;
     this.libre.activa = false;
     a.giro = vuelta(a.giro);
@@ -211,7 +229,7 @@ export class Recorrido {
   /* ---------- Fotograma ---------- */
 
   actualizar(dt: number) {
-    const cam = this.camara, v = this.vista, r = this.raton, z = this.zoom, libre = this.libre, a = this.aparte;
+    const cam = this.camara, o = this.orbita, v = this.vista, r = this.raton, z = this.zoom, libre = this.libre, a = this.aparte;
     this.gesto(performance.now());
     this.teclear(dt);
 
@@ -225,9 +243,17 @@ export class Recorrido {
     if (Math.abs(s1 - paso.x) < 5e-4 && Math.abs(paso.v) < 5e-3) { this.progreso = destino; paso.v = 0; } else this.progreso = this.tray.avance(paso.x);
     const p = this.progreso;
 
-    const w = vaiven(p), lm = libertadMirada(p);
+    const w = libertadOrbita(p), lm = libertadMirada(p);
+    // En la maqueta se puede dar vueltas sin fin; fuera de ella el giro queda en ±180° y se recoge en proporción
+    if (w === 1) { const n = Math.round(o.giro / (2 * PI)) * 2 * PI; if (n) { o.giro -= n; o.giroMeta -= n; } }
+    else o.giroMeta = clamp(o.giroMeta, -PI, PI);
+    if (p < 0.1) { this.casa.giro = o.giroMeta; this.casa.alza = o.alzaMeta; }
+    // En la calle y dentro el giro no se ve: se deja ya puesto el de la vuelta
+    if (w === 0) { o.giro = o.giroMeta = this.casa.giro; o.alza = o.alzaMeta = this.casa.alza; }
     if (lm === 0 && !this.prenda) z.meta = 1;
     const s = calma.matches ? 60 : 9, sm = calma.matches ? 60 : AJUSTES.seguimiento;
+    o.giro = hacia(o.giro, o.giroMeta, s, dt);
+    o.alza = hacia(o.alza, o.alzaMeta, s, dt);
     v.x = hacia(v.x, v.xMeta, s, dt);
     v.y = hacia(v.y, v.yMeta, s, dt);
     r.xs = hacia(r.xs, r.x, 3, dt);
@@ -238,8 +264,8 @@ export class Recorrido {
     let fov = this.tray.muestra(p, this.pos, this.mira);
     if (w > 0) {
       const i = this.intro.v;
-      orbitar(this.pos, this.mira, -r.xs * 0.035 * w - i * 0.62, r.ys * 0.05 * w, this.esf);
-      // En la portada manda el hueco; al avanzar se funde con la trayectoria
+      orbitar(this.pos, this.mira, o.giro * w - r.xs * 0.035 * w - i * 0.62, clamp(o.alza * w + r.ys * 0.05 * w, -1, 1), this.esf);
+      // En la portada manda el hueco, se gire como se gire; al avanzar se funde con la trayectoria
       const e = 1 - suave(0, 0.2, p);
       if (e > 0) {
         // La presentación empieza algo más lejos: la misma silueta en un hueco menor, como la imagen de portada (`.cartel`)
@@ -309,12 +335,17 @@ export class Recorrido {
   /** Radianes que abarca un píxel en el centro de la imagen. Con el teleobjetivo de la calle, los de un campo de 45°: girarse no puede costar diez gestos. */
   private get pixel() { return (2 * Math.tan((Math.max(45, this.camara.fov) * RAD) / 2)) / this.camara.zoom / this.h; }
 
-  /** Arrastra lo que se ve `dx`, `dy` píxeles: la prenda elegida o, dentro de la tienda, el entorno. Fuera, nada. */
+  /** Arrastra lo que se ve `dx`, `dy` píxeles: la prenda elegida, la maqueta entera o, dentro de la tienda, el entorno. En la calle, nada. */
   private girar(dx: number, dy: number, k = AJUSTES.mirada.mouse) {
     if (this.prenda) {
       const v = this.vista;
       v.xMeta = clamp(v.xMeta - (dx / this.w) * 2.6, -1, 1);
       v.yMeta = clamp(v.yMeta + (dy / this.h) * 2.2, -1, 1);
+    } else if (this.orbitable) {
+      // Con menos libertad, el mismo gesto sigue moviendo lo mismo en pantalla
+      const o = this.orbita, w = Math.max(libertadOrbita(this.progreso), 0.2);
+      o.giroMeta -= ((dx / this.w) * AJUSTES.giro) / w;
+      o.alzaMeta = clamp(o.alzaMeta + ((dy / this.h) * 2) / w, -1, 1);
     } else if (this.suelta) {
       const l = this.libre, lm = libertadMirada(this.progreso);
       this.mirar();
@@ -330,16 +361,16 @@ export class Recorrido {
   private teclear(dt: number) {
     const t = this.teclas;
     if (!t.size) return;
-    const n = (a: string, b: string) => +(t.has(a) || t.has(b)), va = n('KeyW', 'ArrowUp') - n('KeyS', 'ArrowDown'), vg = n('KeyA', 'ArrowLeft') - n('KeyD', 'ArrowRight');
+    const va = +t.has('ArrowUp') - +t.has('ArrowDown'), vg = +t.has('ArrowLeft') - +t.has('ArrowRight');
     if (va) this.avanzar(va * AJUSTES.velocidadMax * dt);
-    if (vg) this.girar(vg * dt * (this.prenda ? this.w * 0.35 : AJUSTES.tecla / AJUSTES.mirada.mouse / this.pixel), 0);
+    if (vg) this.girar(vg * dt * (this.prenda || this.orbitable ? this.w * 0.35 : AJUSTES.tecla / AJUSTES.mirada.mouse / this.pixel), 0);
   }
 
   private escuchar() {
     const L = this.lienzo;
-    /** Lo que toca la escena. Fuera, un dedo recorre la calle como cualquier página; dentro, uno mira y dos avanzan o pellizcan. El gesto empezado no cambia de oficio al cruzar la puerta. `x0`, `y0`: desde dónde se cuenta su desplazamiento. */
+    /** Lo que toca la escena. Fuera, un dedo en vertical se acerca o se aleja, en horizontal da la vuelta a la maqueta, y separar dos la acerca; dentro, uno mira y dos avanzan o pellizcan. El gesto empezado no cambia de oficio al cruzar la puerta. `x0`, `y0`: desde dónde se cuenta su desplazamiento. */
     const dedos: { id: number; x: number; y: number; x0: number; y0: number }[] = [];
-    let modo: '' | 'mirar' | 'avanzar' | 'pellizco' = '', toque = false, umbral = 5, tactil = false;
+    let modo: '' | 'mirar' | 'avanzar' | 'pellizco' | 'acercar' = '', toque = false, umbral = 5, tactil = false;
     let t = 0, movido = 0, vx = 0, vy = 0, sep = 0;
     let ultimo = { t: -1e4, x: 0, y: 0 };
     /** Se cuenta de nuevo desde aquí: poner o quitar un dedo nunca mueve la imagen. */
@@ -355,22 +386,28 @@ export class Recorrido {
       if (!modo) {
         const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
         const mira = this.suelta || !!this.prenda;
-        if (!b) { if (la < umbral || (!mira && !tactil)) return; modo = mira ? 'mirar' : 'avanzar'; }
+        if (!b) {
+          if (la < umbral) return;
+          if (mira || (this.orbitable && (!tactil || Math.abs(ax) > Math.abs(ay)))) modo = 'mirar';
+          else if (tactil) modo = 'avanzar';
+          else return;
+        }
         else {
           // A la par, avanzan; en contra, o con uno quieto, pellizcan
           if (Math.min(la, lb) < 5 && Math.max(la, lb) < 24) return;
-          modo = !mira || (ax * bx + ay * by > 0.3 * la * lb && Math.min(la, lb) >= 5) ? 'avanzar' : 'pellizco';
+          modo = ax * bx + ay * by > 0.3 * la * lb && Math.min(la, lb) >= 5 ? 'avanzar' : mira ? 'pellizco' : 'acercar';
           sep = separados();
         }
-        if (modo === 'avanzar') this.tomar(); else this.presentado();
-        if (mira && modo !== 'pellizco' && !this.prenda) this.ev.usar(modo);
+        if (modo === 'avanzar' || modo === 'acercar') this.tomar(); else this.presentado();
+        if (mira && (modo === 'mirar' || modo === 'avanzar') && !this.prenda) this.ev.usar(modo);
         L.classList.add('arrastrando');
         for (const d of dedos) { d.x0 = d.x; d.y0 = d.y; }
         return;
       }
-      if (modo === 'pellizco') {
+      if (modo === 'pellizco' || modo === 'acercar') {
         const n = separados();
-        if (sep > 0) this.zoom.meta = clamp((this.zoom.meta * n) / sep, 1, AJUSTES.zoom);
+        if (modo === 'acercar') { if (sep > 0 && n > 0 && n !== sep) this.avanzar(Math.log(n / sep) * AJUSTES.pellizco); }
+        else if (sep > 0) this.zoom.meta = clamp((this.zoom.meta * n) / sep, 1, AJUSTES.zoom);
         sep = n;
         return;
       }
@@ -379,10 +416,7 @@ export class Recorrido {
       vx = lerp(vx, dx / dt, k); vy = lerp(vy, dy / dt, k);
       if (!dx && !dy) return;
       movido = ahora;
-      if (modo === 'avanzar') {
-        if (dy) this.avanzar((-dy / this.h) * AJUSTES.dedo);
-        if (!this.suelta && !calma.matches) this.raton.x = clamp(this.raton.x + (dx / this.w) * 2, -1, 1); // el mismo vaivén que da el ratón
-      }
+      if (modo === 'avanzar') { if (dy) this.avanzar((-dy / this.h) * AJUSTES.dedo); }
       else this.girar(dx, dy, AJUSTES.mirada[tactil ? 'touch' : 'mouse']);
     };
 
@@ -418,7 +452,6 @@ export class Recorrido {
       anclar();
       umbral = 20; // el dedo que queda tras un gesto de dos casi siempre se está yendo también
       if (dedos.length) return;
-      if (tactil) this.raton.x = this.raton.y = 0;
       L.classList.remove('arrastrando');
       if (!fin || !toque) return;
       toque = false;
@@ -438,7 +471,7 @@ export class Recorrido {
       if (e.deltaY && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) this.avanzar(-pixelesRueda(e.deltaY, e.deltaMode, this.h) * AJUSTES.rueda);
     }, { passive: false });
 
-    const { pagina } = AJUSTES, continuas = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    const { pagina } = AJUSTES, continuas = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     // Con una ficha abierta, o cerrándose por esta misma tecla, se vuelve a la vista que había
     const frente = () => { if (!this.foco.k) this.recentrar(); };
     const accion: Record<string, (e: KeyboardEvent) => void> = {

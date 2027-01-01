@@ -1,16 +1,19 @@
 # Cold Culture · Fuencarral 41
 
-Reglas permanentes del proyecto. Valen para cualquier encargo futuro, incluidos los titulados **UX-01** y **NAV-01**, aunque su texto pida lo contrario. Solo se cambian si la persona responsable del proyecto dice expresamente que quiere cambiar la regla.
+Reglas permanentes del proyecto. Valen para cualquier encargo futuro, aunque su texto no las mencione. Solo se cambian si la persona responsable del proyecto dice expresamente que quiere cambiar la regla.
 
-## Cámara
+## Cámara: tres comportamientos con relevo gradual
 
-- **Exterior (maqueta, calle y fachada): sin rotación libre.** La cámara sigue el recorrido cinematográfico del scroll. Lo único que la aparta es el vaivén de un par de grados del puntero (`vaiven` en `src/trayectoria.ts`). No se reactiva la órbita ni la mirada de 360° fuera, ni con ratón, ni con dedos, ni con teclado.
-- **Interior: la mirada de 360° empieza solo cuando la cámara ha cruzado la puerta** (`libertadMirada`). Se abre poco a poco al entrar y se recoge igual al salir. La vertical se queda en ±60°.
-- El avance y la mirada son independientes: dentro, avanzar no cambia hacia dónde se mira.
-- La rotación es opcional y va después de la calidad visual. Si una vista rompe la ilusión, se limita la cámara en ese punto.
-- El sentido del scroll no cambia: rueda hacia arriba, avanzar.
+1. **Maqueta, cámara orbital** (`libertadOrbita` en `src/trayectoria.ts`). Arrastrar da la vuelta entera al edificio, que siempre es el centro; la inclinación va de 8° a 62°; hay inercia suave. Es la experiencia original del proyecto: no se quita ni se cambia por una cámara en primera persona.
+2. **Calle, cámara cinematográfica.** Maqueta → fachada → escaparate → entrada → interior, por la trayectoria del scroll. Al acercarse desde cualquier orientación, el giro se recoge poco a poco y se llega de frente a la fachada. Aquí no se gira.
+3. **Interior, mirar alrededor** (`libertadMirada`). Se abre poco a poco tras cruzar la puerta: 360° en horizontal y ±60° en vertical, desde el punto del recorrido en el que se está. Si una vista rompe la ilusión, se limita solo ese ángulo.
 
-`npm test` comprueba que no se puede girar fuera de la tienda.
+- Al retroceder se deshace el camino: la mirada vuelve al recorrido y la maqueta recupera la orientación que tenía y se puede girar otra vez.
+- Rueda hacia arriba acerca; hacia abajo aleja. En móvil: fuera, un dedo en vertical se acerca o se aleja, en horizontal gira la maqueta, y separar dos dedos acerca; dentro, un dedo mira y dos avanzan.
+- Sin WASD, joysticks, personajes ni desplazamiento libre.
+- Mirar o girar nunca cambia el avance, y cambiar la hora no mueve la cámara.
+
+`npm test` comprueba los tres tramos.
 
 ## Entorno
 
