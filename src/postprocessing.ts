@@ -243,6 +243,7 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
   for (const p of [base, foco, halo, revelado]) compositor.addPass(p);
   const u = foco.uniforms as Record<'uFoco' | 'uApertura' | 'uRadio', { value: number }>;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+  let finura = 1;
 
   return {
     /** Parámetros de lente, animables con GSAP. */
@@ -252,6 +253,8 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
     /** De 0 (calle y tienda: algo de grano, y enfoque solo al detenerse) a 1 (la maqueta: limpia y siempre enfocada). */
     definir(k: number) { revelado.uniforms.uCine.value = 1 - k; revelado.uniforms.uFilo.value = FILO * (k + (1 - k) * 0.7 * base.calma); },
     halo,
+    /** Resolución del halo, de 0 a 1: es un borrón y a la mitad se ve igual. */
+    aflojar(k: number) { finura = k; },
     /** Los que dibujan en destinos intermedios, para compilarlos por adelantado. */
     materiales: [...base.materiales, foco.material, halo.materialHighPassFilter, ...halo.separableBlurMaterials, halo.compositeMaterial],
     /** Imagen a `nativo` píxeles por punto; la escena, a `dpr`. */
@@ -260,6 +263,7 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
       compositor.setPixelRatio(nativo);
       compositor.setSize(w, h);
       uPx.value.set(1 / (w * nativo), 1 / (h * nativo));
+      halo.setSize(w * nativo * finura, h * nativo * finura);
       u.uRadio.value = Math.max(5, h * nativo * 0.0125);
     },
     /** Cambia solo la resolución de la escena: el lienzo no se toca. */

@@ -1,14 +1,18 @@
 // HUD editorial: reloj, control de hora, avance del recorrido y ficha de prenda.
-import { formatoHora, horaArco, momento, posArco, suave } from './logica';
+import { formatoHora, horaArco, momento, posArco, suave, vuelta } from './logica';
 import type { Reloj } from './reloj';
 import type { DiaSolar } from './solar';
 import { HITO } from './trayectoria';
 import type { Producto } from './mundo/prendas';
-import { precio } from './interaccion';
+import { enlace, fecha, precio, producto } from './coleccion';
+import { registrar } from './analitica';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
-export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: number): void; cerrada(devolverFoco: boolean): void }) {
+const CALIDADES = ['auto', 'alta', 'ligera'] as const;
+export type Calidad = (typeof CALIDADES)[number];
+
+export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: number): void; calidad(m: Calidad): void; coleccion(): void; girar(a: number): void; ampliar(k: number): void; detallar(d: Producto['detalles'][number]): void; siguiente(): void; cerrada(devolverFoco: boolean): void }) {
   const reloj = $('#reloj'), rango = $<HTMLInputElement>('#hora'), ficha = $('#ficha');
   const avance = $<HTMLInputElement>('#avance'), volver = $('#volver'), portada = $('.portada'), hueco = $('.hueco'), ventana = $('.ventanal');
   const marcha = $('#marcha'), directo = $('#directo');
@@ -61,6 +65,18 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
   });
   rango.addEventListener('input', () => poner((+rango.value - 360) / 1440));
   refrescar();
+  // Calidad de imagen: automática salvo que se pida otra cosa, y se recuerda
+  const nivel = $('#calidad'), guardada = CALIDADES.find((c) => c === localStorage.getItem('cc-calidad'));
+  let calidad: Calidad = guardada ?? 'auto';
+  const rotular = () => { nivel.textContent = `Calidad ${calidad}`; };
+  nivel.addEventListener('click', () => {
+    calidad = CALIDADES[(CALIDADES.indexOf(calidad) + 1) % CALIDADES.length];
+    localStorage.setItem('cc-calidad', calidad);
+    rotular();
+    ev.calidad(calidad);
+  });
+  rotular();
+  $('#coleccion').addEventListener('click', () => ev.coleccion());
   avance.addEventListener('input', () => ev.fijar(+avance.value / 1000));
   for (const b of document.querySelectorAll<HTMLElement>('[data-ir]')) b.addEventListener('click', () => ev.ir(HITO[b.dataset.ir as 'maqueta' | 'tienda']));
   volver.addEventListener('click', () => ev.ir(HITO.fachada));
@@ -85,6 +101,8 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
 
   return {
     refrescar,
+    /** La que dejó puesta el visitante la última vez. */
+    get calidad() { return calidad; },
     /** Quien ya avanza con dos dedos no necesita la indicación. */
     usar(g: 'mirar' | 'avanzar') { if (g === 'avanzar') { guiada = true; guia.classList.remove('visible'); } },
     /** `noche`: la luz de la calle, de 0 a 1. Es la que convierte el sol en luna. */
@@ -133,21 +151,75 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       for (const b of botones) b.setAttribute('aria-pressed', String((b.dataset.ir === 'tienda') === p >= HITO.umbral));
     },
     cerrar,
-    /** Abre la ficha y devuelve cuánto hay que apartar el encuadre, en píxeles. */
-    abrir(p: Producto) {
+    /** Los mandos de la ficha siguen a lo que se haga con el ratón o los dedos sobre la prenda. */
+    inspeccion(giro: number, aumento: number) {
+      const g = ficha.querySelector<HTMLInputElement>('.giro'), a = ficha.querySelector<HTMLInputElement>('.aumento');
+      if (!g || !a) return;
+      const v = String(Math.round((vuelta(giro) * 180) / Math.PI)), z = String(Math.round(aumento * 100));
+      if (document.activeElement !== g && g.value !== v) g.value = v;
+      if (document.activeElement !== a && a.value !== z) a.value = z;
+    },
+    /** Abre la ficha y devuelve cuánto hay que apartar el encuadre, en píxeles. `sigue`: la prenda a la que se pasa después. */
+    abrir(p: Producto, sigue: string) {
       ficha.innerHTML = `
         <button type="button" class="cerrar">Cerrar</button>
         <h2 id="ficha-nombre"></h2>
         <p class="precio"></p>
         <p class="estado"></p>
         <p class="texto"></p>
-        <a class="comprar" target="_blank" rel="noopener noreferrer">Ver en Cold Culture</a>`;
+        <dl class="datos"><dt>Color</dt><dd class="color"></dd><dt>Tallas</dt><dd><ul class="tallas"></ul></dd></dl>
+        <div class="inspeccion">
+          <label>Girar<input class="giro" type="range" min="-180" max="180" value="0" /></label>
+          <label>Ampliar<input class="aumento" type="range" min="100" max="280" value="100" /></label>
+          <div class="detalles"></div>
+        </div>
+        <a class="comprar" target="_blank" rel="noopener noreferrer">Ver en Cold Culture</a>
+        <p class="nota"></p>
+        <div class="otras"><button type="button" class="compartir">Copiar enlace</button><button type="button" class="siguiente"></button></div>`;
       $('#ficha-nombre').textContent = p.nombre;
-      $('.ficha .precio').textContent = precio(p.precio);
+      $('.ficha .precio').textContent = precio(p);
       $('.ficha .estado').textContent = p.estado;
       $('.ficha .estado').dataset.agotado = String(p.estado === 'Agotado');
       $('.ficha .texto').textContent = p.descripcion;
-      $<HTMLAnchorElement>('.ficha .comprar').href = p.url;
+      // Lo que no se ha podido comprobar en la ficha oficial no aparece
+      const color = $('.ficha .color'), tallas = $('.ficha .tallas');
+      color.textContent = p.colores.join(', ');
+      for (const t of p.tallas) {
+        const li = document.createElement('li'), hay = p.disponibles.includes(t);
+        li.textContent = t === 'ONE SIZE' ? 'Única' : t;
+        if (!hay) { li.className = 'agotada'; li.insertAdjacentHTML('beforeend', '<span class="oculto">, agotada</span>'); }
+        tallas.append(li);
+      }
+      if (!p.tallas.length) { const dd = tallas.parentElement!; dd.previousElementSibling!.remove(); dd.remove(); }
+      for (const d of p.detalles) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = d.nombre;
+        b.addEventListener('click', () => ev.detallar(d));
+        $('.ficha .detalles').append(b);
+      }
+      $<HTMLInputElement>('.ficha .giro').addEventListener('input', (e) => ev.girar((+(e.target as HTMLInputElement).value * Math.PI) / 180));
+      $<HTMLInputElement>('.ficha .aumento').addEventListener('input', (e) => ev.ampliar(+(e.target as HTMLInputElement).value / 100));
+      $('.ficha .nota').textContent = `Precio, color y existencias vistos en la tienda oficial el ${fecha(p)}. La prenda 3D es una recreación, no un modelo oficial.`;
+      const comprar = $<HTMLAnchorElement>('.ficha .comprar'), compartir = $('.ficha .compartir'), sig = $('.ficha .siguiente');
+      comprar.href = p.url;
+      comprar.addEventListener('click', () => {
+        registrar('product_cta_clicked', { item_id: p.id });
+        // Solo cuenta como salida si la tienda oficial llega a abrirse delante
+        const salio = () => { if (document.hidden) { quitar(); registrar('official_store_redirect', { item_id: p.id }); } }, quitar = () => document.removeEventListener('visibilitychange', salio);
+        document.addEventListener('visibilitychange', salio);
+        setTimeout(quitar, 3000);
+      });
+      compartir.textContent = tactil && 'share' in navigator ? 'Compartir' : 'Copiar enlace';
+      compartir.addEventListener('click', async () => {
+        const url = enlace(p.id);
+        try {
+          if (tactil && 'share' in navigator) return await navigator.share({ title: p.nombre, url });
+          await navigator.clipboard.writeText(url);
+          compartir.textContent = 'Enlace copiado';
+        } catch (e) { if ((e as Error).name !== 'AbortError') compartir.textContent = 'No se ha podido copiar'; }
+      });
+      sig.textContent = `Siguiente: ${producto(sigue)!.nombre}`;
+      sig.addEventListener('click', () => ev.siguiente());
       const x = $<HTMLButtonElement>('.ficha .cerrar');
       x.addEventListener('click', cerrar);
       ficha.inert = false;

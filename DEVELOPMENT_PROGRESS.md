@@ -27,3 +27,22 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 - **Ropa sin ficha:** la que llena barras y baldas es genérica y sin marca, con los colores de la foto de la tienda. No se presenta como producto.
 - **Nitidez:** ya resuelta en GFX-01 (suma de 8 a 16 muestras con la cámara parada, MSAA, anisotropía, enfoque adaptativo, grano mínimo). Se verifica y no se repite.
 - **Aproximaciones:** la segunda línea diminuta del bordado de las sudaderas no se reproduce (ilegible en la ficha) y la letra de la gorra es parecida, no la original.
+
+## CC-08 · Auditoría técnica
+
+- **Hecho:** [línea base](docs/performance-baseline.md) con método, equipo, resultados, recuentos por pasada, cuellos de botella y prioridades. Modo `?debug` y medidor repetible en `herramientas/medir.mjs`.
+- **Control:** superado. 60 fps estables en escritorio antes de tocar nada; sin errores de consola.
+
+## CC-09 · Optimización de dibujo
+
+- **Hecho:** descarte por caja, ropa ligera en reflejos y sombras lejanas, piedras ocultas desde dentro. En la tienda, de 3,82 a 1,90 millones de triángulos por fotograma.
+- **Pruebas:** siete vistas antes y después con la misma cámara y hora, sin diferencias apreciables. Navegación completa repetida en escritorio y móvil emulado.
+
+## CC-10 · Carga progresiva
+
+- **Verificado, no repetido:** MOB-01 ya carga por etapas, no duplica descargas (16 ficheros, ninguno dos veces) y deja usar la maqueta mientras llega la tienda.
+
+## CC-11 · Calidad adaptativa
+
+- **Hecho:** escalera en los dos sentidos con espera creciente, control «Calidad» y preferencia guardada. La simulación de carga sacó a la luz dos fallos reales: la calidad no bajaba por debajo de 10 fps ni en teléfonos limitados por el procesador. Corregidos y con prueba.
+- **Control:** superado en ordenador y emulación. **Pendiente en teléfono físico.**

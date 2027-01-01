@@ -35,6 +35,10 @@ export interface Expuesta {
   /** Volumen invisible para el puntero, más generoso que la prenda. */
   zona: THREE.Mesh;
   centro: THREE.Vector3;
+  /** Lo que se descuelga hacia quien la mira al abrir su ficha. */
+  saca: THREE.Vector3;
+  /** Giro que la pone de cara a quien la mira, en radianes: no todas cuelgan de frente. */
+  frente: number;
   vista: THREE.Vector3;
 }
 
@@ -51,8 +55,8 @@ const SITIOS: Record<string, Sitio> = {
   'fondo': { ...FINAL, giro: PLUMIFERO.giro },
 };
 
-/** Cuánto se deja girar cada prenda elegida, en radianes: en los brazos y en el fondo hay otras justo detrás. */
-const GIRO: Record<string, number> = { escaparate: 0.7, banco: Math.PI, fondo: 0.04 };
+/** Cuánto se descuelga cada prenda para verla por detrás, en metros: en los brazos y en el fondo hay otras al lado. */
+const SACA: Record<string, number> = { escaparate: 0, banco: 0, fondo: 0.62 };
 
 /** Se construye por trozos, devolviendo el hilo entre uno y otro: mientras tanto la maqueta sigue a 60 fotogramas. */
 export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof crearFocos>, ropa: THREE.Group | null) {
@@ -292,14 +296,15 @@ export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof c
       raiz.add(malla(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 24), int.cromo, sitio.pos[0], 0.95, sitio.pos[2]));
     }
     prenda.updateMatrixWorld(true);
-    const caja = new THREE.Box3().setFromObject(prenda), cuerpo = fisica.exponer(prenda, producto.tipo === 'gorra' ? null : FIBRA[producto.tipo], GIRO[producto.lugar] ?? 0.1, producto.lugar === 'fondo');
+    const saca = new THREE.Vector3(...sitio.vista).sub(prenda.position).setY(0).setLength(SACA[producto.lugar] ?? 0.55);
+    const caja = new THREE.Box3().setFromObject(prenda), cuerpo = fisica.exponer(prenda, producto.tipo === 'gorra' ? null : FIBRA[producto.tipo], saca, producto.lugar === 'fondo');
     const zona = new THREE.Mesh(gorra ? new THREE.BoxGeometry(0.4, 0.34, 0.45) : new THREE.BoxGeometry(0.9, 0.95, 0.4));
     const centro = new THREE.Vector3(...sitio.pos).add(new THREE.Vector3(0, gorra ? 0.05 : -0.36, 0));
     zona.position.copy(centro);
     zona.rotation.y = sitio.giro;
     zona.visible = false; // el raycaster lo sigue viendo
     raiz.add(prenda, zona);
-    expuestas.push({ producto, malla: prenda, caja, cuerpo, zona, centro, vista: new THREE.Vector3(...sitio.vista) });
+    expuestas.push({ producto, malla: prenda, caja, cuerpo, zona, centro, saca, frente: sitio.giro - Math.atan2(sitio.vista[0] - sitio.pos[0], sitio.vista[2] - sitio.pos[2]), vista: new THREE.Vector3(...sitio.vista) });
   }
 
   RectAreaLightUniformsLib.init();

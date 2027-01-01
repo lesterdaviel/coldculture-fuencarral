@@ -12,7 +12,11 @@ import { HOJA, pintarBandera } from './grafico';
 export interface Producto {
   id: string; nombre: string; tipo: Tipo; categoria: string; precio: number; moneda: string; descripcion: string; url: string;
   /** Lo que mostraba la ficha oficial el día `verificado`. No se consulta en vivo. */
-  estado: string; tallas: string[]; disponibles: string[]; verificado: string;
+  estado: string; colores: string[]; tallas: string[]; disponibles: string[]; verificado: string;
+  /** Imágenes que la marca haya autorizado a mostrar. Hoy, ninguna. */
+  referencias: string[];
+  /** Puntos que merece la pena mirar: giro en grados, aumento y posición en metros desde el centro. */
+  detalles: { nombre: string; giro: number; zoom: number; x: number; y: number }[];
   color: string; tinta: string; grafico: 'bandera' | 'bordado' | 'caucho'; lugar: string;
   /** Otra caída del mismo patrón, para que dos prendas iguales no cuelguen idénticas. */
   corte?: Suelta;
@@ -86,23 +90,23 @@ lejanas.set(GORRA, coserGorra(0.12));
 
 /** Dos niveles de detalle para toda la ropa de un grupo: de lejos, cada prenda ocupa unos pocos píxeles. */
 export function niveles(grupo: THREE.Object3D) {
-  const pares: { o: THREE.Mesh; z: number; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }[] = [];
+  const pares: { o: THREE.Mesh; z0: number; z1: number; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry }[] = [];
   const m = new THREE.Matrix4();
   grupo.updateMatrixWorld(true);
   grupo.traverse((x) => {
     const o = x as THREE.Mesh, lejos = lejanas.get(o.geometry);
     if (!lejos) return;
-    // De un lote cuenta la prenda más cercana a la puerta: la cámara siempre llega desde +z
-    let z = o.matrixWorld.elements[14];
-    if (o instanceof THREE.InstancedMesh) { z = -Infinity; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); z = Math.max(z, m.premultiply(o.matrixWorld).elements[14]); } }
-    pares.push({ o, z, cerca: o.geometry, lejos });
+    // De un lote cuenta la prenda más cercana a la cámara, que recorre la tienda a lo largo de z
+    let z0 = o.matrixWorld.elements[14], z1 = z0;
+    if (o instanceof THREE.InstancedMesh) { z0 = Infinity; z1 = -Infinity; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const z = m.premultiply(o.matrixWorld).elements[14]; z0 = Math.min(z0, z); z1 = Math.max(z1, z); } }
+    pares.push({ o, z0, z1, cerca: o.geometry, lejos });
   });
-  let ahora = -Infinity;
-  /** Aligera lo que queda más allá de `z` (Infinity, todo) y devuelve el límite que había. */
-  return (z: number) => {
+  let ahora: readonly [number, number] = [0, Infinity];
+  /** Aligera lo que queda a más de `radio` metros de `z` (-1, todo) y devuelve lo que había. */
+  return (z: number, radio: number) => {
     const antes = ahora;
-    if (z !== ahora) for (const p of pares) p.o.geometry = p.z < z ? p.lejos : p.cerca;
-    ahora = z;
+    if (z !== ahora[0] || radio !== ahora[1]) for (const p of pares) p.o.geometry = radio < 0 || p.z1 < z - radio || p.z0 > z + radio ? p.lejos : p.cerca;
+    ahora = [z, radio];
     return antes;
   };
 }

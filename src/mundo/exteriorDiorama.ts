@@ -258,7 +258,9 @@ function piedras(raiz: THREE.Group, z0: number, z1: number) {
   pon(620, -1.75, -0.95, 0.025, 0.1);
   pon(210, -4.62, -4.05, 0.12, 0.34);
   pon(120, -3.9, -1.9, 0.02, 0.06);
-  raiz.add(instancias(g, ext.piedra, lista, tonos));
+  const o = instancias(g, ext.piedra, lista, tonos);
+  o.name = 'piedras';
+  raiz.add(o);
 }
 
 /** Corte del terreno: estratos, colectores y el túnel de Metro que pasa bajo la calle. */

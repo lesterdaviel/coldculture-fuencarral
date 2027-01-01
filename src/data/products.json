@@ -1,44 +1,71 @@
 [
   {
     "id": "flag-tee-white", "nombre": "FLAG TEE WHITE", "tipo": "camiseta", "categoria": "Camisetas", "precio": 45, "moneda": "EUR",
-    "estado": "Agotado", "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": [],
+    "estado": "Agotado", "colores": ["White"], "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": [],
     "descripcion": "Corte boxy, 100 % algodón. Gráfico Flag a toda la espalda y bordado en el pecho.",
     "color": "#f4f4f1", "tinta": "#3a4350", "grafico": "bandera", "lugar": "perchero-1",
-    "url": "https://coldcultureworldwide.com/products/cc-flag-tee-white", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Gráfico de la espalda", "giro": 180, "zoom": 1.7, "x": 0, "y": 0.13 }, 
+      { "nombre": "Bordado del pecho", "giro": 0, "zoom": 2.8, "x": 0.11, "y": 0.1 }, 
+      { "nombre": "Cuello de canalé", "giro": 0, "zoom": 2.2, "x": 0, "y": 0.28 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/cc-flag-tee-white", "referencias": [], "verificado": "2027-01-01"
   },
   {
     "id": "essential-hoodie-green", "nombre": "ESSENTIAL HOODIE GREEN", "tipo": "hoodie", "categoria": "Sudaderas", "precio": 79, "moneda": "EUR",
-    "estado": "Última talla", "tallas": ["XXL"], "disponibles": ["XXL"],
+    "estado": "Última talla", "colores": ["Green"], "tallas": ["XXL"], "disponibles": ["XXL"],
     "descripcion": "Corte boxy, 100 % algodón, French Terry de 400 g/m². Logotipo bordado en el centro del pecho.",
     "color": "#0a9a72", "tinta": "#efe48a", "grafico": "bordado", "lugar": "escaparate",
-    "url": "https://coldcultureworldwide.com/products/essential-hoodie-green", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Bordado del pecho", "giro": 0, "zoom": 2.8, "x": 0, "y": 0.09 }, 
+      { "nombre": "Capucha", "giro": 180, "zoom": 1.8, "x": 0, "y": 0.25 }, 
+      { "nombre": "Bolsillo", "giro": 0, "zoom": 1.9, "x": 0, "y": -0.2 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/essential-hoodie-green", "referencias": [], "verificado": "2027-01-01"
   },
   {
     "id": "essential-hoodie-moonless-night-grey", "nombre": "ESSENTIAL HOODIE MOONLESS NIGHT GREY", "tipo": "hoodie", "categoria": "Sudaderas", "precio": 79, "moneda": "EUR",
-    "estado": "Agotado", "tallas": [], "disponibles": [],
+    "estado": "Agotado", "colores": ["Moonless Night Grey"], "tallas": [], "disponibles": [],
     "descripcion": "Corte boxy, 100 % algodón, French Terry de 400 g/m². Logotipo bordado en el centro del pecho.",
     "color": "#23262f", "tinta": "#efe48a", "grafico": "bordado", "lugar": "perchero-2",
-    "url": "https://coldcultureworldwide.com/products/essential-hoodie-moonless-night-grey", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Bordado del pecho", "giro": 0, "zoom": 2.8, "x": 0, "y": 0.09 }, 
+      { "nombre": "Capucha", "giro": 180, "zoom": 1.8, "x": 0, "y": 0.25 }, 
+      { "nombre": "Bolsillo", "giro": 0, "zoom": 1.9, "x": 0, "y": -0.2 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/essential-hoodie-moonless-night-grey", "referencias": [], "verificado": "2027-01-01"
   },
   {
     "id": "flag-tee-black", "nombre": "FLAG TEE BLACK", "tipo": "camiseta", "corte": "camisetaC", "categoria": "Camisetas", "precio": 45, "moneda": "EUR",
-    "estado": "Agotado", "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": [],
+    "estado": "Agotado", "colores": ["Black"], "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": [],
     "descripcion": "Corte boxy, 100 % algodón. Gráfico Flag a toda la espalda y bordado en el pecho.",
     "color": "#111111", "tinta": "#f4f4f2", "grafico": "bandera", "lugar": "perchero-3",
-    "url": "https://coldcultureworldwide.com/products/flag-tee-black", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Gráfico de la espalda", "giro": 180, "zoom": 1.7, "x": 0, "y": 0.13 }, 
+      { "nombre": "Bordado del pecho", "giro": 0, "zoom": 2.8, "x": 0.11, "y": 0.1 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/flag-tee-black", "referencias": [], "verificado": "2027-01-01"
   },
   {
     "id": "last-supper-cap-green", "nombre": "LAST SUPPER CAP GREEN", "tipo": "gorra", "categoria": "Gorras", "precio": 35, "moneda": "EUR",
-    "estado": "Disponible", "tallas": ["ONE SIZE"], "disponibles": ["ONE SIZE"],
+    "estado": "Disponible", "colores": ["Green"], "tallas": ["ONE SIZE"], "disponibles": ["ONE SIZE"],
     "descripcion": "Gorra de visera plana, 100 % algodón, con ojales rojos y bordado frontal en blanco.",
     "color": "#12382a", "tinta": "#f4f4f2", "grafico": "bordado", "lugar": "banco",
-    "url": "https://coldcultureworldwide.com/products/last-supper-cap-green", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Bordado frontal", "giro": 0, "zoom": 1.9, "x": 0, "y": 0 }, 
+      { "nombre": "Cierre trasero", "giro": 180, "zoom": 1.9, "x": 0, "y": 0 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/last-supper-cap-green", "referencias": [], "verificado": "2027-01-01"
   },
   {
     "id": "daily-puffer-black", "nombre": "DAILY PUFFER BLACK", "tipo": "puffer", "categoria": "Chaquetas", "precio": 139, "moneda": "EUR",
-    "estado": "Disponible", "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": ["XS", "S", "M", "L", "XXL"],
+    "estado": "Disponible", "colores": ["Black"], "tallas": ["XS", "S", "M", "L", "XL", "XXL"], "disponibles": ["XS", "S", "M", "L", "XXL"],
     "descripcion": "Plumífero con capucha, 100 % poliamida. Paneles anchos, puños ajustables y logotipo en el pecho.",
     "color": "#101012", "tinta": "#f4f4f2", "grafico": "caucho", "lugar": "fondo",
-    "url": "https://coldcultureworldwide.com/products/daily-puffer-black", "verificado": "2027-01-01"
+    "detalles": [
+      { "nombre": "Logotipo del pecho", "giro": 0, "zoom": 2.6, "x": 0.1, "y": 0.05 }, 
+      { "nombre": "Espalda", "giro": 180, "zoom": 1.4, "x": 0, "y": 0.1 }
+    ],
+    "url": "https://coldcultureworldwide.com/products/daily-puffer-black", "referencias": [], "verificado": "2027-01-01"
   }
 ]

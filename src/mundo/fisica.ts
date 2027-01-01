@@ -1,7 +1,7 @@
 // Física de la ropa colgada. La tela se deforma en la GPU: aire, mangas, bajos y la huella del cursor, sobre máscaras por vértice.
 // En la CPU solo viven los péndulos de las perchas y los muelles de las pocas prendas que se están moviendo.
 import * as THREE from 'three';
-import { muelle, separar, suave } from '../logica';
+import { muelle, separar, suave, vuelta } from '../logica';
 import { brisa, int } from '../materials';
 import { instancias } from '../recursos';
 import { cremallera, tela } from '../tejidos';
@@ -91,7 +91,9 @@ interface Cuerpo {
   min: number; max: number; tope: number;
   /** Vecinas de barra con su hueco. `s`: 1 si su eje z mira hacia donde crece la barra. */
   s: number; ant?: Cuerpo; sig?: Cuerpo; hueco: number;
-  despierto: boolean; ranura: number; giroMax: number; realce?: { value: number };
+  despierto: boolean; ranura: number; realce?: { value: number };
+  /** Solo las que tienen ficha: cuánto se descuelgan hacia quien las mira, en metros, y por dónde van, de 0 a 1. */
+  saca?: THREE.Vector3; fuera: number;
   /** Contacto, empuje, bajo y mangas: posición y velocidad en x y z. */
   px: number; py: number; d: number[]; b: number[]; m: number[];
 }
@@ -111,7 +113,7 @@ export function crearFisica() {
     forma.computeBoundingBox();
     const c: Cuerpo = {
       fibra, forma, largo: alto - forma.boundingBox!.min.y, mover, ejes, reposo, ahora: reposo.clone(), clavo: new THREE.Vector3(0, alto, 0).applyMatrix4(reposo),
-      x: 0, vx: 0, y: 0, vy: 0, z: 0, vz: 0, min: -VAIVEN, max: VAIVEN, tope: VAIVEN, s: 1, hueco: Infinity, despierto: false, ranura: -1, giroMax: 0,
+      x: 0, vx: 0, y: 0, vy: 0, z: 0, vz: 0, min: -VAIVEN, max: VAIVEN, tope: VAIVEN, s: 1, hueco: Infinity, despierto: false, ranura: -1, fuera: 0,
       px: 0, py: 0, d: [0, 0, 0, 0], b: [0, 0, 0, 0], m: [0, 0, 0, 0],
     };
     cuerpos.push(c);
@@ -174,12 +176,12 @@ export function crearFisica() {
     juntar(GANCHO, gancho, ropa, undefined, true);
   }
 
-  /** Prenda con ficha. `giroMax`: cuánto se puede girar sin dar con las de detrás. `justa`: con ropa pegada a los dos lados. Las que no cuelgan (gorra) solo giran. */
-  function exponer(malla: THREE.Mesh, fibra: Fibra | null, giroMax: number, justa: boolean) {
+  /** Prenda con ficha. `saca`: cuánto hay que descolgarla para darle la vuelta sin dar con las de detrás. `justa`: con ropa pegada a los dos lados. Las que no cuelgan (gorra) solo giran. */
+  function exponer(malla: THREE.Mesh, fibra: Fibra | null, saca: THREE.Vector3, justa: boolean) {
     malla.updateMatrix();
     malla.matrixAutoUpdate = false;
     const c = crear(malla.matrix.clone(), fibra ?? FIBRA.camiseta, lejanas.get(malla.geometry) ?? malla.geometry, () => { malla.matrix.copy(c.ahora); malla.matrixWorldNeedsUpdate = true; }, fibra ? PIVOTE : 0);
-    c.giroMax = giroMax;
+    c.saca = saca;
     c.realce = (malla.material as THREE.Material).userData.realce;
     if (justa) for (const o of cuerpos) if (o.clavo.distanceTo(c.clavo) < 0.3) { o.tope = 0.012; o.min = Math.max(o.min, -0.012); o.max = Math.min(o.max, 0.012); }
     if (!fibra) c.min = c.max = 0;
@@ -263,7 +265,7 @@ export function crearFisica() {
       if (c.z < c.min) { c.z = c.min; c.vz = Math.max(0, c.vz) * 0.2; } else if (c.z > c.max) { c.z = c.max; c.vz = Math.min(0, c.vz) * 0.2; }
       if (Math.abs(c.x) > c.tope) { c.x = Math.sign(c.x) * c.tope; c.vx *= 0.2; }
     }
-    if (c.giroMax) {
+    if (c.saca) {
       estado[0] = c.y; estado[1] = c.vy; muelle(estado, meta, 5.5, 0.6, PASO); [c.y, c.vy] = estado;
       if (c.min < c.max) c.vz += c.vy * 0.3 * PASO; // al girarla, la percha también se balancea
     }
@@ -296,7 +298,7 @@ export function crearFisica() {
     /** Lo más rápido que se mueve un punto de la ropa, en m/s. */
     get prisa() { return prisa; },
     /**
-     * Avanza `dt`. `raton`: puntero libre sobre la escena, o `null`. `elegida`: prenda con la ficha abierta y cuánto la ha girado el usuario (-1..1).
+     * Avanza `dt`. `raton`: puntero libre sobre la escena, o `null`. `elegida`: prenda con la ficha abierta y cuánto la ha girado el usuario, en radianes.
      * `sombra` recibe el sitio de cada prenda cuya sombra ya no coincide con ella.
      */
     avanzar(dt: number, cam: THREE.Camera, raton: THREE.Vector2 | null, libre: (p: THREE.Vector3) => boolean, elegida: Cuerpo | null, mando: number, calma: boolean, sombra: (p: THREE.Vector3) => void) {
@@ -314,6 +316,10 @@ export function crearFisica() {
         if (!calma && c.min < c.max && (c.realce ? d < 36 : fuerza > 0.12 && d < 4)) despertar(c);
         if (c === elegida) despertar(c);
         if (c.realce) c.realce.value += ((c === elegida ? 1 : 0) - c.realce.value) * (1 - Math.exp(-4 * dt));
+        if (c.saca) {
+          c.fuera += ((c === elegida ? 1 : 0) - c.fuera) * (1 - Math.exp(-5 * dt));
+          if (c !== elegida) { c.y = vuelta(c.y); if (c.fuera < 1e-3) c.fuera = 0; } // vuelve por el camino corto
+        }
       }
       prisa = 0;
       if (!despiertos.size) return;
@@ -321,7 +327,7 @@ export function crearFisica() {
       resto = Math.min(resto + dt, 4 * PASO);
       for (; resto >= PASO; resto -= PASO) {
         reloj += PASO;
-        for (const c of despiertos) integrar(c, c === elegida ? -mando * c.giroMax + (calma ? 0 : Math.min(0.045, c.giroMax * 0.3) * Math.sin(reloj * 0.8)) : 0, calma);
+        for (const c of despiertos) integrar(c, c === elegida ? -mando + (calma ? 0 : 0.045 * Math.sin(reloj * 0.8)) : 0, calma);
         for (let k = 0; k < 2; k++) for (const c of [...despiertos]) { if (c.sig) chocar(c, c.sig); if (c.ant) chocar(c.ant, c); }
       }
 
@@ -330,11 +336,11 @@ export function crearFisica() {
         const mov = energia(c), t = c.ranura < 0 ? 0 : tension(c);
         prisa = Math.max(prisa, Math.max(Math.abs(c.vx), Math.abs(c.vz), Math.abs(c.vy)) * c.largo, c.ranura < 0 ? 0 : Math.max(Math.abs(c.d[1]), Math.abs(c.d[3]), Math.abs(c.b[1]), Math.abs(c.b[3])));
         if (c.ranura >= 0 && t < 2e-4 && mov < 1e-3) { ranuras[c.ranura] = null; c.ranura = -1; c.d.fill(0); c.b.fill(0); c.m.fill(0); }
-        if (c.ranura < 0 && mov < 1e-4 && c !== elegida) { c.x = c.y = c.z = c.vx = c.vy = c.vz = 0; c.despierto = false; despiertos.delete(c); sombra(c.clavo); }
+        if (c.ranura < 0 && mov < 1e-4 && c !== elegida && !c.fuera) { c.x = c.y = c.z = c.vx = c.vy = c.vz = 0; c.despierto = false; despiertos.delete(c); sombra(c.clavo); }
         else if (mov > 0.006 || t > 0.008) sombra(c.clavo);
         // Giro alrededor del punto de la barra, en los ejes de la propia prenda
         q.copy(c.ejes).multiply(q2.setFromEuler(e.set(c.x, c.y, c.z, 'YXZ'))).multiply(q2.copy(c.ejes).invert());
-        giro.compose(c.clavo, q, uno).multiply(T.makeTranslation(-c.clavo.x, -c.clavo.y, -c.clavo.z));
+        giro.compose(c.saca ? v.copy(c.clavo).addScaledVector(c.saca, c.fuera) : c.clavo, q, uno).multiply(T.makeTranslation(-c.clavo.x, -c.clavo.y, -c.clavo.z));
         c.ahora.multiplyMatrices(giro, c.reposo);
         c.mover(giro);
       }
