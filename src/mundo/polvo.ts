@@ -42,8 +42,7 @@ export function crearPolvo(cuantas: number) {
   }));
   puntos.frustumCulled = false;
   puntos.renderOrder = 7;
-  const medida = new THREE.Vector2();
-  puntos.onBeforeRender = (r) => { u.uAlto.value = r.getDrawingBufferSize(medida).y / 2; };
+  puntos.onBeforeRender = (r) => { u.uAlto.value = (r.getRenderTarget()?.height ?? 900) / 2; };
   return {
     puntos,
     /** Polvo al sol, de 0 a 1: en la portada, sobre el papel, serían motas blancas. */

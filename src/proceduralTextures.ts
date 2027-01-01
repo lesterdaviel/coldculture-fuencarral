@@ -272,8 +272,11 @@ const RECETAS = {
   microcemento: { metros: [3, 3], glsl: /* glsl */ `
     vec2 w = vec2(fbm(uv, vec2(4.0), 4), fbm(uv + 0.31, vec2(4.0), 4)) - 0.5;
     float llana = fbm(uv + w * 0.22, vec2(5.0, 14.0), 6), macro = fbm(uv, vec2(3.0), 5), fino = fbm(uv, vec2(130.0), 3);
-    h = llana * 0.0011 + fino * 0.00025; col = mix(S(186., 183., 176.), S(222., 219., 212.), llana * 0.75 + macro * 0.3);
-    ru = 0.24 + 0.3 * llana + 0.1 * fino;`,
+    // La pasada de la llana deja arcos finos y el árido asoma en motas: de pie, es lo que distingue el suelo de una pared pintada
+    float arco = fbm(uv + w * 0.5, vec2(26.0, 90.0), 3); vec3 g = worley(uv, vec2(150.0)); float arido = smoothstep(0.34, 0.16, g.x) * step(0.8, g.z);
+    h = llana * 0.0011 + fino * 0.00025 + arco * 0.0002; col = mix(S(186., 183., 176.), S(222., 219., 212.), llana * 0.6 + macro * 0.3 + 0.15 * arco);
+    col *= (0.93 + 0.14 * fino) * (1.0 - arido * 0.16);
+    ru = 0.2 + 0.26 * llana + 0.1 * fino + 0.14 * arco;`,
   },
   /** Autonivelante: solo aporta ondulación de décimas de milímetro y huellas en la rugosidad. */
   resina: { metros: [4, 4], glsl: /* glsl */ `

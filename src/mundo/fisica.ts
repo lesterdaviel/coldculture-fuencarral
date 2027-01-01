@@ -288,11 +288,13 @@ export function crearFisica() {
   const energia = (c: Cuerpo) => Math.max(Math.abs(c.x), Math.abs(c.z), Math.abs(c.y), Math.abs(c.vx) * 0.2, Math.abs(c.vz) * 0.2, Math.abs(c.vy) * 0.2) * c.largo;
   const tension = (c: Cuerpo) => { let k = 0; for (const l of [c.d, c.b, c.m]) for (let i = 0; i < 4; i++) k = Math.max(k, Math.abs(l[i]) * (i % 2 ? 0.1 : 1)); return k; };
 
-  let resto = 0, primera = true;
+  let resto = 0, primera = true, prisa = 0;
   return {
     perchero, exponer, cuerpos,
     /** Hay prendas moviéndose más de lo que hace el aire. */
     get viva() { return despiertos.size > 0; },
+    /** Lo más rápido que se mueve un punto de la ropa, en m/s. */
+    get prisa() { return prisa; },
     /**
      * Avanza `dt`. `raton`: puntero libre sobre la escena, o `null`. `elegida`: prenda con la ficha abierta y cuánto la ha girado el usuario (-1..1).
      * `sombra` recibe el sitio de cada prenda cuya sombra ya no coincide con ella.
@@ -313,6 +315,7 @@ export function crearFisica() {
         if (c === elegida) despertar(c);
         if (c.realce) c.realce.value += ((c === elegida ? 1 : 0) - c.realce.value) * (1 - Math.exp(-4 * dt));
       }
+      prisa = 0;
       if (!despiertos.size) return;
 
       resto = Math.min(resto + dt, 4 * PASO);
@@ -325,6 +328,7 @@ export function crearFisica() {
       let n = 0;
       for (const c of despiertos) {
         const mov = energia(c), t = c.ranura < 0 ? 0 : tension(c);
+        prisa = Math.max(prisa, Math.max(Math.abs(c.vx), Math.abs(c.vz), Math.abs(c.vy)) * c.largo, c.ranura < 0 ? 0 : Math.max(Math.abs(c.d[1]), Math.abs(c.d[3]), Math.abs(c.b[1]), Math.abs(c.b[3])));
         if (c.ranura >= 0 && t < 2e-4 && mov < 1e-3) { ranuras[c.ranura] = null; c.ranura = -1; c.d.fill(0); c.b.fill(0); c.m.fill(0); }
         if (c.ranura < 0 && mov < 1e-4 && c !== elegida) { c.x = c.y = c.z = c.vx = c.vy = c.vz = 0; c.despierto = false; despiertos.delete(c); sombra(c.clavo); }
         else if (mov > 0.006 || t > 0.008) sombra(c.clavo);

@@ -51,18 +51,18 @@ export function crearLuces(escena: THREE.Scene, movil: boolean) {
     cam.near = Math.max(0.5, -enLuz.max.z - 0.5); cam.far = -enLuz.min.z + 0.5;
     cam.updateProjectionMatrix();
     // Con luz rasante cada texel cubre más superficie: el sesgo crece con el texel y con la inclinación, y la penumbra se abre
-    const rasante = 1 - Math.min(1, Math.max(0, elevacion) / 35), texel = (2 * lado) / sol.shadow.mapSize.x;
+    const n = sol.shadow.mapSize.x, rasante = 1 - Math.min(1, Math.max(0, elevacion) / 35), texel = (2 * lado) / n;
     sol.shadow.normalBias = texel * (1.1 + 1.2 * rasante);
     sol.shadow.bias = -0.006 / (cam.far - cam.near);
-    sol.shadow.radius = 1.6 + 2.6 * rasante;
+    // En téxeles: con el mapa de 4096 el borde se afina, pero la penumbra conserva parte de su ancho
+    sol.shadow.radius = (1.6 + 2.6 * rasante) * Math.max(1, Math.sqrt(n / 2048));
   }
 
   return {
     sol, cielo, rojos, farola, encajar,
-    /** Reduce a la mitad el mapa de sombras en equipos que no llegan a la tasa de refresco. */
-    aligerar() {
-      if (sol.shadow.mapSize.x <= 1024) return;
-      sol.shadow.mapSize.setScalar(1024);
+    /** Lado del mapa de sombras del sol, sin pasar de lo que admite la gráfica. Hay que volver a proyectar. */
+    sombra(lado: number) {
+      sol.shadow.mapSize.setScalar(lado);
       sol.shadow.map?.dispose();
       sol.shadow.map = null;
     },

@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { compilados, compilar } from '../compilar';
 import type { Caja } from '../logica';
-import { brisa, envejecer, ext, LAMPARA } from '../materials';
+import { brisa, envejecer, ext, LAMPARA, muestra } from '../materials';
 import { RUIDO_GLSL } from '../proceduralTextures';
 import { Barras, caja, fundir, instancias, malla, matriz, uvCaja } from '../recursos';
 import { BOCA, crearEdificio, P, type Solido } from './exteriorDiorama';
@@ -88,7 +88,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     color: '#e6e8ee', textureWidth: 1024, textureHeight: 1024, multisample: 0, clipBias: 0.002,
     shader: {
       name: 'FirmeMojado',
-      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uFuerza: { value: 0 } },
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uFuerza: { value: 0 }, uMuestra: muestra },
       vertexShader: reflejoVert, fragmentShader: RUIDO_GLSL + charcoFrag,
     },
   });
@@ -105,9 +105,9 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
   // que sombrea la maqueta, y el contacto. La penumbra se abre con la distancia, que es lo que hace una luz grande
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(84, 90).rotateX(-PI2), new THREE.ShaderMaterial({
     name: 'suelo', transparent: true, depthWrite: false, lights: true, defines: { MUESTRAS: conModelo ? 40 : 20 },
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uFuerza: { value: 1 }, uLuz: { value: 0 }, uDia: { value: 1 } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uFuerza: { value: 1 }, uLuz: { value: 0 }, uDia: { value: 1 }, uMuestra: muestra },
     vertexShader: 'varying vec3 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `uniform float uFuerza, uLuz, uDia; varying vec3 vP;
+    fragmentShader: `uniform float uFuerza, uLuz, uDia, uMuestra[2]; varying vec3 vP;
       #if NUM_DIR_LIGHT_SHADOWS > 0
         uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS]; uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
       #endif
@@ -117,7 +117,7 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
         #if NUM_DIR_LIGHT_SHADOWS > 0
           if (uLuz > 0.0 && lejos > 0.0) {
             // La espiral gira en cada píxel: con una fija, el borde se repite en líneas. El grano que queda es más fino que el del papel
-            float r = min(0.1 + 0.17 * d, 3.2), giro = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            float r = min(0.1 + 0.17 * d, 3.2), giro = 6.28318 * (uMuestra[0] + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
             for (int i = 0; i < MUESTRAS; i++) {
               float a = float(i) * 2.39996 + giro, k = sqrt((float(i) + 0.5) / float(MUESTRAS)) * r;
               vec4 q = directionalShadowMatrix[0] * vec4(vP + vec3(cos(a) * k, 0.0, sin(a) * k), 1.0);
