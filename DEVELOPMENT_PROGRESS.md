@@ -75,7 +75,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 ## CC-20 · Pruebas
 
 - **Hecho:** [docs/qa-report.md](docs/qa-report.md).
-- **Crítico encontrado y corregido:** si `prendas.glb` no llegaba, la página se quedaba congelada. **La versión publicada hoy tiene este fallo.** Ahora la tienda abre con las perchas vacías.
+- **Crítico encontrado y corregido:** si `prendas.glb` no llegaba, la página se quedaba congelada. Ahora la tienda abre con las perchas vacías.
 - **Mejorado:** en teléfonos modestos el reflejo del suelo se rehace cada dos o tres fotogramas.
 - **Control:** sin críticos abiertos en lo probado. **Pendiente en dispositivo físico, Safari y Firefox.**
 
@@ -97,9 +97,9 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Carga progresiva funcional | Cumplido |
 | Renderizado adaptativo | Cumplido en ordenador y emulación |
 | Analítica preparada | Cumplido; falta el identificador |
-| Sin errores críticos | Cumplido en `feat/v1`; la web publicada aún tiene uno |
-| GitHub Pages operativo | Operativo con la versión anterior |
+| Sin errores críticos | Cumplido. El del cuelgue se publicó corregido en la PR #30 |
+| GitHub Pages operativo | Operativo con esta versión, comprobado el 1-1-2027 |
 | Recursos y licencias revisados | Cumplido; queda el uso de la marca (ver README) |
 | Documentación profesional | Cumplido |
 
-**Siguiente paso:** publicar `feat/v1` con autorización, probar en un iPhone y un Android reales y, si pasan, etiquetar v1.0.0.
+**Siguiente paso:** probar en un iPhone y un Android reales y, si pasan, etiquetar v1.0.0 con autorización.

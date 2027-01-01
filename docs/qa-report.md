@@ -32,7 +32,9 @@ La p95 es la peor de las dos pasadas. INP no se da: solo es fiable con visitas r
 
 Sesión larga: 30 fichas abiertas, memoria de 18,6 a 18,8 MB tras limpiar; texturas, geometrías y programas constantes.
 
-Lighthouse, móvil: accesibilidad 100, buenas prácticas 100, SEO 92. Lo que resta es `robots.txt`, que el servidor local sustituye por la portada; no se ha repetido en la web publicada.
+Lighthouse en la web publicada, móvil: accesibilidad 100, buenas prácticas 100, SEO 100.
+
+Web publicada, caché vacía, con el equipo al 57 %: ordenador LCP 1208 ms y 58,4 → 59,9 FPS; móvil emulado LCP 1064 ms y 58,7 → 55,3 FPS. CLS 0 en los dos.
 
 ## Comprobaciones
 
@@ -57,7 +59,7 @@ Lighthouse, móvil: accesibilidad 100, buenas prácticas 100, SEO 92. Lo que res
 
 | Gravedad | Incidencia | Estado |
 |---|---|---|
-| Crítica | Si `prendas.glb` no llega, la página se congela. También en la versión publicada | Corregida en `feat/v1`, **sin publicar** |
+| Crítica | Si `prendas.glb` no llega, la página se congela | Corregida y publicada (PR #30) |
 | Alta | La calidad adaptativa no bajaba en equipos lentos | Corregida, con prueba |
 | Alta | Rendimiento sin validar en teléfonos físicos | **Abierta: bloquea la v1.0.0** |
 | Media | Procesador a un cuarto: 17–23 FPS, lejos de los 30 | Abierta. El límite es el número de objetos que dibuja el procesador; el siguiente paso sería fusionar los fijos |
