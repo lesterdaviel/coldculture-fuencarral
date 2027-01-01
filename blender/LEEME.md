@@ -84,5 +84,7 @@ blender -b --factory-startup --python blender/prendas.py -- --exportar
 | Remate | Grosor con canto redondo, costuras hundidas, pespuntes, bolsillos, canalé, cremallera, ojales y remaches. Las cámaras del plumífero se hinchan aquí, desde sus costuras |
 | Exportar | Oclusión trazada en el color de vértice y tres mallas por prenda: `_0` completa (solo las que cuelgan sueltas), `_1` de percha y `_2` lejana; `_m` lleva el metal |
 
-Color de vértice: R oclusión, G hilo, **A canalé**. Los cortes son genéricos: no copian el patrón de ningún artículo concreto.
+Color de vértice: R oclusión, G hilo, **A canalé**. Las camisetas, la sudadera con capucha y el plumífero siguen las proporciones que se ven en las fichas oficiales
+(sin patrón publicado: son estimaciones); el resto son cortes genéricos sin marca. `camisetaC` es otra caída del mismo patrón, para que dos camisetas no cuelguen idénticas.
+La ropa doblada (`doblar`) se modela plegando un tubo de tela: tan apretada, la simulación expulsa unas capas de otras.
 Las simulaciones quedan en `salida/prendas/`, fuera del repositorio. `--sombra <prendas>` adelanta su oclusión para que exportar sea rápido.

@@ -11,13 +11,13 @@ import { Barras, alisar, caja, fundir, instancias, malla, matriz, plano, uvCaja 
 import { respirar } from '../compilar';
 import productos from '../data/products.json';
 import { instalacionAltavoces } from './altavoces';
-import { FIBRA, GANCHO, GROSOR, HOMBROS, prepararRopa, type EnBarra } from './colgadas';
+import { DOBLADA, FIBRA, GANCHO, GROSOR, HOMBROS, prepararRopa, type EnBarra } from './colgadas';
 import { crearFisica, type CuerpoColgado, type Pieza } from './fisica';
 import { PLUMIFERO, expositor } from './fondo';
 import { FINAL } from '../trayectoria';
 import { TECHO, X, Z_FIN, Z_HORMIGON, Z_ROJO, type crearFocos } from './local';
 import { BARRA, MODULO, columnaEstriada, percheros } from './salaBlanca';
-import { DOBLADA, crearPrenda, niveles, type Producto } from './prendas';
+import { crearPrenda, niveles, type Producto } from './prendas';
 import pantallaVert from '../shaders/pantalla.vert?raw';
 import pantallaFrag from '../shaders/pantalla.frag?raw';
 import reflejoVert from '../shaders/reflejo.vert?raw';
@@ -268,7 +268,7 @@ export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof c
   };
   pila(-0.22, 0.9, -9.4, 3); pila(0.24, 0.9, -9.4, 2); pila(0, 0.9, -10.1, 4);
   for (const x of [0, 0.5, 1]) pila(x, 0.82, -14.2, 1 + Math.floor(r() * 3));
-  raiz.add(instancias(DOBLADA, tela.punto(), dobladas, tintes));
+  raiz.add(instancias(DOBLADA, tela.punto({ vertexColors: true }), dobladas, tintes));
 
   for (const lado of [-1, 1]) {
     await respirar();

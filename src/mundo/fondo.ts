@@ -7,9 +7,9 @@ import { tela } from '../tejidos';
 import { azar, lienzo, texturaLogo } from '../proceduralTextures';
 import { Barras, caja, instancias, malla, matriz } from '../recursos';
 import { FINAL } from '../trayectoria';
-import { GROSOR, type EnBarra } from './colgadas';
+import { DOBLADA, GROSOR, type EnBarra } from './colgadas';
 import type { Fisica, Pieza } from './fisica';
-import { DOBLADA, GORRA } from './prendas';
+import { GORRA } from './prendas';
 
 const PI2 = Math.PI / 2;
 /** Barra: altura, separación de la pared y bajada hasta el cuello de la prenda. */
@@ -121,7 +121,7 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number, fisic
   const cuero = int.soporte.clone(); cuero.side = THREE.DoubleSide; cuero.onBeforeCompile = int.soporte.onBeforeCompile; cuero.customProgramCacheKey = int.soporte.customProgramCacheKey;
   raiz.add(
     instancias(GORRA, tela.lona(), gorras, tonos), instancias(GORRA, tela.lona({ map: camuflaje() }), camu),
-    instancias(DOBLADA, tela.punto(), dobladas, tintes), instancias(gorro, tela.punto(), gorros, lanas),
+    instancias(DOBLADA, tela.punto({ vertexColors: true }), dobladas, tintes), instancias(gorro, tela.punto(), gorros, lanas),
     instancias(rollo, cuero, correas), instancias(new THREE.SphereGeometry(0.0042, 8, 6), int.cromo, tachuelas),
   );
 

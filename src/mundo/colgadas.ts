@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { respirar } from '../compilar';
 import { CANALE } from '../tejidos';
 
-const SUELTAS = ['camiseta', 'hoodie', 'puffer'] as const;
+const SUELTAS = ['camiseta', 'camisetaC', 'hoodie', 'puffer'] as const;
 const EN_BARRA = ['camisetaB', 'hoodieB', 'hoodieC', 'sudadera', 'pufferB', 'vaquero', 'vaqueroB'] as const;
 export type Suelta = typeof SUELTAS[number];
 export type EnBarra = typeof EN_BARRA[number] | 'jersey';
@@ -32,7 +32,7 @@ const FELPA: Fibra = { masa: 0.7, aire: 0.0044, suelto: 0.3, pendulo: 4.4, freno
 const PLUMAS: Fibra = { masa: 0.6, aire: 0.0032, suelto: 0, pendulo: 4.4, freno: 0.24, tela: 13, roce: 0.45, radio: 0.24 };
 const VAQUERO: Fibra = { masa: 0.85, aire: 0.0024, suelto: 0.5, pendulo: 3.8, freno: 0.32, tela: 8, roce: 0.75, radio: 0.17 };
 export const FIBRA: Record<Suelta | EnBarra, Fibra> = {
-  camiseta: CAMISETA, camisetaB: CAMISETA, hoodie: FELPA, hoodieB: FELPA, hoodieC: FELPA, sudadera: FELPA, jersey: FELPA, puffer: PLUMAS, pufferB: PLUMAS, vaquero: VAQUERO, vaqueroB: VAQUERO,
+  camiseta: CAMISETA, camisetaC: CAMISETA, camisetaB: CAMISETA, hoodie: FELPA, hoodieB: FELPA, hoodieC: FELPA, sudadera: FELPA, jersey: FELPA, puffer: PLUMAS, pufferB: PLUMAS, vaquero: VAQUERO, vaqueroB: VAQUERO,
 };
 
 const tramo = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -44,16 +44,18 @@ const TANDA = 512;
  */
 export function pesar(g: THREE.BufferGeometry, k: Suelta | EnBarra) {
   const p = g.attributes.position, peso = new Uint8Array(p.count * 4), pantalon = k.startsWith('vaquero'), corta = k.startsWith('camiseta'), { aire, suelto } = FIBRA[k];
-  const [y0, largo] = pantalon ? [0.05, 1.08] : [0.1, corta ? 0.75 : 0.68];
+  const [y0, largo] = pantalon ? [0.05, 1.08] : [0.1, corta ? 0.65 : 0.68];
   for (let i = 0; i < p.count; i++) {
     const y = -p.getY(i), x = Math.abs(p.getX(i));
-    const bajo = Math.min(1, Math.max(0, (y - y0) / (largo - y0)) ** 1.6), manga = pantalon ? 0 : tramo(0.26, 0.37, x) * (corta ? tramo(0.08, 0.3, y) : tramo(0.12, 0.6, y));
-    const borde = suelto * Math.max(tramo(largo - 0.16, largo, y), corta ? 0.6 * tramo(0.3, 0.38, x) * tramo(0.12, 0.25, y) : 0);
+    const bajo = Math.min(1, Math.max(0, (y - y0) / (largo - y0)) ** 1.6), manga = pantalon ? 0 : tramo(0.27, 0.39, x) * (corta ? tramo(0.1, 0.3, y) : tramo(0.12, 0.6, y));
+    const borde = suelto * Math.max(tramo(largo - 0.16, largo, y), corta ? 0.6 * tramo(0.33, 0.42, x) * tramo(0.12, 0.28, y) : 0);
     peso[i * 4] = bajo * 255; peso[i * 4 + 1] = manga * 255; peso[i * 4 + 2] = borde * 255; peso[i * 4 + 3] = (aire / 0.02) * 255;
   }
   return g.setAttribute('peso', new THREE.BufferAttribute(peso, 4, true));
 }
 
+/** Camiseta doblada, para pilas y baldas. */
+export const DOBLADA = nada();
 /** De cada geometría, la que la sustituye de lejos. */
 export const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
 
@@ -124,6 +126,9 @@ export async function prepararRopa(scene: THREE.Group) {
     metal(k, origen);
   };
   for (const k of EN_BARRA) await barra(k, k);
+  const lejos = await vestir(de('doblada_2'), false);
+  DOBLADA.copy(await vestir(de('doblada_1'), false));
+  lejanas.set(DOBLADA, lejos);
   await barra('jersey', 'sudadera', 0.16); // el mismo corte en punto grueso
 }
 
