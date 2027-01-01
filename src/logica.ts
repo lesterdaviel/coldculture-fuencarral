@@ -81,6 +81,9 @@ export function seguir(e: { x: number; v: number }, meta: number, w: number, vma
   }
 }
 
+/** Deja pasar `a` tal cual y lo frena con suavidad al acercarse a `tope`, que puede ir abriéndose o cerrándose. */
+export const contener = (a: number, tope: number) => (tope > 0 ? a / (1 + (a / tope) ** 4) ** 0.25 : 0);
+
 /** El mismo ángulo, entre -π y π: el camino corto. */
 export const vuelta = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 

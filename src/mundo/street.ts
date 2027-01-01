@@ -264,3 +264,18 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
     },
   };
 }
+
+/**
+ * La calle vista desde dentro. La maqueta se acaba a siete metros de la puerta: el suelo se disuelve en el papel del fondo, que es la luz de
+ * cada hora, como en una foto expuesta para el interior. No pinta nada: borra, así que siempre casa con el fondo.
+ */
+export function crearBruma() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7).rotateX(-Math.PI / 2).translate(0, 0.03, 4.1), new THREE.ShaderMaterial({
+    name: 'bruma', transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vP; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, max(smoothstep(1.6, 5.6, vP.z), smoothstep(4.0, 5.3, abs(vP.x)))); }',
+  }));
+  m.visible = false;
+  return m;
+}

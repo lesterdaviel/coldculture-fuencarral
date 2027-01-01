@@ -54,6 +54,9 @@ trozos.lights_fragment_begin = trozos.lights_fragment_begin
         #pragma unroll_loop_end
       }
     #endif
+    #ifdef SIN_BRILLO_DE_FOCO
+      vec3 sinFoco = reflectedLight.directSpecular, sinFocoLaca = clearcoatSpecularDirect;
+    #endif
     for (int j = 0; j < NUM_SPOT_LIGHTS; j ++) {
       getSpotLightInfo( spotLights[ j ], geometryPosition, directLight );
       if (!directLight.visible) continue;
@@ -62,6 +65,9 @@ trozos.lights_fragment_begin = trozos.lights_fragment_begin
       #endif
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
+    #ifdef SIN_BRILLO_DE_FOCO
+      reflectedLight.directSpecular = sinFoco; clearcoatSpecularDirect = sinFocoLaca;
+    #endif
   #endif`)
   // Las de área no llevan sombra: caben en un bucle de verdad
   .replace(/(RectAreaLight rectAreaLight;\s*)#pragma unroll_loop_start([\s\S]*?)#pragma unroll_loop_end/, '$1$2');
@@ -330,6 +336,9 @@ export const int = sinCalle({
   cemento: std({ ...pbr('encofrado'), color: '#c9c7c3', roughness: 0.85, fog: false }),
   microcemento: fis({ ...pbr('microcemento'), roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.16, fog: false }),
 });
+
+// Los focos de relleno cuelgan donde en el techo solo hay paneles: mirando al suelo, su brillo era una bombilla que no existe
+for (const m of [int.rojoSuelo, int.microcemento]) m.defines = { ...m.defines, SIN_BRILLO_DE_FOCO: '' };
 
 /**
  * Laca de la instalación: solo refleja el local capturado, que trae los paneles del techo con su forma; el foco y las luces de área
