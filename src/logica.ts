@@ -68,6 +68,22 @@ export function pista(xs: readonly number[], ys: readonly number[]) {
   };
 }
 
+/**
+ * Lleva `e.x` hacia `meta` con amortiguación crítica: arranca al momento, acelera y frena en curva y se detiene sin rebote.
+ * Solución exacta a pasos cortos, así que da lo mismo a 30 que a 144 fotogramas. `v` es la velocidad y `vmax`, su tope.
+ */
+export function seguir(e: { x: number; v: number }, meta: number, w: number, vmax: number, dt: number) {
+  const tope = (2 * vmax) / w;
+  for (let r = dt; r > 1e-6; r -= 1 / 120) {
+    const h = Math.min(r, 1 / 120), c = Math.max(-tope, Math.min(tope, e.x - meta)), t = (e.v + w * c) * h, k = Math.exp(-w * h);
+    const x = e.x - c + (c + t) * k;
+    if (meta > e.x === x > meta) { e.x = meta; e.v = 0; } else { e.x = x; e.v = (e.v - w * t) * k; }
+  }
+}
+
+/** El mismo ángulo, entre -π y π: el camino corto. */
+export const vuelta = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+
 /** Rueda o trackpad en píxeles, con el salto por evento limitado. */
 export const pixelesRueda = (delta: number, modo: number, alto: number) =>
   Math.max(-120, Math.min(120, delta * (modo === 1 ? 18 : modo === 2 ? alto : 1)));

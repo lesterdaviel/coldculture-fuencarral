@@ -78,7 +78,7 @@ export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof c
   raiz.add(plano(X * 2, Z_ROJO - Z_FIN, int.microcemento, 0, 0.003, (Z_ROJO + Z_FIN) / 2, -PI2));
   raiz.add(plano(X * 2, -Z_ROJO - 0.4, int.rojoMate, 0, TECHO, (Z_ROJO - 0.4) / 2, PI2)); // empieza detrás de la fachada: hasta z = 0 asomaba por el panel del rótulo
   raiz.add(plano(X * 2, Z_ROJO - Z_HORMIGON, int.blanco, 0, TECHO, (Z_ROJO + Z_HORMIGON) / 2, PI2));
-  raiz.add(plano(X * 2, Z_HORMIGON - Z_FIN, int.negro, 0, TECHO, (Z_HORMIGON + Z_FIN) / 2, PI2));
+  raiz.add(plano(X * 2, Z_HORMIGON - Z_FIN, int.hormigon, 0, TECHO, (Z_HORMIGON + Z_FIN) / 2, PI2)); // en negro, mirar arriba apagaba la pantalla
 
   // Reflejo planar de la resina roja. Se apaga lejos de la puerta para ahorrar una pasada completa.
   const espejo = new Reflector(new THREE.PlaneGeometry(X * 2, -Z_ROJO), {
