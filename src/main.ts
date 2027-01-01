@@ -2,7 +2,7 @@ import '@fontsource/anton/latin.css';
 import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { compilados, compilarPlanos, compilarSinParar, respirar } from './compilar';
+import { compilados, compilarPlanos, compilarSinParar, respirar, unificar } from './compilar';
 import { prepararMedicion, registrar, registrarUnaVez } from './analitica';
 import { crearColeccion, enlace, producto } from './coleccion';
 import { crearCiclo } from './cycle';
@@ -95,6 +95,7 @@ async function iniciar() {
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
   const aLaVista: THREE.Object3D[] = [];
   escena.traverseVisible((o) => { if (material(o) && o.layers.mask === 1) aLaVista.push(o); });
+  unificar(aLaVista);
   const calle = usadas(aLaVista.map((o) => material(o)!));
   compilarPlanos(renderer, recetas(calle));
   marca('exterior'); cargar(6);

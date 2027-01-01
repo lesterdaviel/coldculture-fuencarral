@@ -21,6 +21,8 @@ addEventListener('pointerdown',e=>{m.baja=e.timeStamp;m.intentos=(m.intentos||0)
 addEventListener('DOMContentLoaded',()=>{const l=document.querySelector('#escena');new MutationObserver(()=>{if(!m.gesto&&l.classList.contains('arrastrando'))requestAnimationFrame(t=>{m.gesto=t;m.ultima=m.baja})}).observe(l,{attributes:true,attributeFilter:['class']})})}`;
 const marca = (b, n) => b.js(`performance.getEntriesByName('cc:${n}')[0]?.startTime|0`).catch(() => 0);
 const hasta = async (b, f, s = 60) => { for (const fin = Date.now() + s * 1000; Date.now() < fin;) { if (await f().catch(() => 0)) return true; await espera(60); } return false; };
+/** Centro en pantalla del botón del plumífero, si ya se puede elegir. */
+const plumifero = (b) => b.js("(()=>{const b=[...document.querySelectorAll('.hotspot')].find(x=>!x.hidden&&/PUFFER/i.test(x.ariaLabel));const r=b?.getBoundingClientRect();return r&&[r.x+r.width/2,r.y+r.height/2]})()");
 
 if (que === 'aperturas') {
   const filas = { fria: [], caliente: [] };
@@ -71,8 +73,8 @@ if (que === 'recorrido') {
     await paso('avanzar al fondo', () => andar(1));
     await espera(900);
     await paso('ficha del plumífero', async () => {
-      const caja = await b.js("(()=>{const b=[...document.querySelectorAll('.hotspot')].find(x=>!x.hidden&&/PUFFER/i.test(x.ariaLabel));const r=b?.getBoundingClientRect();return r&&[r.x+r.width/2,r.y+r.height/2]})()");
-      if (!caja) return;
+      if (!(await hasta(b, async () => !!(await plumifero(b)), 8))) return;
+      const caja = await plumifero(b);
       await b.pulsar(...caja); if (await hasta(b, ficha, 6)) fichas++;
       await b.arrastrar(w * 0.4, 0, { ms: 500, y: h * 0.25 });
       await b.js("document.querySelector('.ficha .cerrar')?.click()"); await espera(1000);
@@ -81,7 +83,7 @@ if (que === 'recorrido') {
     vueltas++;
   }
   const f = await b.js('__f'), q = (l, k) => [...l].sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * k))];
-  const resumen = (l) => { const d = l.map((x) => x[1]), t = d.reduce((a, x) => a + x, 0); return `${((1000 * d.length) / t).toFixed(1)} fps, p50 ${q(d, 0.5).toFixed(1)}, p95 ${q(d, 0.95).toFixed(1)}, máx ${Math.max(...d).toFixed(0)} ms, ${d.filter((x) => x > 50).length} pausas >50 ms`; };
+  const resumen = (l) => { if (!l.length) return 'sin fotogramas'; const d = l.map((x) => x[1]), t = d.reduce((a, x) => a + x, 0); return `${((1000 * d.length) / t).toFixed(1)} fps, p50 ${q(d, 0.5).toFixed(1)}, p95 ${q(d, 0.95).toFixed(1)}, máx ${Math.max(...d).toFixed(0)} ms, ${d.filter((x) => x > 50).length} pausas >50 ms`; };
   console.log(`${equipo}: recorrido de ${((f.at(-1)[0] - f[0][0]) / 1000).toFixed(0)} s, ${vueltas} vueltas, ${fichas} fichas abiertas, ${bajado.toFixed(1)} MB transferidos\n  total: ${resumen(f.slice(1))}`);
   for (const n of new Set(tramos.map((t) => t[0]))) console.log(`  ${n}: ${resumen(tramos.filter((t) => t[0] === n).flatMap(([, a, z]) => f.slice(a + 1, z)))}`);
   if (S > 120) { const k = Math.floor(f.length / 5); for (let i = 0; i < 5; i++) console.log(`  quinto ${i + 1}: ${resumen(f.slice(i * k + 1, (i + 1) * k))}`); }
@@ -101,8 +103,7 @@ if (que === 'gestos') {
     new MutationObserver(()=>{if(l.classList.contains('arrastrando'))requestAnimationFrame(t=>r.push(['mirar',t-mira]))}).observe(l,{attributes:true,attributeFilter:['class']});
     let abierta=false;new MutationObserver(()=>{const a=f.classList.contains('abierta');if(a&&!abierta)requestAnimationFrame(t=>r.push(['ficha',t-t0]));abierta=a}).observe(f,{attributes:true,attributeFilter:['class']})}0`);
   const abierta = () => b.js("document.querySelector('.ficha').classList.contains('abierta')"), fallos = [];
-  const sitio = async () => { await hasta(b, async () => !!(await donde()), 10); const s = await donde(); if (!s) throw new Error('la prenda no se puede elegir'); return s; };
-  const donde = () => b.js("(()=>{const r=[...document.querySelectorAll('.hotspot')].find(x=>!x.hidden&&/PUFFER/i.test(x.ariaLabel))?.getBoundingClientRect();return r&&[r.x+r.width/2,r.y+r.height/2]})()");
+  const sitio = async () => { await hasta(b, async () => !!(await plumifero(b)), 10); const s = await plumifero(b); if (!s) throw new Error('la prenda no se puede elegir'); return s; };
   const cerrar = async () => { await b.js("document.querySelector('.ficha .cerrar').click()"); await hasta(b, async () => !(await abierta()), 5); await espera(1500); };
   const pedido = b.trafico.length, avance = await b.js("+document.querySelector('#avance').value");
   for (let i = 0; i < 5; i++) {
