@@ -30,6 +30,15 @@
         if (d.dataset.ir === 'tienda' && r) r.textContent = 'Preparando la tienda · 0 %';
       }
       addEventListener('click', pedir);
+      // Y lo que se arrastre sobre la maqueta: cuánto, y qué dedo sigue puesto
+      var previo = { giro: 0, baja: null };
+      function arrastrar(e) {
+        if (e.type === 'pointerdown') previo.baja = e.target.id === 'escena' && e.isPrimary && !e.button ? e : null;
+        else if (!previo.baja || e.pointerId !== previo.baja.pointerId) return;
+        else if (e.type === 'pointermove') { previo.giro += e.clientX - previo.baja.clientX; previo.baja = e; }
+        else previo.baja = null;
+      }
+      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, arrastrar); });
     </script>
   </head>
   <body data-zona="maqueta">

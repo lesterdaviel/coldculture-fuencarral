@@ -20,7 +20,7 @@ import { crearBruma, crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
 import { hornear, recetas, usadas } from './proceduralTextures';
-import { Recorrido } from './recorrido';
+import { Recorrido, type Previo } from './recorrido';
 import { HITO, VOLUMENES } from './trayectoria';
 import { crearUI, type Calidad } from './ui';
 
@@ -93,13 +93,13 @@ async function iniciar() {
   }, movil);
 
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
-  ciclo.aplicar(reloj.hora, reloj.dia); // el entorno forma parte de cada variante: tiene que existir ya
-  marca('exterior'); cargar(6);
   const aLaVista: THREE.Object3D[] = [];
   escena.traverseVisible((o) => { if (material(o) && o.layers.mask === 1) aLaVista.push(o); });
   const calle = usadas(aLaVista.map((o) => material(o)!));
   compilarPlanos(renderer, recetas(calle));
+  marca('exterior'); cargar(6);
   await compilarSinParar(renderer, aLaVista, escena, () => 16);
+  ciclo.aplicar(reloj.hora, reloj.dia); // hasta aquí valía un entorno vacío: filtrar el cielo con la gráfica ocupada paraba la página
   marca('compilados'); cargar(8);
   // Por metro de superficie, 1024 ya supera lo que cabe en la pantalla de un teléfono: las de 2048 solo le costarían 300 MB
   const mapaMax = ligero ? 512 : !movil ? 2048 : 1024;
@@ -269,6 +269,9 @@ async function iniciar() {
     calidad(m === 'alta' ? ESCALERA[ESCALERA.length - 1] : m === 'ligera' ? 'basico' : ESCALERA[peldanos.i]);
   };
   redimensionar();
+  const { previo: adelantado, arrastrar } = window as unknown as { previo: Previo; arrastrar: EventListener };
+  for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) removeEventListener(n, arrastrar);
+  rec.heredar(adelantado);
   if (ui.calidad !== 'auto') pedirCalidad(ui.calidad);
   pintarHora();
 
