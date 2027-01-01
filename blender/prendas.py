@@ -122,7 +122,7 @@ def cuerpo(ancho, fondo, y0, y1):
     """Relleno plano dentro del torso, como el papel con que se cuelga la ropa: impide que el delantero cruce la espalda."""
     y = np.linspace(y0, y1, 9); k = np.linspace(0, 1, 9); return tubo(np.column_stack([0 * y, y, 0 * y]), np.stack([ancho - .07 * suave(.3, 0, k), fondo * (.35 + .65 * suave(0, .4, k))], 1), 28)
 
-def simular(p, f, agarre=22, cuadros=150, tension=30, flexion=.6, masa=.25, encoger=None, fijo=None, reposo=None, aire=5, propia=.004, colisiones=(), calidad=5):
+def simular(p, f, agarre=22, cuadros=150, tension=30, flexion=.6, masa=.25, encoger=None, fijo=None, reposo=None, aire=5, propia=.004, colisiones=(), calidad=5, amortigua=8, canto=None, rigidez=0):
     e = bpy.context.scene; e.gravity = (0, -9.81, 0); e.frame_start, e.frame_end = 1, cuadros
     for i, (q, g) in enumerate(colisiones):
         c = objeto('choque', q, g); m = c.modifiers.new('c', 'COLLISION')
@@ -135,7 +135,7 @@ def simular(p, f, agarre=22, cuadros=150, tension=30, flexion=.6, masa=.25, enco
     t.quality = calidad; t.mass = masa * 400 / len(p);  # la masa va por vértice
     t.air_damping = aire
     t.tension_stiffness = t.compression_stiffness = tension; t.shear_stiffness = tension * .35; t.bending_stiffness = flexion
-    t.tension_damping = t.compression_damping = t.shear_damping = 8; t.bending_damping = .6
+    t.tension_damping = t.compression_damping = t.shear_damping = amortigua; t.bending_damping = .6
     if encoger is not None:
         g = o.vertex_groups.new(name='encoger')
         for i, w in enumerate(encoger):
@@ -146,6 +146,11 @@ def simular(p, f, agarre=22, cuadros=150, tension=30, flexion=.6, masa=.25, enco
         for i, w in enumerate(fijo):
             if w > 0: g.add([i], float(w), 'REPLACE')
         t.vertex_group_mass = 'fijo'
+    if rigidez:  # un dobladillo es tela doble cosida: no se enrolla como el resto
+        g = o.vertex_groups.new(name='canto')
+        for i, w in enumerate(canto):
+            if w > 0: g.add([i], float(w), 'REPLACE')
+        t.vertex_group_bending = 'canto'; t.bending_stiffness_max = rigidez
     k.collision_quality = 3; k.distance_min = .003; k.use_self_collision = propia > 0
     if propia: k.self_distance_min = propia; k.self_friction = 6
     m.point_cache.frame_start, m.point_cache.frame_end = 1, cuadros
@@ -209,7 +214,10 @@ def superior(az, h, ancho, alto, hombro, angulo, manga, boca, sisa, cuello, puno
             for s in (1, -1):
                 k = m & (lado == s); r = P.p[f][k] * [s, 1] - S; u[k] = np.stack([r @ q, r @ -d], -1)
             k = t == 3
-            if k.any(): r, a = distancia(P.p[f][k].reshape(-1, 2), P.tramos['escote']); u[k] = np.stack([a, r], 1).reshape(-1, 3, 2)
+            if k.any():
+                # El canalé corre radial desde el centro de curvatura del escote: por punto más cercano se amontona en cada quiebro
+                e = P.tramos['escote']; bajo_ = e[:, 1].min(); R = (e[0, 1] - bajo_) / 2 + e[0, 0] ** 2 / (e[0, 1] - bajo_) / 2
+                r = P.p[f][k].reshape(-1, 2) - [0, bajo_ + R]; u[k] = np.stack([np.arctan2(r[:, 0], -r[:, 1]) * R, np.hypot(*r.T) - R], 1).reshape(-1, 3, 2)
             return u
         return cual
     def zona(P):
@@ -219,7 +227,7 @@ def superior(az, h, ancho, alto, hombro, angulo, manga, boca, sisa, cuello, puno
             if cinta: z[c[:, 1] < -alto + cinta] = 1
             a = np.abs(c[:, 0:1]); r = np.hstack([a, c[:, 1:]]) - S
             if puno: z[(r @ d > manga - puno) & (np.abs(c[:, 0]) > ancho)] = 2
-            if not capucha: z[(distancia(c, P.tramos['escote'])[0] < banda * .97) & (c[:, 1] > -.2) & (np.abs(c[:, 0]) < K[0] + .002)] = 3
+            if not capucha: z[dentro(c, np.vstack([P.tramos['escote'], P.lineas['banda'][::-1]]))] = 3
             if 'bolsa' in P.lineas:
                 cont = np.vstack([P.lineas['bolsa'], P.lineas['bolsa_d'], P.lineas['bolsa_d2'], P.lineas['bolsa_b'][::-1], P.lineas['bolsa_i2'][::-1], P.lineas['bolsa_i'][::-1]])
                 z[dentro(c, cont)] = 4
@@ -299,18 +307,23 @@ def pantalon(az, h, cintura=.2, cadera=.238, alto=1.05, bajo=.225, tiro=.3, mand
 
 # ---------------------------------------------------------------- Catálogo
 
-CAMISETA = dict(ancho=.285, alto=.735, hombro=(.258, -.046), angulo=.72, manga=.235, boca=.195, sisa=-.25, cuello=.094)
+# Camiseta boxy: proporciones medidas sobre las fotos en plano de la FLAG TEE de Cold Culture (hombro caído, sisa honda y manga casi recta).
+# La escala es una estimación, 59 cm de pecho: la web oficial no muestra la guía de tallas de este artículo.
+CAMISETA = dict(ancho=.295, alto=.65, hombro=(.278, -.077), angulo=.344, manga=.224, boca=.194, sisa=-.34, cuello=.085, banda=.026)
 HOODIE = dict(ancho=.298, alto=.7, hombro=(.27, -.052), angulo=1.05, manga=.6, boca=.112, sisa=-.285, cuello=.1, puno=.066, cinta=.066, capucha=True, bolsillo=True)
 SUDADERA = dict(ancho=.292, alto=.68, hombro=(.265, -.05), angulo=1.05, manga=.6, boca=.108, sisa=-.28, cuello=.092, puno=.062, cinta=.062, banda=.024)
-PLUMAS = dict(ancho=.292, alto=.62, hombro=(.262, -.05), angulo=1.15, manga=.6, boca=.125, sisa=-.28, cuello=.105, puno=.03, cinta=.03, banda=.012, frente=True, canales=.094, alzacuello=.075)
-ALGODON, FELPA = dict(agarre=8, tension=18, flexion=.25, masa=.25), dict(tension=22, flexion=1.6, masa=.4)
+PLUMAS = dict(ancho=.292, alto=.62, hombro=(.262, -.05), angulo=1.15, manga=.6, boca=.125, sisa=-.28, cuello=.105, puno=.03, cinta=.03, banda=.012, frente=True, canales=.17, alzacuello=.075)
+BOXY = dict(ancho=.31, alto=.69, hombro=(.285, -.065), angulo=.98, manga=.57, sisa=-.31)
+ALGODON = dict(agarre=15, tension=18, flexion=.5, masa=.25, aire=1, amortigua=4, rigidez=8, cuadros=260)
+FELPA = dict(tension=22, flexion=1.6, masa=.4)
 NAILON, DENIM = dict(tension=30, flexion=25, masa=.3), dict(tension=80, flexion=5, masa=.3)
 # corte, semilla, tela, paso de malla, grueso y hueco libre a cada lado en la barra (0: cuelga suelta)
 CATALOGO = {
-    'camiseta': (CAMISETA, 3, ALGODON, .0085, .0026, 0), 'camisetaB': ({**CAMISETA, 'alto': .75}, 11, ALGODON, .0105, .0026, .026),
-    'hoodie': (HOODIE, 5, FELPA, .0088, .005, 0), 'hoodieB': (HOODIE, 17, FELPA, .011, .005, .046), 'hoodieC': ({**HOODIE, 'alto': .73, 'manga': .62}, 29, FELPA, .011, .005, .046),
+    'camiseta': (CAMISETA, 3, ALGODON, .0085, .0026, 0), 'camisetaC': (CAMISETA, 4, {**ALGODON, 'agarre': 12, 'flexion': .8, 'masa': .4, 'rigidez': 12}, .0085, .0026, 0),
+    'camisetaB': (CAMISETA, 11, ALGODON, .0105, .0026, .026),
+    'hoodie': ({**HOODIE, **BOXY}, 5, {**FELPA, 'amortigua': 6, 'cuadros': 200}, .0088, .005, 0), 'hoodieB': (HOODIE, 17, FELPA, .011, .005, .046), 'hoodieC': ({**HOODIE, 'alto': .73, 'manga': .62}, 29, FELPA, .011, .005, .046),
     'sudadera': (SUDADERA, 7, FELPA, .011, .0045, .038),
-    'puffer': (PLUMAS, 13, NAILON, .0085, .01, 0), 'pufferB': (PLUMAS, 23, NAILON, .011, .01, .034),
+    'puffer': ({**PLUMAS, 'ancho': .3, 'alto': .65, 'cuello': .1, 'alzacuello': 0, 'capucha': True}, 13, NAILON, .0085, .01, 0), 'pufferB': (PLUMAS, 23, NAILON, .011, .01, .034),
     'vaquero': (dict(), 19, DENIM, .0105, .0032, .036), 'vaqueroB': (dict(cadera=.245, bajo=.245, alto=1.1), 31, DENIM, .0105, .0032, .036),
 }
 
@@ -338,15 +351,23 @@ def apretar(p, hueco):
     """Entre dos vecinas de la barra la prenda se aplasta en fondo sin que una capa llegue a cruzar a otra: nunca pasa de `hueco` a cada lado."""
     return p * [1, 1, 0] + [0, 0, 1] * (hueco * np.tanh(p / hueco)) if hueco else np.where([False, False, True] & (p < 0), .17 * np.tanh(p / .17), p)  # suelta, solo se recoge la capucha contra la espalda
 
+def echar(g, p):
+    """Capucha acolchada: la guata no la deja caer sola, así que nace ya vencida sobre la espalda, enrollada en la nuca."""
+    m = por_vertice(g, [5, 6]) > 0; s = np.maximum(p[:, 1] - .005, 0); R, tope = .05, 2.75; a = np.minimum(s / R, tope); resto = s - a * R; d = .05 * np.tanh((p[:, 2] + .04) / .05)
+    q = np.column_stack([p[:, 0], .005 + R * np.sin(a) + resto * np.cos(a) + d * np.sin(a), -.04 - R * (1 - np.cos(a)) - resto * np.sin(a) + d * np.cos(a)]); k = (m * suave(0, .03, s))[:, None]
+    return p * (1 - k) + q * k
+
 def caer(nombre):
     """Cae primero en malla gruesa y luego se afina: los pliegues grandes salen en segundos y los pequeños, en la segunda pasada."""
     corte, _, tela, h, _, hueco = CATALOGO[nombre]; g = coser(nombre); b = coser(nombre, .017); jean = nombre.startswith('vaquero')
-    choca = apoyos(corte)
-    crono = time.time(); p = simular(b.p, b.f, cuadros=130, propia=.003, colisiones=choca, **ajustes(b, jean, corte), **tela); n = normales(p, b.f); q = np.zeros((g.n, 3)); w = np.zeros(g.n)
+    choca = apoyos(corte); tela = dict(tela); cuadros = tela.pop('cuadros', 130)
+    crono = time.time(); pluma = 'canales' in corte and 'capucha' in corte; p = simular(echar(b, b.p) if pluma else b.p, b.f, reposo=b.p if pluma else None, cuadros=cuadros, propia=.003, colisiones=choca, **ajustes(b, jean, corte), **tela); n = normales(p, b.f); q = np.zeros((g.n, 3)); w = np.zeros(g.n)
     for k, (z, m, _) in g.piezas.items(): np.add.at(q, m, Superficie(b, p, n, k).en(z.p)[0]); np.add.at(w, m, 1)
-    p = simular(q / w[:, None], g.f, cuadros=24, reposo=g.p, propia=h * .18, colisiones=choca, **ajustes(g, jean, corte), **tela)
+    p = simular(q / w[:, None], g.f, cuadros=24 if cuadros < 200 else 30, reposo=g.p, propia=h * .18, colisiones=choca, **ajustes(g, jean, corte), **tela)
     print('caída', nombre, round(time.time() - crono), 's', flush=True); p = apretar(p, hueco)
     guardar(nombre, p, g)
+
+def es_camiseta(corte): return 'sisa' in corte and 'puno' not in corte
 
 def apoyos(corte):
     if 'cadera' in corte or not corte: return []
@@ -357,12 +378,15 @@ def apoyos(corte):
     return r
 
 def ajustes(g, jean, corte):
-    encoger, fijo = .1 * por_vertice(g, [2]) + (.03 if jean or 'canales' in corte else .08) * por_vertice(g, [1]) + .05 * por_vertice(g, [3, 6]), None
+    encoger, fijo = .1 * por_vertice(g, [2]) + (.03 if jean or 'canales' in corte else .08) * por_vertice(g, [1]) + (.02 if es_camiseta(corte) else .05) * por_vertice(g, [3, 6]), None
     if jean:  # dos pinzas muerden la cinturilla
         fijo = ((np.abs(np.abs(g.p[:, 0]) - .14) < .017) & (g.p[:, 1] > -.05)).astype(float)
+    elif 'canales' in corte and 'capucha' in corte: fijo = .35 * por_vertice(g, [5, 6])
     elif 'alzacuello' in corte:
         fijo = .5 * por_vertice(g, [7])
-    return dict(encoger=encoger, fijo=fijo)
+    canto = np.zeros(g.n)
+    for z, m, _ in g.piezas.values(): canto[m] = np.maximum(canto[m], suave(.028, .02, np.min([distancia(z.p, l)[0] for k, l in z.tramos.items() if k.strip("'") in ('boca', 'bajo', 'escote')] or [np.ones(len(z.p))], 0)))
+    return dict(encoger=encoger, fijo=fijo, canto=canto)
 
 def guardar(nombre, p, g):
     os.makedirs(SALIDA, exist_ok=True); np.savez_compressed(os.path.join(SALIDA, nombre + '.npz'), p=p)
@@ -470,7 +494,7 @@ def rematar(nombre):
     for k, v in g.lin.items():
         if k.split('.')[1].strip("'") in ('hombro', 'manga', 'bajomanga', 'costado', 'fuera', 'dentro', 'puno_a', 'puno_b', 'cinta_a', 'corona'):
             v = np.asarray(v); q = p[v].copy(); hilos[v] = 1  # la costura corre lisa a lo largo del hilo
-            for _ in range(14): q[1:-1] += .5 * ((q[:-2] + q[2:]) / 2 - q[1:-1])
+            for _ in range(60 if es_camiseta(corte) else 14): q[1:-1] += .5 * ((q[:-2] + q[2:]) / 2 - q[1:-1])
             mueve[v] = q - p[v]
     # El canto libre (bajo, mangas, escote) también corre liso: es un dobladillo doble, no papel
     a = np.vstack([g.f[:, [0, 1]], g.f[:, [1, 2]], g.f[:, [2, 0]]]); o, veces = np.unique(np.sort(a, 1), axis=0, return_counts=True); a = o[veces == 1]; a = np.vstack([a, a[:, ::-1]]); v = np.unique(a); q = p.copy()
@@ -480,6 +504,7 @@ def rematar(nombre):
     fija = mueve[hilos > 0]
     for _ in range(5): mueve = alisar(mueve, g.f, 1, k=.9); mueve[hilos > 0] = fija
     p = p + mueve
+    if es_camiseta(corte): p = alisar(p, g.f, 7, np.clip(2.5 * alisar(np.repeat(hilos[:, None], 3, 1), g.f, 3)[:, 0], 0, 1))  # costura planchada
     p = planchar(p, g.f, 3, 1 - hilos); p = planchar(p, g.f, 14, por_vertice(g, [1]) * (1 - hilos)) if jean else alisar(p, g.f, 14, por_vertice(g, [1, 2, 3]))  # el canalé queda terso
     if pluma: p = inflar(g, planchar(p, g.f, 8, 1 - hilos), .021 if hueco else .029, corte['canales'], np.random.default_rng(CATALOGO[nombre][1]))
     M, H = Malla(), Malla(); n = normales(p, g.f)
@@ -568,6 +593,28 @@ def sombra(p, n, arbol, hueco, rayos=28, lejos=.16):
         o[k] = s / rayos
     return o
 
+# ---------------------------------------------------------------- Ropa doblada
+
+def doblar(nx=72, ns=78, capas=4, hondo=.25, paso=.0142):
+    """Camiseta doblada en cuatro: el torso es un tubo de dos telas que se pliega en zigzag. Se modela, no se simula: tan
+    apretadas, las ocho telas se expulsan entre sí. El centro se hunde, los dobleces abultan y cada vuelta queda un poco movida."""
+    r = paso / 2; tramo = np.linspace(-hondo / 2 + r, hondo / 2 - r, 24); c = []
+    for i in range(capas):
+        z = tramo if i % 2 == 0 else tramo[::-1]; c += [(a, .012 + i * paso) for a in z]
+        if i < capas - 1: a = np.linspace(-np.pi / 2, np.pi / 2, 8)[1:-1]; c += [(z[-1] + np.sign(z[-1]) * r * np.cos(q), .012 + (i + .5) * paso + r * np.sin(q)) for q in a]
+    c = repartir(np.array(c), n=ns); tg = unidad(np.gradient(c, axis=0)); nr = np.stack([-tg[:, 1], tg[:, 0]], 1); th = np.arange(nx) / nx * 2 * np.pi; az = np.random.default_rng(6)
+    x = .158 * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** .35; d = .0036 * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** .5; p = np.zeros((len(c), nx, 3)); S = largo(c)
+    for i in range(len(c)): q = c[i] + nr[i] * d[:, None]; p[i] = np.column_stack([x * (1 + .012 * np.sin(S[i] * 9)) + .004 * np.sin(S[i] * 14 + 1), q[:, 1], q[:, 0]])
+    n = len(c); capa_ = S / S[-1] * capas; X, Y, Z = p[:, :, 0], p[:, :, 1], p[:, :, 2]; fase = az.uniform(0, 6, 4)
+    Y *= .8 + .2 * np.abs(Z / (hondo / 2)) ** 3; Y += (Y / Y.max()) * (.0022 * np.sin(X * 23 + fase[0]) * np.sin(Z * 15 + fase[1]) + .0013 * np.sin(X * 47 + Z * 31 + fase[2])) - .006 * (Y / Y.max()) * np.abs(X / .16) ** 4
+    X += .0045 * np.sin(capa_ * 2.3 + fase[3])[:, None] + .0016 * np.sin(Z * 60 + capa_[:, None] * 4); Z += .005 * np.sin(capa_ * 1.9 + 1)[:, None] * np.cos(X * 9) + .0016 * np.sin(X * 41 + capa_[:, None] * 5); i, j = np.meshgrid(np.arange(n - 1), np.arange(nx), indexing='ij'); i, j = i.ravel(), j.ravel(); k = (j + 1) % nx
+    f = np.concatenate([np.stack([i * nx + j, i * nx + k, (i + 1) * nx + k], 1), np.stack([i * nx + j, (i + 1) * nx + k, (i + 1) * nx + j], 1)])
+    p = p.reshape(-1, 3)
+    p = alisar(p, f, 2); a, b = p.min(0), p.max(0); p = (p - (a + b) / 2) * [1, .054 / (b[1] - a[1]), 1]
+    u = np.stack([np.repeat(np.arange(nx)[None], n, 0) / nx * .632, np.repeat(S[:, None], nx, 1)], -1).reshape(-1, 2)[f]; vuelta = (j == nx - 1); u[np.concatenate([vuelta, vuelta]), 1, 0] += .632; u[np.concatenate([vuelta, 0 * vuelta > 0]), 2, 0] += .632
+    if (p[f[:, 0]] * np.cross(p[f[:, 1]], p[f[:, 2]])).sum() < 0: f, u = f[:, ::-1], u[:, ::-1]
+    M = Malla(); M.pon(p, f, u + [3.45, 1.5], u); return M.cierra()
+
 # ---------------------------------------------------------------- Exportar
 
 def a_blender(nombre, M, col=None):
@@ -579,7 +626,7 @@ def a_blender(nombre, M, col=None):
 CARAS = (10_000, 1_300)  # versión de percha y versión lejana; las que cuelgan sueltas llevan además la completa
 def exportar(ruta, nombres):
     for x in list(bpy.data.objects): bpy.data.objects.remove(x)
-    todo = []
+    todo, plegada = [], ruta and doblar()
     for nombre in nombres:
         M, H, hueco = rematar(nombre); n = normales(M.p, M.f); arbol = BVHTree.FromPolygons(M.p.tolist(), M.f.tolist()); luz = os.path.join(SALIDA, nombre + '.luz.npz')
         # Trazar es lo lento: `--sombra` lo adelanta por prendas, en paralelo, y aquí solo se repite si la malla ha cambiado
@@ -603,6 +650,9 @@ def exportar(ruta, nombres):
         if H.n: todo.append(a_blender(nombre + '_m', H))
         print('REMATE', nombre, len(M.f), 'caras', flush=True)
     if not ruta: return
+    M = plegada; n = normales(M.p, M.f); arbol = BVHTree.FromPolygons(M.p.tolist(), M.f.tolist()); o = sombra(M.p, n, arbol, 0); col = np.stack([o[M.f.reshape(-1)], 0 * M.f.reshape(-1), 0 * M.f.reshape(-1), 0 * M.f.reshape(-1)], 1)
+    for k, caras in ((1, 6000), (2, 700)):
+        b = a_blender('doblada_base', M, col); d = b.modifiers.new('d', 'DECIMATE'); d.ratio = caras / len(M.f); d.use_collapse_triangulate = True; e = bpy.data.meshes.new_from_object(b.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(b); b = bpy.data.objects.new(f'doblada_{k}', e); bpy.context.scene.collection.objects.link(b); todo.append(b)
     for o in bpy.context.scene.objects: o.select_set(o in todo)
     bpy.ops.export_scene.gltf(filepath=ruta, export_format='GLB', use_selection=True, export_yup=False, export_materials='NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_active_vertex_color_when_no_material=True,
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14, export_draco_normal_quantization=9, export_draco_texcoord_quantization=14, export_draco_color_quantization=8)

@@ -1,0 +1,5 @@
+[
+  { "id": "flag", "nombre": "El gráfico Flag", "texto": "El mismo dibujo sobre blanco y sobre negro.", "prendas": ["flag-tee-white", "flag-tee-black"] },
+  { "id": "french-terry", "nombre": "French Terry de 400 g/m²", "texto": "Dos sudaderas del mismo corte y el mismo tejido.", "prendas": ["essential-hoodie-green", "essential-hoodie-moonless-night-grey"] },
+  { "id": "verde", "nombre": "Solo verde", "texto": "Del escaparate al banco rojo.", "prendas": ["essential-hoodie-green", "last-supper-cap-green"] }
+]

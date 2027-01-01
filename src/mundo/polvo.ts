@@ -47,6 +47,8 @@ export function crearPolvo(cuantas: number) {
     puntos,
     /** Polvo al sol, de 0 a 1: en la portada, sobre el papel, serían motas blancas. */
     airear(k: number) { u.uAire.value = k; },
+    /** Parte de las motas que se dibujan, de 0 a 1. */
+    aclarar(k: number) { puntos.geometry.setDrawRange(0, Math.round(puntos.geometry.attributes.position.count * k)); },
     aplicar(e: EstadoHora) {
       // Sol bajo: entra de lado y enciende el aire; a mediodía el polvo no se ve
       const rasante = suave(0.5, 5, e.elevacion) * (1 - suave(12, 28, e.elevacion));

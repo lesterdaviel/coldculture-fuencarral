@@ -3,23 +3,26 @@ import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { compilados, compilarPlanos, compilarSinParar, respirar } from './compilar';
+import { prepararMedicion, registrar, registrarUnaVez } from './analitica';
+import { crearColeccion, enlace, producto } from './coleccion';
 import { crearCiclo } from './cycle';
+import { encajar } from './descarte';
 import { crearInteraccion } from './interaccion';
 import { crearLuces } from './lighting';
-import { Resolucion, dprMaqueta, equipar, suave, type Caja } from './logica';
+import { Peldanos, Resolucion, dprMaqueta, equipar, formatoHora, suave, type Caja } from './logica';
 import { Reloj } from './reloj';
 import { ESTUDIO, diaSolar } from './solar';
 import { brisa, int, techo } from './materials';
 import { crearFocos, crearVolumen } from './mundo/local';
 import { crearPolvo } from './mundo/polvo';
-import type { crearTienda } from './mundo/store';
+import type { crearTienda, Expuesta } from './mundo/store';
 import { crearBruma, crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
 import { hornear, recetas, usadas } from './proceduralTextures';
 import { Recorrido } from './recorrido';
 import { HITO, VOLUMENES } from './trayectoria';
-import { crearUI } from './ui';
+import { crearUI, type Calidad } from './ui';
 
 const marca = (n: string) => performance.mark(`cc:${n}`);
 marca('modulos');
@@ -53,7 +56,7 @@ async function iniciar() {
   }) : { perfil: 'alto' as const, modelo: true };
   const ligero = equipo.perfil === 'basico';
   // Si el sistema retira la gráfica, las texturas generadas se pierden: se vuelve a empezar, y ya con el perfil que menos memoria pide
-  lienzo.addEventListener('webglcontextlost', () => { sessionStorage.setItem('caida', '1'); document.body.classList.remove('lista'); });
+  lienzo.addEventListener('webglcontextlost', () => { sessionStorage.setItem('caida', '1'); registrar('performance_error', { motivo: 'contexto_perdido' }); document.body.classList.remove('lista'); });
   lienzo.addEventListener('webglcontextrestored', () => location.reload());
 
   const escena = new THREE.Scene(), post = crearPost(renderer, escena);
@@ -77,8 +80,8 @@ async function iniciar() {
   ver(deTienda, 1);
 
   // ?fecha=2027-12-21 enseña el sol real de ese día en Madrid; sin ella, la luz de estudio
-  const pedida = new Date(`${new URLSearchParams(location.search).get('fecha')}T12:00:00Z`);
-  const reloj = new Reloj(18.5, isNaN(+pedida) ? ESTUDIO : diaSolar(pedida));
+  const fecha = new Date(`${new URLSearchParams(location.search).get('fecha')}T12:00:00Z`);
+  const reloj = new Reloj(18.5, isNaN(+fecha) ? ESTUDIO : diaSolar(fecha));
   const entorno = crearEntorno(renderer, escena, movil);
   const luces = crearLuces(escena, movil);
   const ciclo = crearCiclo(renderer, escena, entorno, luces, (e) => {
@@ -118,20 +121,33 @@ async function iniciar() {
    * Si la tienda no ha podido cargarse, pedirla otra vez recarga la página y entra sola al acabar.
    */
   let espera = 0, fallida = false;
+  const viajar = (p: number) => {
+    // El botón de retroceso deshace la entrada a la tienda en vez de abandonar la página
+    if (p >= HITO.umbral && !history.state?.zona) history.pushState({ zona: 'tienda' }, '');
+    rec.ir(p);
+  };
   const ir = (p: number) => {
+    pedida = null;
     if (fallida && p > rec.limite) { sessionStorage.setItem('pedido', String(p)); return location.reload(); }
     espera = p > rec.limite ? p : 0;
     ui.esperar(espera ? cargado : null);
-    if (!espera) rec.ir(p);
+    if (!espera) viajar(p);
   };
   avisar = (k) => { if (espera) ui.esperar(k); };
 
   const ui = crearUI(reloj, {
     ir,
     fijar: (p) => rec.fijar(p),
+    coleccion: () => (coleccion ??= crearColeccion((ids) => visitar(ids))).showModal(),
+    girar: (a) => { rec.giro = a; },
+    ampliar: (k) => { rec.aumento = k; },
+    detallar: (d) => rec.detallar((d.giro * Math.PI) / 180 + rec.elegida!.frente, d.zoom, d.x, d.y),
+    siguiente() { ui.cerrar(); visitar(ruta); },
+    calidad: (m) => pedirCalidad(m),
     cerrada(devolverFoco) {
       const prenda = rec.prenda;
       rec.soltar();
+      if (history.state?.prenda) { deshecho = true; history.back(); }
       if (devolverFoco && prenda) interaccion.enfocar(prenda);
     },
   });
@@ -141,31 +157,80 @@ async function iniciar() {
   const interaccion = crearInteraccion(lienzo, rec, colisiones, (o) => {
     // Desde la maqueta, hasta la puerta; ya en la puerta, adentro
     if (o.tipo === 'tienda') return ir(rec.progreso < HITO.fachada ? HITO.entrada : HITO.tienda);
-    rec.elegir(o.prenda, () => {
-      const d = ui.abrir(o.prenda.producto);
-      rec.encuadrar(d.x, d.y);
-    });
+    inspeccionar(o.prenda);
   }, (si) => gsap.to(neon, { k: +si, duration: 0.5, ease: 'sine.inOut', overwrite: true, onUpdate: () => {
     exterior.acceso(neon.k);
     interior?.luces(ciclo.estado.luces, ciclo.estado.tienda, neon.k);
   } }));
 
+  /* ---- Prendas: ficha, enlaces y recorridos ---- */
+  let coleccion: HTMLDialogElement | null = null, girada = false, ampliada = false, deshecho = false;
+  /** Las que siguen a la que se está viendo, y la que espera a que llegue la cámara (`avance`, en cuanto se sabe dónde). */
+  let ruta: string[] = [], pedida: { id: string; avance?: number } | null = null;
+  const inspeccionar = (x: Expuesta) => {
+    const { id } = x.producto, orden = interior!.expuestas.map((e) => e.producto.id);
+    if (!ruta.length || ruta[0] === id) ruta = [...orden.slice(orden.indexOf(id) + 1), ...orden.slice(0, orden.indexOf(id))];
+    girada = ampliada = false;
+    rec.elegir(x, () => {
+      if (rec.elegida !== x) return;
+      const d = ui.abrir(x.producto, ruta[0]);
+      rec.encuadrar(d.x, d.y);
+      history.pushState({ prenda: id }, '', enlace(id));
+      registrar('product_viewed', { item_id: id });
+    });
+  };
+  /** Lleva la cámara ante la primera y deja las demás para «Siguiente». */
+  const visitar = (ids: string[]) => {
+    if (fallida) return location.assign(enlace(ids[0])); // reintenta y, al cargar, va directa a la prenda
+    ruta = ids.slice(1); pedida = { id: ids[0] };
+    if (rec.limite < 1) { espera = HITO.tienda; ui.esperar(cargado); }
+  };
+  const acudir = () => {
+    if (!pedida || !interior || rec.limite < 1 || rec.prenda) return;
+    const x = interior.expuestas.find((e) => e.producto.id === pedida!.id);
+    if (!x) { pedida = null; return; }
+    if (pedida.avance === undefined) {
+      let mejor = Infinity, avance = 0.5;
+      const pos = new THREE.Vector3(), mira = new THREE.Vector3();
+      if (x.producto.lugar !== 'escaparate') for (let p = 0.64; p <= 1; p += 0.01) { rec.tray.muestra(p, pos, mira); const d = pos.distanceTo(x.vista); if (d < mejor) { mejor = d; avance = p; } }
+      pedida.avance = avance;
+      rec.ir(avance);
+    } else if (rec.volando) return;
+    else if (Math.abs(rec.meta - pedida.avance) > 0.002) pedida = null; // el visitante ha preferido otra cosa
+    else if (rec.quieto) { pedida = null; inspeccionar(x); }
+  };
+  addEventListener('popstate', (e) => {
+    if (deshecho) { deshecho = false; return; }
+    if (rec.elegida) ui.cerrar();
+    else if (e.state?.prenda) visitar([e.state.prenda]);
+    else if (e.state?.zona) ir(HITO.tienda);
+    else if (rec.meta >= HITO.umbral) rec.ir(HITO.maqueta);
+  });
+  const compartida = producto(new URLSearchParams(location.search).get('prenda'));
+  if (compartida) { history.replaceState(null, '', enlace(null)); visitar([compartida.id]); }
+
   /* ---- Tamaño y resolución adaptativa ---- */
   let nativo = Math.min(devicePixelRatio, 2);
-  // El perfil lo decide lo que se mide, no el tipo de equipo: se empieza por uno prudente y se sube si, con la maqueta parada al máximo,
-  // sobra tiempo. Una vez bajado no se vuelve a subir: cambiar de sombras a cada rato se notaría más que no tenerlas
+  // El perfil lo decide lo que se mide, no el tipo de equipo: se empieza por uno prudente, se sube si, con la cámara parada a toda
+  // resolución, sobra tiempo, y se baja si la lentitud dura. `lejos`: a qué parte de la distancia habitual se aligera la ropa
+  // `reflejo`: cada cuántos fotogramas se rehace el de los suelos. Los emborrona el agua o la resina: uno de retraso no se ve, y cuesta casi la mitad del procesador
   const PERFILES = {
-    ultra: { muestras: 16, sombra: 4096, menos: 'alto' }, alto: { muestras: 12, sombra: 2048, menos: 'movil' },
-    premium: { muestras: 12, sombra: 2048, menos: 'movil' }, movil: { muestras: 8, sombra: 1024, menos: 'basico' }, basico: { muestras: 4, sombra: 1024, menos: '' },
+    ultra: { muestras: 16, sombra: 4096, lejos: 1, polvo: 1, halo: 1, reflejo: 1 }, alto: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1, reflejo: 1 },
+    premium: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1, reflejo: 1 }, movil: { muestras: 8, sombra: 1024, lejos: 0.8, polvo: 1, halo: 0.75, reflejo: 2 }, basico: { muestras: 4, sombra: 1024, lejos: 0.55, polvo: 0.5, halo: 0.5, reflejo: 3 },
   } as const;
-  let perfil: keyof typeof PERFILES = equipo.perfil, bajado = perfil === 'basico';
-  const calidad = (n: typeof perfil) => {
+  type Perfil = keyof typeof PERFILES;
+  let perfil: Perfil = equipo.perfil;
+  // Un teléfono que empieza en lo básico es por memoria, no por velocidad: no sube
+  const ESCALERA: Perfil[] = perfil === 'basico' ? ['basico'] : movil ? ['basico', 'movil', 'premium'] : ['basico', 'movil', 'alto', 'ultra'];
+  const peldanos = new Peldanos(ESCALERA.length, ESCALERA.indexOf(perfil));
+  const aplicar = () => { const { muestras, polvo: p, halo } = PERFILES[perfil]; post.acumular(muestras); post.aflojar(halo); polvo.aclarar(p); };
+  const calidad = (n: Perfil) => {
     perfil = n;
-    post.acumular(PERFILES[n].muestras);
+    aplicar();
     luces.sombra(PERFILES[n].sombra);
     ciclo.proyectar();
     azogar();
-    if (!movil) return;
+    if (!movil) return redimensionar();
     // Un teléfono que va sobrado pasa de 2 píxeles por punto; el más justo se queda en 1,5
     nativo = Math.min(devicePixelRatio, n === 'premium' ? 2.5 : n === 'basico' ? 1.5 : 2);
     for (const z of zonas) z.limitar(nativo);
@@ -177,7 +242,7 @@ async function iniciar() {
     interior?.espejoPared.getRenderTarget().setSize(k ? innerWidth * k : 1024, k ? innerHeight * k : 1024);
   };
   if (perfil === 'basico') nativo = Math.min(nativo, software ? 1 : 1.5);
-  post.acumular(PERFILES[perfil].muestras);
+  aplicar();
   // Maqueta, calle e interior tienen cargas distintas: cada zona recuerda la resolución que aguanta
   // La maqueta tiene hierros, tejas y letras finas: en escritorio se dibuja al doble. La calle, con sus reflejos, cuesta más: 1,5. Ninguna baja de 1x
   const tope = () => movil || ligero ? nativo : dprMaqueta(innerWidth, innerHeight, nativo);
@@ -193,8 +258,18 @@ async function iniciar() {
     post.medir(innerWidth, innerHeight, nativo, zona.dpr);
     rec.redimensionar(innerWidth, innerHeight, ui.hueco());
   }
-  addEventListener('resize', () => { zonas[0].limitar(tope()); redimensionar(); azogar(); });
+  addEventListener('resize', () => { if (modo !== 'ligera') zonas[0].limitar(tope()); redimensionar(); azogar(); });
+  /** Lo que ha pedido el visitante: que decida la medida, lo mejor o lo que menos cuesta. */
+  let modo: Calidad = 'auto';
+  const topes = zonas.map((z) => z.max);
+  const pedirCalidad = (m: Calidad) => {
+    modo = m;
+    zonas.forEach((z, i) => z.limitar(m === 'ligera' ? Math.min(1, nativo) : i ? topes[i] : tope()));
+    if (m === 'alta') zonas.forEach((z) => { z.dpr = z.max; });
+    calidad(m === 'alta' ? ESCALERA[ESCALERA.length - 1] : m === 'ligera' ? 'basico' : ESCALERA[peldanos.i]);
+  };
   redimensionar();
+  if (ui.calidad !== 'auto') pedirCalidad(ui.calidad);
   pintarHora();
 
   /** La sombra del ventanal sobre el papel sigue a la luz en pantalla: se inclina con ella y se va cuando no llega desde la izquierda. */
@@ -211,7 +286,8 @@ async function iniciar() {
     (e.material as THREE.ShaderMaterial).uniforms.uFuerza.value = k;
   };
   const carga = { k: 1 }; // funde la llegada del GLB
-  let dibujado = -1;
+  let dibujado = -1, dentro = false;
+  const piedras = exterior.raiz.getObjectByName('piedras')!;
   const situar = () => {
     const p = rec.progreso, z = rec.camara.position.z;
     ciclo.ver(p < 0.38 ? 'maqueta' : p < 0.56 ? 'fachada' : 'tienda');
@@ -222,10 +298,12 @@ async function iniciar() {
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
     bruma.visible = rec.suelta; // por avance y no por sitio: al dar la vuelta a la maqueta la cámara también pasa por detrás
-    interior?.lejos(p < 0.3 ? Infinity : z - (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112))); // a esa distancia una prenda mide menos de 80 píxeles
+    interior?.lejos(z, p < 0.3 ? -1 : (movil ? 8 : Math.max(8, (rec.h * nativo) / 112)) * PERFILES[perfil].lejos); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
+    // Las piedras del terreno quedan bajo el suelo de la tienda
+    if (piedras.visible === p > 0.6) { piedras.visible = !piedras.visible; if (piedras.visible) ciclo.proyectar(); }
     // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil
-    const cam = rec.camara, ppm = (innerHeight * nativo) / 2 / Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
+    const cam = rec.camara, ppm = (rec.h * nativo) / 2 / Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
     if (exterior.rotular(1 - Math.max(suave(0.06, 0.16, p), suave(18.6, 32, ppm)))) ciclo.proyectar();
     // La portada se queda siempre con el modelo horneado, que trae la luz de la noche
     exterior.detalle(Math.max(suave(0.28, 0.4, p), Math.min(suave(66, 123, ppm), suave(0.16, 0.26, p)), carga.k));
@@ -233,24 +311,32 @@ async function iniciar() {
     reflejo(exterior.espejo, suave(0.33, 0.43, p) * (1 - suave(0.48, 0.525, p)));
     if (interior) { reflejo(interior.espejo, suave(0.505, 0.55, p)); reflejo(interior.espejoPared, suave(0.58, 0.62, p)); }
     if (p !== dibujado) ui.ponerProgreso(p);
+    if (p > 0.4) registrarUnaVez('street_explored');
+    if (p >= HITO.umbral !== dentro) { dentro = !dentro; registrar(dentro ? 'store_entered' : 'store_exited'); }
+    if (p > 0.985) registrarUnaVez('experience_completed');
     dibujado = p;
   };
 
+  // ?debug: medidas en pantalla; a un visitante normal no le llega ni el código
+  const diag = new URLSearchParams(location.search).has('debug') ? (await import('./diagnostico')).crearDiagnostico(renderer, () => ({
+    avance: rec.progreso.toFixed(3), hora: formatoHora(reloj.hora), calidad: `${modo} ${perfil}`, escala: zona.dpr.toFixed(2), lienzo: `${lienzo.width}x${lienzo.height}`, sombra: luces.sol.shadow.mapSize.x, suma: post.cuantas,
+  })) : null;
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
   let antes = performance.now(), ahoraFue = reloj.hora, horneada = false, completa = false, turno = 0;
   renderer.setAnimationLoop((ahora) => {
     const ms = Math.max(0, ahora - antes); // la marca del primer fotograma puede ser anterior al arranque
     antes = ahora;
+    diag?.inicio(ahora);
     const dt = Math.min(ms / 1000, 0.05);
     const nueva = zonas[+(rec.progreso > 0.34) + +(rec.progreso > 0.56)];
     if (nueva !== zona) { const igual = nueva.dpr === zona.dpr; zona = nueva; zona.reiniciar(); if (!igual) escalar(); }
     // Mientras queden texturas o el modelo por llegar no se mide: esos tirones pasan solos
-    if (ms < 100 && completa && (horneada || ahora > 20000)) {
+    // Un tirón suelto no mueve la mediana; más de un segundo es una pestaña que vuelve
+    if (ms < 1000 && modo === 'auto' && completa && (horneada || ahora > 20000)) {
       if (zona.medir(ms, rec.quieto, ahora)) escalar();
-      if (!bajado && (perfil === 'alto' || perfil === 'movil') && zona === zonas[0] && zona.firmes === 2) calidad(perfil === 'alto' ? 'ultra' : 'premium');
       // Solo se aligera si la lentitud dura: los tirones del arranque no cuentan
-      const { menos } = PERFILES[perfil];
-      if (zona.lentas === 8 && menos) { zona.lentas = 0; bajado = true; calidad(menos); }
+      const sube = zona.firmes >= 2 && peldanos.subir(ahora), baja = zona.lentas >= 8 && peldanos.bajar(ahora);
+      if (sube || baja) { zona.lentas = zona.firmes = 0; calidad(ESCALERA[peldanos.i]); if (baja && !peldanos.i) registrarUnaVez('performance_error', { motivo: 'lento' }); }
     }
     // La hora usa el tiempo real, no el recortado de la cámara: a 10 o a 144 fps el día dura lo mismo
     if (!document.hidden) reloj.avanzar(Math.min(ms / 1000, 1));
@@ -268,11 +354,21 @@ async function iniciar() {
     // Una superficie cada pocos fotogramas, y las de la calle primero: son las que se están viendo
     if (rec.quieto && !horneada && ++turno % 6 === 0) horneada = !hornear(renderer, 1, 1, mapaMax, interior ? undefined : calle) && !!interior;
     interaccion.actualizar();
+    acudir();
+    if (rec.elegida) {
+      const { id } = rec.elegida.producto;
+      ui.inspeccion(rec.mando, rec.aumento);
+      if (!girada && Math.abs(rec.mando) > 1.5) { girada = true; registrar('product_rotated', { item_id: id }); }
+      if (!ampliada && rec.aumento > 1.3) { ampliada = true; registrar('product_zoomed', { item_id: id }); }
+    }
+    diag?.fin();
   });
   // El primer dibujo, el que lo sube todo a la gráfica, ocurre con la imagen de portada delante: el relevo ya va fluido
   await new Promise((r) => requestAnimationFrame(r));
   document.body.classList.add('lista');
   marca('interactiva'); cargar(10);
+  registrar('experience_start', { perfil, tactil: movil });
+  setTimeout(prepararMedicion, 4000); // cuando ya no compite con la entrada
   // El día echa a andar cuando termina la presentación
   rec.presentar(() => { reloj.activo = true; ui.refrescar(); });
   removeEventListener('click', (window as unknown as { pedir: EventListener }).pedir);
@@ -361,11 +457,15 @@ async function iniciar() {
       m.envMapIntensity = m.metalness > 0.9 ? 0.9 : 0.38;
     });
 
+    // En la sombra de un foco, a más de 2,5 m no se distingue la ropa ligera de la completa, y se rehace varias veces por segundo
+    const sombrear = renderer.shadowMap.render;
+    renderer.shadowMap.render = (...a) => { const lejos = tienda.lejos(rec.camara.position.z, 2.5); sombrear.apply(renderer.shadowMap, a); tienda.lejos(...lejos); };
     // Un espejo nunca dibuja al otro: sin esto cada pasada lanzaría la siguiente
     for (const e of espejos) {
       const pasada = e.onBeforeRender, vista = new THREE.Matrix4(), lente = new THREE.Matrix4();
-      let quieta = 0;
+      let quieta = 0, fot = 0;
       e.onBeforeRender = function (...a) {
+        if (e !== espejoPared && a[2] === rec.camara && fot++ % PERFILES[perfil].reflejo) return;
         // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
         if (e === espejoPared) {
           if (vista.equals(a[2].matrixWorld) && lente.equals(a[2].projectionMatrix) && ++quieta % (tienda.fisica.viva ? 3 : 8)) return;
@@ -373,10 +473,11 @@ async function iniciar() {
         }
         const ocultos = [...espejos, ...(e === espejoPared ? [exterior.raiz] : [])].filter((o) => o !== e && o.visible);
         for (const o of ocultos) o.visible = false;
-        // En el agua de la calle la ropa del fondo es un borrón, y en el espejo queda a más de 6 m: basta con la versión ligera
-        const lejos = e !== espejo ? tienda.lejos(Infinity) : null;
+        // En el agua de la calle la ropa del fondo es un borrón, y en el espejo queda a más de 6 m: basta con la versión ligera.
+        // En la resina del suelo, emborronada por el grano, solo la que está a menos de 2,5 m
+        const lejos = tienda.lejos(a[2].matrixWorld.elements[14], e === espejo ? 2.5 : -1);
         pasada.apply(this, a);
-        if (lejos !== null) tienda.lejos(lejos);
+        tienda.lejos(...lejos);
         for (const o of ocultos) o.visible = true;
       };
     }
@@ -395,6 +496,8 @@ async function iniciar() {
     }
 
     interaccion.colocar(tienda.expuestas);
+    encajar(tienda.raiz, tienda.expuestas.map((e) => e.malla));
+    encajar(exterior.raiz);
     ver(llega, 0);
     volumen.removeFromParent();
     ciclo.proyectar();
@@ -402,7 +505,7 @@ async function iniciar() {
     rec.limite = 1;
     cargar(100);
     ui.esperar(null);
-    if (espera) { const p = espera; espera = 0; rec.ir(p); }
+    if (espera) { const p = espera; espera = 0; viajar(p); }
     marca('interior');
   }
   async function mejorar() {
@@ -410,6 +513,7 @@ async function iniciar() {
     exterior.precompilar(renderer, escena);
     await compilados(renderer);
     if (!await exterior.mejorar(renderer, escena, movil)) return;
+    encajar(exterior.raiz);
     ciclo.proyectar();
     marca('modelo');
     await gsap.to(carga, { k: 0, duration: 1, delay: 0.1 });
@@ -428,9 +532,14 @@ async function iniciar() {
 }
 
 iniciar().catch((e) => {
-  console.error(e);
+  // Sin 3D queda lo esencial: las prendas, su precio y el enlace a la tienda
+  console.warn(e);
+  registrar('performance_error', { motivo: 'sin_webgl' });
+  document.body.classList.add('sin3d');
   const p = document.createElement('p');
   p.className = 'fallo';
-  p.textContent = 'No se ha podido abrir la vista 3D. Activa la aceleración por hardware del navegador o prueba con otro que admita WebGL 2.';
-  document.body.append(p);
+  p.textContent = 'Este navegador no puede abrir la vista 3D. Puedes activar la aceleración por hardware o probar con otro; mientras tanto, aquí están las prendas de la tienda.';
+  const lista = crearColeccion();
+  lista.prepend(p);
+  lista.show();
 });

@@ -303,10 +303,14 @@ export class Resolucion {
   /** Anota un fotograma; devuelve si ha cambiado `dpr`. */
   medir(ms: number, quieto: boolean, ahora: number) {
     if (quieto !== this.quieto) { this.quieto = quieto; this.reiniciar(); }
-    if (this.ms.push(ms) < 30) return false;
-    const media = this.ms.sort((a, b) => a - b)[15], { previo, dpr } = this;
+    // Treinta fotogramas, o segundo y medio si van tan despacio que esperar a treinta sería tarde
+    if (this.ms.push(ms) < 30 && (this.ms.length < 8 || this.ms.reduce((a, b) => a + b) < 1500)) return false;
+    const media = this.ms.sort((a, b) => a - b)[this.ms.length >> 1], { previo, dpr } = this;
     this.reiniciar();
-    this.lentas = media > 21 && dpr <= 1 ? this.lentas + 1 : 0;
+    // También es lento quien no mejora al bajar resolución (le falta procesador), salvo un navegador fijado a 30 fps
+    // Una tanda a medias ni suma ni perdona: el recorrido alterna sitios que cuestan más y menos. Por debajo de 28 fps cuenta doble
+    if (media > 21 && dpr <= 1 || media > 36 && this.fija) this.lentas += media > 36 ? 2 : 1;
+    else if (media <= 21) this.lentas = 0;
     this.firmes = quieto && media <= 18 && dpr === this.max ? this.firmes + 1 : 0;
     const aplazar = () => { const t = ahora + this.espera; this.espera = Math.min(this.espera * 2, 120000); return t; };
     if (media > (quieto ? this.aguanta : 21)) {
@@ -325,6 +329,33 @@ export class Resolucion {
       this.dpr = Math.min(this.techo, dpr / 0.8);
     }
     return this.dpr !== dpr;
+  }
+}
+
+/**
+ * Escalera de perfiles de calidad. Baja cuando la lentitud dura y vuelve a subir de uno en uno, tras un plazo: si el peldaño recién
+ * recuperado tampoco se aguanta, el siguiente intento tarda el doble. Cambiar de sombras a cada rato se notaría más que no tenerlas.
+ */
+export class Peldanos {
+  i: number;
+  private n: number;
+  private plazo = 30000;
+  private desde = 0;
+  private subio = -Infinity;
+  constructor(n: number, i: number) { this.n = n; this.i = i; }
+  bajar(ahora: number) {
+    if (!this.i) return false;
+    if (ahora - this.subio < 30000) this.plazo = Math.min(this.plazo * 2, 600000);
+    this.desde = ahora + this.plazo;
+    this.i--;
+    return true;
+  }
+  subir(ahora: number) {
+    if (this.i >= this.n - 1 || ahora < this.desde) return false;
+    this.subio = ahora;
+    this.desde = ahora + 5000;
+    this.i++;
+    return true;
   }
 }
 

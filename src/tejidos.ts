@@ -5,8 +5,8 @@ import { bajoTecho, pbr, piel } from './materials';
 import { superficie, type Superficie } from './proceduralTextures';
 
 type Fis = THREE.MeshPhysicalMaterialParameters;
-/** Serigrafía: máscara de un solo canal sobre un cuadrado de 0,9 m, y el color de la tinta. */
-export interface Tinta { mascara: THREE.Texture; color: string }
+/** Serigrafía a todo color: el dibujo con transparencia y el rectángulo del patrón (x, y, ancho, alto, en metros) que ocupa. */
+export interface Tinta { mapa: THREE.Texture; caja: THREE.Vector4 }
 
 /** Las UV 1 de puños, cinturilla y cuello llegan desplazadas esta cantidad: ahí la tela es canalé. */
 export const CANALE = 50;
@@ -16,14 +16,14 @@ export const CANALE = 50;
  * `hilo` pespunte, `junto` cercanía a una costura, `hueco` pliegue o cavidad de la prenda. `rel` inclina la normal.
  */
 const TELAS = {
-  algodon: { arruga: 0.09, color: /* glsl */ `
+  algodon: { arruga: 0.045, color: /* glsl */ `
     diffuseColor.rgb *= (0.9 + 0.2 * veta.g) * mix(0.5, 1.0, orm.r);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.012, orm.b * 0.45 + veta.b * 0.25);
     roughnessFactor = clamp(roughnessFactor + 0.1 * (veta.g - 0.5), 0.8, 0.95);
-    // Puños y cuello: un cordón elástico cada 4,5 mm, que se apaga antes de ser más fino que un píxel
-    float canal = vTela.x * 222.0, hayCanal = step(${(CANALE / 2).toFixed(1)}, vTela.y) * (1.0 - smoothstep(0.25, 0.7, fwidth(canal)));
-    diffuseColor.rgb *= 1.0 - 0.36 * hayCanal * (0.5 - 0.5 * cos(canal * 6.2832));
-    rel.x += 0.6 * hayCanal * sin(canal * 6.2832); rel.y += 0.35 * hayCanal * (veta.g - 0.5);
+    // Puños y cuello: un cordón elástico cada 2,8 mm, que se apaga antes de ser más fino que un píxel
+    float canal = vTela.x * 360.0, hayCanal = step(${(CANALE / 2).toFixed(1)}, vTela.y) * (1.0 - smoothstep(0.25, 0.7, fwidth(canal)));
+    diffuseColor.rgb *= 1.0 - 0.24 * hayCanal * (0.5 - 0.5 * cos(canal * 6.2832));
+    rel.x += 0.45 * hayCanal * sin(canal * 6.2832); rel.y += 0.35 * hayCanal * (veta.g - 0.5);
     // Cordones de la capucha: trenza en espiga
     float cordon = 1.0 - vCostura.w; vec2 tr = vTela * vec2(520.0, 330.0); float nitido = 1.0 - smoothstep(0.3, 0.9, fwidth(tr.y));
     float trenza = sin((tr.y + abs(fract(tr.x) - 0.5) * 2.0) * 6.2832);
@@ -61,18 +61,18 @@ function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
     s.uniforms.uRealce = m.userData.realce;
     const { normalMap, roughnessMap } = superficie('arrugas');
     Object.assign(s.uniforms, { tArrugas: { value: normalMap }, tVeta: { value: roughnessMap } });
-    if (tinta) Object.assign(s.uniforms, { tTinta: { value: tinta.mascara }, uTinta: { value: new THREE.Color(tinta.color) } });
+    if (tinta) Object.assign(s.uniforms, { tTinta: { value: tinta.mapa }, uCaja: { value: tinta.caja } });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 costura; varying vec4 vCostura; varying vec2 vTela, vArruga, vTinta;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 costura; uniform vec4 uCaja; varying vec4 vCostura; varying vec2 vTela, vArruga, vTinta;')
       .replace('#include <uv_vertex>', /* glsl */ `#include <uv_vertex>
-        vCostura = costura; vTela = uv1; vTinta = uv / 0.9; vArruga = uv1 / 0.7;
+        vCostura = costura; vTela = uv1; vTinta = ${tinta ? '(uv - uCaja.xy) / uCaja.zw' : 'uv'}; vArruga = uv1 / 0.7;
         #ifdef USE_INSTANCING
           vArruga += instanceMatrix[3].x * 3.7; // que dos prendas vecinas no lleven la misma mancha
         #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vCostura; varying vec2 vTela, vArruga, vTinta; uniform sampler2D tArrugas, tVeta; uniform float uRealce;
-        ${tinta ? 'uniform sampler2D tTinta; uniform vec3 uTinta;' : ''}`)
+        ${tinta ? 'uniform sampler2D tTinta;' : ''}`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         vec4 orm = texelRoughness, veta = texture2D(tVeta, vArruga);
         float hilo = smoothstep(0.4, 0.6, vCostura.x) * ${cual === 'lona' ? '0.0' : '1.0'}, junto = vCostura.y, hueco = vCostura.z, tintado = 0.0; vec2 rel = vec2(0.0);
@@ -84,9 +84,10 @@ function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
         roughnessFactor = mix(roughnessFactor, 0.55, hilo);
         ${tinta ? /* glsl */ `
         // La tinta tapa el poro sin llegar al fondo del punto: canto en relieve, superficie más lisa y sin pelusa
-        tintado = texture2D(tTinta, vTinta).r; vec2 canto = tintado - vec2(texture2D(tTinta, vTinta + vec2(0.0007, 0.0)).r, texture2D(tTinta, vTinta + vec2(0.0, 0.0007)).r);
+        vec4 dibujo = texture2D(tTinta, vTinta); tintado = dibujo.a;
+        vec2 canto = tintado - vec2(texture2D(tTinta, vTinta + vec2(0.0016, 0.0)).a, texture2D(tTinta, vTinta + vec2(0.0, 0.0046)).a);
         rel = rel * (1.0 - 0.5 * tintado) + 0.45 * canto; tintado *= 1.0 - 0.45 * smoothstep(0.62, 0.35, orm.r); tintado *= 1.0 - hilo;
-        diffuseColor.rgb = mix(diffuseColor.rgb, uTinta * (0.94 + 0.12 * veta.g) * (liso / max(vec3(0.001), diffuse)), tintado);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(dibujo.rgb / max(dibujo.a, 0.004), vec3(2.2)) * (0.94 + 0.12 * veta.g) * (liso / max(vec3(0.001), diffuse)), tintado);
         roughnessFactor = mix(roughnessFactor, 0.5 + 0.12 * veta.b, tintado);` : ''}`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, max(0.5 * tintado, hilo)) + tbn * vec3(rel + (texture2D(tArrugas, vArruga).xy * 2.0 - 1.0) * ${arruga.toFixed(2)}, 0.0));`)

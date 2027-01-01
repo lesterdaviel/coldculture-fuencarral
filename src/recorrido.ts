@@ -23,6 +23,7 @@ export const AJUSTES = {
   tecla: 1.7,                // radianes por segundo con las flechas
   inercia: 0.16,             // segundos de velocidad que se conservan al soltar
   zoom: 1.8,                 // aumento máximo del pellizco
+  lupa: 2.8,                 // y con una prenda delante, también con la rueda
 };
 const { clamp, lerp } = THREE.MathUtils;
 const PI = Math.PI, RAD = PI / 180;
@@ -54,7 +55,7 @@ export class Recorrido {
   private orbita = { giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
   /** Orientación con la que se dejó la maqueta: al volver se recupera. */
   private casa = { giro: 0, alza: 0 };
-  /** Giro ante la prenda elegida (-1..1): valor pedido y valor suavizado. */
+  /** Giro de la prenda elegida, en radianes y sin tope, y altura desde la que se mira (-1..1): valor pedido y valor suavizado. */
   private vista = { x: 0, y: 0, xMeta: 0, yMeta: 0 };
   /** Mirada elegida a mano, en radianes absolutos: los giros del recorrido no la arrastran. */
   private libre = { activa: false, giro: 0, alza: 0, giroMeta: 0, alzaMeta: 0 };
@@ -63,6 +64,9 @@ export class Recorrido {
   /** Mirada del último fotograma. */
   private rumbo = { giro: 0, alza: 0 };
   private zoom = { k: 1, meta: 1, antes: 1 };
+  /** Punto de la prenda que se amplía, en metros desde su centro. */
+  private punto = { x: 0, y: 0, xMeta: 0, yMeta: 0 };
+  private ultimaLupa = -1e4;
   private teclas = new Set<string>();
   /** Reparte el gesto en curso, una vez por fotograma. */
   private gesto = (_ahora: number) => {};
@@ -73,8 +77,9 @@ export class Recorrido {
   private viaje: gsap.core.Tween | null = null;
   /** Sitio de la maqueta en la portada. */
   private hueco: Hueco = { x0: -1, x1: 1, y0: -1, y1: 1 };
-  private w = 1;
-  private h = 1;
+  /** Tamaño de la ventana. En cada fotograma se lee de aquí: preguntárselo al navegador le obliga a recalcular la página. */
+  w = 1;
+  h = 1;
 
   // Temporales reutilizados: nada se reserva por fotograma
   private pos = new THREE.Vector3();
@@ -82,11 +87,13 @@ export class Recorrido {
   private miraM = new THREE.Vector3();
   private posP = new THREE.Vector3();
   private control = new THREE.Vector3();
+  private centroP = new THREE.Vector3();
   private dir = new THREE.Vector3();
   private q = new THREE.Quaternion();
   private alzaQ = new THREE.Quaternion();
   private esf = new THREE.Spherical();
   private cajaP = new THREE.Box3();
+  private vistaP = new THREE.Vector3();
   private encP: Encuadre = { centro: new THREE.Vector3(), alto: 1, ancho: 1, vista: new THREE.Vector3() };
   private static ARRIBA = new THREE.Vector3(0, 1, 0);
   private static DERECHA = new THREE.Vector3(1, 0, 0);
@@ -102,7 +109,7 @@ export class Recorrido {
     this.escuchar();
   }
 
-  /** Giro que pide el usuario al arrastrar, de -1 a 1. */
+  /** Giro que pide el usuario para la prenda, en radianes. */
   get mando() { return this.vista.x; }
   /** Ya se puede mirar alrededor: se ha cruzado la puerta. */
   get suelta() { return libertadMirada(this.progreso) > 0; }
@@ -209,6 +216,10 @@ export class Recorrido {
     this.prenda = this.elegida = e;
     Object.assign(this.encP, this.medidas(e));
     this.cajaP.getCenter(this.encP.centro);
+    // Se descuelga hacia quien la mira, y la cámara se aparta lo mismo
+    this.encP.centro.add(e.saca);
+    this.encP.vista = this.vistaP.copy(e.vista).add(e.saca);
+    Object.assign(this.punto, { x: 0, y: 0, xMeta: 0, yMeta: 0 });
     this.vista.x = this.vista.y = this.vista.xMeta = this.vista.yMeta = 0;
     this.zoom.antes = this.zoom.meta;
     this.zoom.meta = 1;
@@ -221,6 +232,18 @@ export class Recorrido {
     this.vista.xMeta = this.vista.yMeta = 0;
     gsap.to(this.foco, { k: 0, duration: calma.matches ? 0.01 : 0.9, ease: 'power2.inOut', overwrite: true, onComplete: () => { this.prenda = null; } });
   }
+  /** Gira la prenda elegida hasta `giro` (radianes) por el camino corto y amplía el punto que se pide. */
+  detallar(giro: number, zoom = 1, x = 0, y = 0) {
+    const v = this.vista;
+    v.xMeta += vuelta(giro - v.xMeta);
+    v.yMeta = 0;
+    this.zoom.meta = clamp(zoom, 1, AJUSTES.lupa);
+    this.punto.xMeta = x; this.punto.yMeta = y;
+  }
+  /** Gira la prenda elegida hasta ese ángulo, en radianes. */
+  set giro(a: number) { this.vista.xMeta += vuelta(a - this.vista.xMeta); }
+  get aumento() { return this.zoom.meta; }
+  set aumento(k: number) { this.zoom.meta = clamp(k, 1, this.elegida ? AJUSTES.lupa : AJUSTES.zoom); }
   /** Aparta el encuadre, en píxeles, para que la ficha no tape la prenda. */
   encuadrar(x: number, y: number) {
     gsap.to(this.desvio, { x, y, duration: calma.matches ? 0.01 : 0.7, ease: 'power3.out', overwrite: true });
@@ -256,6 +279,8 @@ export class Recorrido {
     o.alza = hacia(o.alza, o.alzaMeta, s, dt);
     v.x = hacia(v.x, v.xMeta, s, dt);
     v.y = hacia(v.y, v.yMeta, s, dt);
+    this.punto.x = hacia(this.punto.x, this.punto.xMeta, s, dt);
+    this.punto.y = hacia(this.punto.y, this.punto.yMeta, s, dt);
     r.xs = hacia(r.xs, r.x, 3, dt);
     r.ys = hacia(r.ys, r.y, 3, dt);
     z.k = hacia(z.k, z.meta, 14, dt);
@@ -301,10 +326,16 @@ export class Recorrido {
     if (k > 0 && this.prenda) {
       const e = this.encP, f = campo(37, cam.aspect);
       encuadrar(e, f, cam.aspect, this.posP);
-      orbitar(this.posP, e.centro, (v.x * 25 - r.xs * 2) * RAD, v.y * 0.3, this.esf);
+      orbitar(this.posP, e.centro, -r.xs * 2 * RAD, v.y * 0.3, this.esf);
+      // Al ampliar se mira el detalle; sin aumento, la prenda entera
+      const lupa = suave(1, 1.5, z.k), pt = this.punto;
+      d.subVectors(e.centro, this.posP).setY(0).normalize();
+      this.control.set(-d.z * pt.x * lupa, pt.y * lupa, d.x * pt.x * lupa);
+      this.posP.add(this.control);
+      this.centroP.copy(e.centro).add(this.control);
       this.control.addVectors(this.pos, this.posP).multiplyScalar(0.5);
       if (p >= HITO.umbral) this.control.x *= 0.2;
-      d.subVectors(e.centro, this.posP);
+      d.subVectors(this.centroP, this.posP);
       const lejos = d.length();
       giro += vuelta(Math.atan2(-d.x, -d.z) - giro) * k;
       alza = lerp(alza, Math.atan2(d.y, Math.hypot(d.x, d.z)), k);
@@ -339,7 +370,7 @@ export class Recorrido {
   private girar(dx: number, dy: number, k = AJUSTES.mirada.mouse) {
     if (this.prenda) {
       const v = this.vista;
-      v.xMeta = clamp(v.xMeta - (dx / this.w) * 2.6, -1, 1);
+      v.xMeta -= (dx / this.w) * AJUSTES.giro * 1.4;
       v.yMeta = clamp(v.yMeta + (dy / this.h) * 2.2, -1, 1);
     } else if (this.orbitable) {
       // Con menos libertad, el mismo gesto sigue moviendo lo mismo en pantalla
@@ -407,7 +438,7 @@ export class Recorrido {
       if (modo === 'pellizco' || modo === 'acercar') {
         const n = separados();
         if (modo === 'acercar') { if (sep > 0 && n > 0 && n !== sep) this.avanzar(Math.log(n / sep) * AJUSTES.pellizco); }
-        else if (sep > 0) this.zoom.meta = clamp((this.zoom.meta * n) / sep, 1, AJUSTES.zoom);
+        else if (sep > 0) this.aumento = (this.zoom.meta * n) / sep;
         sep = n;
         return;
       }
@@ -465,10 +496,15 @@ export class Recorrido {
 
     addEventListener('wheel', (e) => {
       // Ctrl + rueda es el zoom del navegador; la ficha y la barra de hora tienen la suya
-      if (e.ctrlKey || (e.target as Element).closest?.('.ficha, .hud')) return;
+      if (e.ctrlKey || (e.target as Element).closest?.('.ficha, .hud, .coleccion')) return;
       e.preventDefault();
       // Como un zoom: rueda hacia arriba acerca, hacia abajo aleja
-      if (e.deltaY && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) this.avanzar(-pixelesRueda(e.deltaY, e.deltaMode, this.h) * AJUSTES.rueda);
+      if (!e.deltaY || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      const px = -pixelesRueda(e.deltaY, e.deltaMode, this.h);
+      // Con una prenda delante acerca la prenda; quien ya la ve entera y sigue alejando, se marcha
+      if (this.elegida && (px > 0 || this.zoom.meta > 1)) { this.aumento = this.zoom.meta * Math.exp(px / 500); this.ultimaLupa = e.timeStamp; return; }
+      if (this.elegida && e.timeStamp - this.ultimaLupa < 400) { this.ultimaLupa = e.timeStamp; return; } // la cola del mismo gesto no la cierra
+      this.avanzar(px * AJUSTES.rueda);
     }, { passive: false });
 
     const { pagina } = AJUSTES, continuas = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -480,7 +516,7 @@ export class Recorrido {
     };
     addEventListener('keydown', (e) => {
       const foco = e.target as Element;
-      if (e.ctrlKey || e.metaKey || e.altKey || foco.closest?.('input, .ficha')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || foco.closest?.('input, .ficha, .coleccion, .medicion')) return;
       if (e.code === 'Space' && foco.closest?.('button, a')) return;
       if (continuas.has(e.code)) { this.teclas.add(e.code); this.presentado(); } else if (accion[e.code]) accion[e.code](e); else return;
       e.preventDefault();

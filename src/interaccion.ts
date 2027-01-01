@@ -1,13 +1,11 @@
 // Puntero sobre prendas y tienda: etiqueta flotante, hotspots accesibles y clics.
 import * as THREE from 'three';
+import { precio } from './coleccion';
 import { MEDIDAS, suave, type Caja } from './logica';
 import type { Recorrido } from './recorrido';
 import type { Expuesta } from './mundo/store';
 
 export type Objetivo = { tipo: 'prenda'; prenda: Expuesta } | { tipo: 'tienda'; acceso: boolean };
-
-export const precio = (n: number) =>
-  n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 export function crearInteraccion(
   lienzo: HTMLCanvasElement, rec: Recorrido, cajas: Caja[],
@@ -73,10 +71,10 @@ export function crearInteraccion(
   const mostrar = (o: Objetivo & { tipo: 'prenda' } | null, x: number, y: number) => {
     etiqueta.hidden = !o;
     if (!o) return;
-    const { nombre, precio: p, estado } = o.prenda.producto;
+    const { nombre, estado } = o.prenda.producto;
     etiqueta.innerHTML = '<strong></strong><span></span><span></span>';
     const [a, b, c] = etiqueta.children;
-    a.textContent = nombre; b.textContent = precio(p); c.textContent = estado;
+    a.textContent = nombre; b.textContent = precio(o.prenda.producto); c.textContent = estado;
     const r = etiqueta.getBoundingClientRect();
     etiqueta.style.translate = `${Math.min(x + 18, innerWidth - r.width - 12)}px ${Math.max(12, y - r.height - 14)}px`;
   };
@@ -98,7 +96,7 @@ export function crearInteraccion(
     b.type = 'button';
     b.className = 'hotspot';
     b.hidden = true;
-    b.setAttribute('aria-label', `${prenda.producto.nombre}, ${precio(prenda.producto.precio)}, ${prenda.producto.estado}`);
+    b.setAttribute('aria-label', `${prenda.producto.nombre}, ${precio(prenda.producto)}, ${prenda.producto.estado}`);
     const ver = () => { const r = b.getBoundingClientRect(); mostrar({ tipo: 'prenda', prenda }, r.right, r.top + 12); };
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) ver(); });
     b.addEventListener('blur', () => mostrar(null, 0, 0));
@@ -137,13 +135,17 @@ export function crearInteraccion(
       // La cámara puede moverse sin que lo haga el ratón: fuera de la fachada no hay a donde entrar
       if (acceso && (rec.volando || rec.progreso >= 0.55)) { apuntado(false); lienzo.style.cursor = ''; }
       for (const { b, prenda } of puntos) {
+        const foco = b === document.activeElement;
+        if (foco && rec.prenda) continue; // acaba de recibirlo y la cámara aún vuelve
         const k = rec.prenda || rec.volando ? 0 : alcance(prenda);
         let ver = k > 0.02;
         if (ver) {
           p.copy(prenda.centro).project(rec.camara);
           ver = p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.92;
-          b.style.translate = `${((p.x + 1) / 2) * innerWidth}px ${((1 - p.y) / 2) * innerHeight}px`;
+          b.style.translate = `${((p.x + 1) / 2) * rec.w}px ${((1 - p.y) / 2) * rec.h}px`;
         }
+        // El foco no se pierde con el botón: pasa al mando que lleva a todas las prendas
+        if (foco && !ver) document.querySelector<HTMLElement>('#coleccion')!.focus({ preventScroll: true });
         if (b.hidden === ver) b.hidden = !ver;
       }
     },

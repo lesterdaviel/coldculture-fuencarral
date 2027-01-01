@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, Resolucion, contener, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, seguir, separar, vuelta, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, contener, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, Peldanos, pista, posArco, pixelesRueda, muelle, seguir, separar, vuelta, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
 import { Trayectoria, VOLUMENES, abertura, libertadMirada, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
 
@@ -298,6 +299,18 @@ test('resolución: solo da por firme el equipo que aguanta parado al máximo', (
   assert.equal(firmes(true, 20), 0);
 });
 
+test('calidad: baja, se recupera de uno en uno y no oscila si el equipo no aguanta', () => {
+  const p = new Peldanos(4, 2);
+  assert.ok(p.subir(0) && p.i === 3, 'el primer ascenso no espera');
+  assert.ok(p.bajar(60000) && p.bajar(61000) && p.i === 1);
+  assert.equal(p.subir(70000), false, 'recuperar exige un plazo');
+  assert.ok(p.subir(92000) && !p.subir(93000) && p.subir(98000) && p.i === 3, 'de uno en uno');
+  // Un equipo que nunca aguanta el último peldaño: cada vez se prueba menos
+  const q = new Peldanos(4, 2); let cambios = 0;
+  for (let t = 0; t < 3.6e6; t += 2000) cambios += +(q.i === 3 ? q.bajar(t) : q.subir(t));
+  assert.ok(cambios <= 24, `${cambios} cambios en una hora`);
+});
+
 test('resolución de la maqueta: doble exacto en pantallas corrientes, con tope de 4K y sin bajar de la nativa', () => {
   assert.equal(dprMaqueta(1920, 1080, 1), 2);
   assert.equal(dprMaqueta(1280, 720, 1.5), 3);
@@ -329,4 +342,35 @@ test('el teléfono justo de medios no recibe el modelo y el capaz sí', () => {
   assert.deepEqual(equipar({ ...bueno, memoria: undefined }), { perfil: 'movil', modelo: true }); // Safari no la dice
   for (const peor of [{ memoria: 2 }, { nucleos: 2 }, { textura: 4096 }, { caida: true }]) assert.deepEqual(equipar({ ...bueno, ...peor }), { perfil: 'basico', modelo: false });
   for (const red of [{ ahorro: true }, { red: '3g' }, { compacta: false }]) assert.deepEqual(equipar({ ...bueno, ...red }), { perfil: 'movil', modelo: false });
+});
+
+test('catálogo: cada prenda enlaza a su ficha oficial y solo dice lo comprobado', () => {
+  const leer = (n: string) => JSON.parse(readFileSync(new URL(`./data/${n}.json`, import.meta.url), 'utf8'));
+  const lista: Record<string, any>[] = leer('products'), ids = lista.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'identificadores repetidos');
+  assert.equal(new Set(lista.map((p) => p.lugar)).size, lista.length, 'dos prendas en el mismo sitio');
+  for (const p of lista) {
+    assert.match(p.id, /^[a-z0-9-]+$/);
+    assert.match(p.url, /^https:\/\/coldcultureworldwide\.com\/products\/[a-z0-9-]+$/, p.id);
+    assert.match(p.verificado, /^\d{4}-\d\d-\d\d$/, p.id);
+    assert.ok(p.nombre && p.categoria && p.precio > 0 && /^[A-Z]{3}$/.test(p.moneda), p.id);
+    assert.ok(p.disponibles.every((t: string) => p.tallas.includes(t)), `${p.id}: talla disponible que no existe`);
+    assert.equal(p.estado === 'Agotado', p.disponibles.length === 0, `${p.id}: el estado no casa con las tallas`);
+    assert.ok(p.detalles.length && p.detalles.every((d: any) => d.zoom >= 1 && d.zoom <= 2.8), p.id);
+  }
+  for (const r of leer('recorridos')) assert.ok(r.prendas.length > 1 && r.prendas.every((i: string) => ids.includes(i)), r.id);
+});
+
+test('calidad adaptativa: baja de peldaño quien va lento de verdad, no quien está fijado a 30 fps', () => {
+  const lentas = (ms: number, dpr: number) => {
+    const z = new Resolucion(dpr, 1, 34);
+    let t = 0, max = 0;
+    for (; t < 25000; t += ms) { z.medir(ms, false, t); max = Math.max(max, z.lentas); }
+    return max;
+  };
+  assert.ok(lentas(140, 1) >= 8, '7 fps en escritorio');
+  assert.ok(lentas(50, 2) >= 8, '20 fps en un teléfono al que no le ayuda bajar resolución');
+  assert.ok(lentas(140, 2) >= 8, '7 fps en un teléfono');
+  assert.equal(lentas(33.3, 2), 0, 'ahorro de batería a 30 fps');
+  assert.equal(lentas(16.7, 2), 0);
 });
