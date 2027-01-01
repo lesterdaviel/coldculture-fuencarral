@@ -15,16 +15,14 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
   const arco = $('.arco'), curva = $('.curva'), astro = document.querySelector<SVGElement>('.astro')!, sombra = document.querySelector('#sombra')!;
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
   const botones = [...document.querySelectorAll<HTMLButtonElement>('.modos [data-ir]')];
-  const guia = $('#guia');
+  const guia = $('#guia'), tactil = matchMedia('(pointer: coarse)').matches;
   let sitio = -1;
-  /** Veces que aún se puede enseñar cómo moverse con los dedos: en la maqueta y, si no se ha probado, otra al entrar. */
-  let guias = 2, espera = 0;
+  /** Cómo moverse con los dedos dentro, donde uno pasa a mirar: una sola vez, al entrar. */
+  let guiada = false;
   const guiar = () => {
-    if (!guias) return;
-    guias--;
+    guiada = true;
     guia.classList.add('visible');
-    clearTimeout(espera);
-    espera = window.setTimeout(() => guia.classList.remove('visible'), 6500);
+    setTimeout(() => guia.classList.remove('visible'), 8000);
   };
   /** Llevado a mano al extremo derecho: las 06:00 del día siguiente, no las de hoy. */
   let final = false;
@@ -86,9 +84,9 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
   }
 
   return {
-    refrescar, guiar,
+    refrescar,
     /** Quien ya avanza con dos dedos no necesita la indicación. */
-    usar(g: 'mirar' | 'avanzar') { if (g === 'avanzar') { guias = 0; guia.classList.remove('visible'); } },
+    usar(g: 'mirar' | 'avanzar') { if (g === 'avanzar') { guiada = true; guia.classList.remove('visible'); } },
     /** `noche`: la luz de la calle, de 0 a 1. Es la que convierte el sol en luna. */
     ponerHora(h: number, d: DiaSolar, noche: number) {
       const t = formatoHora(h), k = final && h === 6 ? 1 : posArco(h);
@@ -131,7 +129,7 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
       }
       document.body.dataset.zona = p < 0.09 ? 'maqueta' : p < HITO.umbral ? 'fachada' : 'tienda';
       volver.hidden = p < HITO.umbral;
-      if (guias === 1 && p > HITO.tienda - 0.01) guiar();
+      if (!guiada && tactil && p > 0.65) guiar();
       for (const b of botones) b.setAttribute('aria-pressed', String((b.dataset.ir === 'tienda') === p >= HITO.umbral));
     },
     cerrar,

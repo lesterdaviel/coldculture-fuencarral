@@ -75,10 +75,12 @@ export function encuadrar(e: Encuadre, fov: number, aspecto: number, pos: THREE.
   pos.y += 0.12;
 }
 
-/** Libertad de giro alrededor del edificio: vuelta completa en la maqueta, y se recoge mientras la cámara baja a la fachada. */
-export const libertadOrbita = pista([0, 0.1, 0.25, 0.34, 1], [1, 1, 0.3, 0, 0]);
-/** Su relevo: la mirada en primera persona, entera desde antes de llegar a los balcones y hasta el final. */
-export const libertadMirada = pista([0, 0.12, 0.24, 1], [0, 0, 1, 1]);
+/** Vaivén de la maqueta con el puntero: un par de grados, que se apagan al bajar a la calle. Fuera no hay más giro que ese. */
+export const vaiven = pista([0, 0.1, 0.25, 0.34, 1], [1, 1, 0.3, 0, 0]);
+/** Mirada libre: nada hasta haber cruzado la puerta (p 0,61 es z = -0,6) y entera ante los altavoces. */
+export const libertadMirada = pista([0, 0.61, 0.7, 1], [0, 0, 1, 1]);
+/** Lo que puede apartarse la mirada del recorrido, en radianes: se abre desde cero al entrar y acaba sin tope. */
+export const abertura = (libertad: number) => (Math.PI * libertad) / Math.sqrt(1 - libertad + 1e-9);
 
 /** Muestras con las que se mide el recorrido. */
 const TRAMOS = 800;

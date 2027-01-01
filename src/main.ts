@@ -13,8 +13,7 @@ import { brisa, int, techo } from './materials';
 import { crearFocos, crearVolumen } from './mundo/local';
 import { crearPolvo } from './mundo/polvo';
 import type { crearTienda } from './mundo/store';
-import { crearExterior } from './mundo/street';
-import { crearVecindario } from './mundo/vecindario';
+import { crearBruma, crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
 import { hornear, recetas, usadas } from './proceduralTextures';
@@ -57,10 +56,10 @@ async function iniciar() {
 
   const colisiones: Caja[] = [...VOLUMENES];
   const exterior = crearExterior(colisiones, equipo.modelo);
-  const focos = crearFocos(escena), volumen = crearVolumen(), barrio = crearVecindario();
+  const focos = crearFocos(escena), volumen = crearVolumen(), bruma = crearBruma();
   let interior: Awaited<ReturnType<typeof crearTienda>> | null = null;
   const polvo = crearPolvo(movil ? 260 : 700), neon = { k: 0 }; // `neon`: el puntero está sobre la tienda
-  escena.add(exterior.raiz, barrio.malla, volumen, polvo.puntos);
+  escena.add(exterior.raiz, bruma, volumen, polvo.puntos);
   /** Capa 1: está en la escena, con sus luces y sus reflejos, pero la cámara del visitante aún no lo ve. */
   const ver = (lista: THREE.Object3D[], capa: number) => { for (const r of lista) r.traverse((o) => o.layers.set(capa)); };
   const material = (o: THREE.Object3D) => (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -80,7 +79,6 @@ async function iniciar() {
     interior?.luces(e.luces, e.tienda, neon.k);
     volumen.material.color.setScalar(techo.value.y * (0.7 + 0.3 * e.luces) * (0.55 + 0.45 * e.tienda));
     polvo.aplicar(e);
-    barrio.luces(e.dia, e.luces);
   }, movil);
 
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
@@ -202,7 +200,7 @@ async function iniciar() {
     post.definir(vitrina);
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
-    barrio.mostrar(suave(0.27, 0.34, p));
+    bruma.visible = z < -0.3;
     interior?.lejos(p < 0.3 ? Infinity : z - (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112))); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil
@@ -256,7 +254,6 @@ async function iniciar() {
   marca('interactiva');
   // El día echa a andar cuando termina la presentación
   rec.presentar(() => { reloj.activo = true; ui.refrescar(); });
-  if (movil) setTimeout(ui.guiar, 2400);
   document.removeEventListener('click', pedir);
   if (pedido) rec.ir(HITO[pedido as 'tienda']);
   // Al volver a la pestaña el reloj sigue donde estaba, sin cobrarse el tiempo oculto
@@ -285,7 +282,7 @@ async function iniciar() {
     escena.add(tienda.raiz);
     // Lo que falta de la calle (letras corpóreas, reflejo) y todo el interior
     const cupo = () => rec.meta > rec.limite ? 16 : 5; // con alguien esperando a la puerta, deprisa
-    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, barrio.malla], escena, cupo);
+    await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, bruma], escena, cupo);
     for (const m of recetas()) { compilarPlanos(renderer, [m]); await compilados(renderer, cupo()); await respirar(); }
     await compilados(renderer);
     marca('tiendaCompilada');

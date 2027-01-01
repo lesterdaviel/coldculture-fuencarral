@@ -3,9 +3,9 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Reloj } from './reloj.ts';
 import { ESTUDIO, acimut, diaSolar, posicionSol, type DiaSolar } from './solar.ts';
-import { MEDIDAS, Resolucion, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, seguir, separar, vuelta, type Caja } from './logica.ts';
+import { MEDIDAS, Resolucion, contener, dprMaqueta, apartar, contraste, encendida, equipar, estadoHora, estancia, formatoHora, momento, holgura, horaArco, kelvin, luminancia, pista, posArco, pixelesRueda, muelle, seguir, separar, vuelta, type Caja } from './logica.ts';
 import { LOGO, TRAZOS } from './data/logotipo.ts';
-import { Trayectoria, VOLUMENES, libertadMirada, libertadOrbita, orbitar, type Encuadre } from './trayectoria.ts';
+import { Trayectoria, VOLUMENES, abertura, libertadMirada, orbitar, vaiven, type Encuadre } from './trayectoria.ts';
 
 const muro: Caja = { x0: -1, x1: 1, z0: -0.2, z1: 0.2, alto: 3, opaca: true };
 
@@ -42,10 +42,11 @@ for (const [nombre, aspecto] of [['escritorio', 16 / 9], ['móvil', 390 / 844], 
       assert.ok(Math.abs(dir.y) < 0.9, `horizonte en ${p}`);
       if (i) assert.ok(dir.angleTo(previa) < 0.02, `giro brusco en ${p}: ${dir.angleTo(previa)}`);
       previa.copy(dir);
-      const w = libertadOrbita(p);
-      for (const giro of w ? [-1, -0.5, 0, 0.5, 1] : [0]) for (const alza of w ? [-1, 0, 1] : [0]) {
+      // Lo único que mueve la cámara fuera de su camino: el vaivén del puntero y la entrada de la portada
+      const w = vaiven(p);
+      for (const giro of w ? [-0.66, -0.035, 0, 0.035] : [0]) for (const alza of w ? [-0.05, 0, 0.05] : [0]) {
         const q = pos.clone();
-        if (w) orbitar(q, mira, giro * Math.PI * w, alza * w, esf);
+        if (w) orbitar(q, mira, giro * w, alza * w, esf);
         assert.ok(holgura(q, VOLUMENES) > 0.25, `choque en ${p}, giro ${giro}, alza ${alza}: ${q.toArray().map((v) => v.toFixed(2))}`);
       }
     }
@@ -84,12 +85,23 @@ test('recorrido en metros: ida y vuelta exactas y la velocidad no salta entre tr
   }
 });
 
-test('mirada: vuelta completa sin saltos, y dentro entera hasta el final', () => {
+test('mirada: libre solo dentro, se abre poco a poco y sin saltos de vuelta', () => {
   cerca(vuelta(7 * Math.PI + 0.1), -Math.PI + 0.1, 1e-9);
   cerca(vuelta(-0.3), -0.3, 1e-12);
-  for (const p of [0.3, 0.5, 0.6, 0.68, 0.9, 1]) assert.equal(libertadMirada(p), 1);
-  assert.equal(libertadMirada(0.05), 0);
-  assert.equal(libertadOrbita(0.05), 1);
+  for (const p of [0.7, 0.75, 0.9, 1]) assert.ok(libertadMirada(p) === 1 && Math.abs(contener(3, abertura(1)) - 3) < 1e-9);
+  // Regla del proyecto: ni en la maqueta ni en la calle se puede girar, y no se empieza a poder hasta haber cruzado la puerta
+  const t = new Trayectoria(puffer), pos = new THREE.Vector3(), m = new THREE.Vector3();
+  let antes = 0;
+  for (const aspecto of [16 / 9, 390 / 844]) {
+    t.medir(aspecto);
+    for (let p = 0; p <= 1; p += 0.0025) {
+      const visto = contener(Math.PI, abertura(libertadMirada(p)));
+      t.muestra(p, pos, m);
+      if (pos.z > -0.5) assert.equal(visto, 0, `gira fuera, en ${p}`);
+      assert.ok(Math.abs(visto - antes) < 0.3 || p === 0, `se abre de golpe en ${p}`);
+      antes = visto;
+    }
+  }
 });
 
 test('sol de Madrid: solsticios, equinoccio y altura al mediodía', () => {
