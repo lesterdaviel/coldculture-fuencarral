@@ -56,23 +56,31 @@ function gajos(copa: THREE.BufferGeometry) {
   }
   return g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2)).setAttribute('costura', new THREE.BufferAttribute(costura, 4));
 }
+/** La gorra se apoya en la nuca y en los lados de la visera: por delante, la copa queda 1,8 cm en alto. */
+const apoyar = (g: THREE.BufferGeometry) => {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.018 * Math.min(1, Math.max(0, (p.getZ(i) + 0.1) / 0.2)));
+  return g;
+};
 function geometriaGorra() {
   const copa = new THREE.SphereGeometry(0.1, seg(72), seg(28), 0, Math.PI * 2, 0, Math.PI / 2);
   const c = copa.attributes.position;
   for (let i = 0; i < c.count; i++) {
     // Seis paneles: cada costura hunde la copa un milímetro y medio
     const a = Math.atan2(c.getX(i), c.getZ(i)), k = 1 - 0.018 * Math.exp(-((Math.abs(Math.sin(a * 3)) * 9) ** 2));
-    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+    // Los paneles van armados: suben casi rectos desde la banda antes de cerrar arriba
+    const r = Math.max(1e-4, Math.hypot(c.getX(i), c.getZ(i)) / 0.1), recto = r ** -0.16;
+    c.setXYZ(i, c.getX(i) * k * recto, c.getY(i) * k, c.getZ(i) * k * recto);
   }
-  copa.scale(0.93, 1.12, 1.1).computeVertexNormals();
-  const boton = new THREE.SphereGeometry(0.011, seg(14), seg(10)).translate(0, 0.113, 0);
-  // Visera: media luna curvada hacia abajo por los lados, con pespuntes
+  apoyar(copa.scale(0.93, 1.12, 1.1)).computeVertexNormals();
+  const boton = apoyar(new THREE.SphereGeometry(0.0085, seg(14), seg(10)).scale(1, 0.6, 1).translate(0, 0.113, 0));
+  // Visera: media luna arqueada, con los lados 2 cm más bajos que el centro y pespuntes
   const visera = new THREE.CylinderGeometry(0.1, 0.1, 0.006, seg(64), seg(8));
   const p = visera.attributes.position, vueltas = new Float32Array(p.count * 4);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     vueltas[i * 4] = Math.hypot(x, z) / 0.1; // distancia al centro: por ahí corren los pespuntes
-    p.setXYZ(i, x * 0.94, p.getY(i) + 0.008 - x * x * 0.55, z > 0 ? 0.03 + z * 1.62 : 0.03 + z * 0.2);
+    p.setXYZ(i, x * 0.94, p.getY(i) * 0.8 + 0.0235 - x * x * 2.1 - Math.max(0, z) * 0.06, z > 0 ? 0.03 + z * 1.62 : 0.03 + z * 0.2);
   }
   visera.setAttribute('costura', new THREE.BufferAttribute(vueltas, 4)).computeVertexNormals();
   return unir(pieza(gajos(copa)), pieza(boton), pieza(visera));
@@ -80,7 +88,7 @@ function geometriaGorra() {
 /** Los seis ojales bordados van en su propio hilo. */
 const OJALES = mergeGeometries([0, 1, 2, 3, 4, 5].map((i) => {
     const a = (i + 0.5) * (Math.PI / 3);
-    return new THREE.TorusGeometry(0.0045, 0.0018, 6, 14).rotateX(-0.75).translate(0, 0.0735, 0.0685).rotateY(a).scale(0.93, 1.12, 1.1);
+    return apoyar(new THREE.TorusGeometry(0.0045, 0.0018, 6, 14).rotateX(-0.75).translate(0, 0.0735, 0.0715).rotateY(a).scale(0.93, 1.12, 1.1));
 }))!;
 
 const coserGorra = (d: number) => { detalle = d; return geometriaGorra(); };

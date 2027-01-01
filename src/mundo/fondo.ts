@@ -13,7 +13,7 @@ import { GORRA } from './prendas';
 
 const PI2 = Math.PI / 2;
 /** Barra: altura, separación de la pared y bajada hasta el cuello de la prenda. */
-const BARRA = 1.78, VUELO = 0.41, CUELLO = 0.123;
+const BARRA = 1.78, VUELO = 0.41, CUELLO = 0.1275; // el gancho descansa en el canto de la barra
 /** `x` de la sala que corresponde al punto desde el que se hizo la foto. */
 const X0 = -2;
 /** Montantes: los altos suben hasta un brazo anclado a la pared. */
@@ -77,8 +77,9 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number, fisic
     if (falta > 0) { xs[i - 1] = Math.max(xs[i - 1] - falta / 2, x0Ropa); xs[i] = Math.min(xs[i] + falta / 2, x1Ropa); }
   }
   for (const [i, [, corte, de, color, mira = 1]] of COLECCION.entries()) {
-    const x = xs[i], y = BARRA - CUELLO, recta = matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.08);
-    ropa.push({ corte, de, tono: color, percha: recta, m: matriz(x, y, zBarra, mira * PI2 + (r() - 0.5) * 0.06, 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 1]) });
+    // Nadie las deja en formación: el giro va y viene por tramos, y dos vecinas nunca se separan tanto como para cruzarse
+    const x = xs[i], y = BARRA - CUELLO, abre = 0.13 * Math.sin(i * 0.28 + 0.9) + 0.04 * Math.sin(i * 0.17), giro = mira * PI2 + abre;
+    ropa.push({ corte, de, tono: color, percha: matriz(x, y, zBarra, giro + (r() - 0.5) * 0.03), m: matriz(x, y, zBarra, giro + (r() - 0.5) * 0.03, 0, [0.97 + r() * 0.05, 0.97 + r() * 0.06, 1]) });
   }
   fisica.perchero(raiz, ropa, int.perfil, new THREE.Vector3(0, 0, -1));
 
@@ -101,28 +102,48 @@ export function expositor(raiz: THREE.Group, pared: number, techo: number, fisic
   const gorras: THREE.Matrix4[] = [], tonos: string[] = [], camu: THREE.Matrix4[] = [], dobladas: THREE.Matrix4[] = [], tintes: string[] = [], gorros: THREE.Matrix4[] = [], lanas: string[] = [], correas: THREE.Matrix4[] = [];
   const en = (x: number, balda: number, z: number, giro: number, s: [number, number, number] = [1, 1, 1], alza = 0) => matriz(x, ALTURAS[balda] + alza, pared + z, giro, 0, s);
   const gorra = (x: number, b: number, z: number, giro: number, color: string) => { gorras.push(en(x, b, z, giro)); tonos.push(color); };
-  const doblada = (x: number, b: number, z: number, giro: number, color: string, piso = 0) => { dobladas.push(en(x, b, z, giro, [0.62, 0.7, 0.72], 0.02 + piso * 0.037)); tintes.push(color); };
+  // Doblada mide 5,4 cm de alto: la de debajo cede con el peso, y cada una queda apenas movida sobre la otra
+  const doblada = (x: number, b: number, z: number, giro: number, ...colores: string[]) => {
+    let alza = -0.001;
+    colores.forEach((color, i) => { const k = i < colores.length - 1 ? 0.6 : 0.78; dobladas.push(en(x + i * 0.007, b, z - i * 0.006, giro + i * 0.1, [0.66 - i * 0.02, k, 0.74], alza + 0.027 * k)); alza += 0.054 * k - 0.002; tintes.push(color); });
+  };
   // Arriba
-  gorra(0.3, 2, 0.24, -0.5, '#33475a'); gorra(0.53, 2, 0.22, -0.7, '#4a3b30'); camu.push(en(0.92, 2, 0.21, -0.55)); gorra(1.24, 2, 0.2, -0.3, '#15171b');
+  // De frente a la cámara, la visera se ve de canto y desaparece: todas giran hacia el mismo lado
+  gorra(0.3, 2, 0.17, 0.42, '#33475a'); gorra(0.56, 2, 0.16, 0.5, '#4a3b30'); camu.push(en(0.92, 2, 0.17, 0.38)); gorra(1.21, 2, 0.16, 0.46, '#15171b');
   doblada(0.1, 2, 0.18, 0.1, '#d9d3c5');
   // En medio
-  doblada(0.17, 1, 0.2, 0.05, '#d8cdb8'); gorra(0.44, 1, 0.24, -0.6, '#1a2230'); doblada(0.72, 1, 0.2, -0.12, '#5b4531'); doblada(0.99, 1, 0.19, 0.08, '#cbb68f'); doblada(0.98, 1, 0.19, -0.05, '#2b2521', 1); camu.push(en(1.27, 1, 0.21, -0.35));
+  doblada(0.17, 1, 0.2, 0.05, '#d8cdb8'); gorra(0.43, 1, 0.17, 0.45, '#1a2230'); doblada(0.72, 1, 0.2, -0.12, '#5b4531'); doblada(0.98, 1, 0.19, -0.05, '#cbb68f', '#2b2521'); camu.push(en(1.24, 1, 0.17, 0.4));
   // Abajo
-  gorros.push(en(0.2, 0, 0.2, 0.3)); lanas.push('#7f8388'); correas.push(en(0.47, 0, 0.24, 0.2)); doblada(0.72, 0, 0.2, 0.18, '#1d2740'); doblada(0.73, 0, 0.2, 0.02, '#161c2c', 1); gorra(1.02, 0, 0.22, -0.65, '#0e0f12'); gorros.push(en(1.29, 0, 0.19, 1.1, [1, 0.9, 1])); lanas.push('#4a1c20');
+  gorros.push(en(0.2, 0, 0.2, 0.3)); lanas.push('#7f8388'); correas.push(en(0.47, 0, 0.24, 0.2)); doblada(0.72, 0, 0.2, 0.04, '#1d2740', '#161c2c'); gorra(1, 0, 0.17, 0.5, '#0e0f12'); gorros.push(en(1.29, 0, 0.19, 1.1, [1, 0.9, 1])); lanas.push('#4a1c20');
   // Gorro de punto: cuerpo vencido y vuelta doblada
   const gorro = new THREE.LatheGeometry([[0.088, 0], [0.099, 0.006], [0.101, 0.03], [0.098, 0.058], [0.09, 0.062], [0.091, 0.075], [0.084, 0.105], [0.062, 0.133], [0.03, 0.147], [0, 0.15]].map(([a, b]) => new THREE.Vector2(a, b)), 40);
   const pg = gorro.attributes.position;
   for (let i = 0; i < pg.count; i++) { const a = Math.atan2(pg.getX(i), pg.getZ(i)), y = pg.getY(i), k = 1 + 0.022 * Math.sin(a * 20) + 0.05 * Math.sin(a * 2 + 1) * (y / 0.15); pg.setXYZ(i, pg.getX(i) * k, y * (0.86 + 0.1 * Math.sin(a + 0.6)), pg.getZ(i) * k * 0.9); }
   gorro.computeVertexNormals();
   gorro.setAttribute('uv1', gorro.attributes.uv);
-  // Cinturón enrollado con tachuelas
-  const rollo = new THREE.CylinderGeometry(0.052, 0.052, 0.042, 40, 1, true).translate(0, 0.021, 0), tachuelas: THREE.Matrix4[] = [];
-  for (const m of correas) for (let i = 0; i < 26; i++) for (const y of [0.012, 0.031]) { const a = (i / 26) * Math.PI * 2; tachuelas.push(m.clone().multiply(matriz(Math.sin(a) * 0.053, y, Math.cos(a) * 0.053))); }
-  const cuero = int.soporte.clone(); cuero.side = THREE.DoubleSide; cuero.onBeforeCompile = int.soporte.onBeforeCompile; cuero.customProgramCacheKey = int.soporte.customProgramCacheKey;
+  // Cinturón enrollado: tres vueltas de tira de 4 mm, tachuelas en la de fuera y la hebilla en la punta
+  const espiral = (a: number) => 0.056 - 0.0062 * (a / (Math.PI * 2)), tira = new THREE.BoxGeometry(1, 0.036, 0.0036, 120, 1, 1), pt = tira.attributes.position, tachuelas: THREE.Matrix4[] = [];
+  for (let i = 0; i < pt.count; i++) { const a = (pt.getX(i) + 0.5) * Math.PI * 6, q = espiral(a) + pt.getZ(i); pt.setXYZ(i, Math.sin(a) * q, pt.getY(i) + 0.018, Math.cos(a) * q); }
+  tira.computeVertexNormals();
+  for (const m of correas) for (let i = 2; i < 26; i++) for (const y of [0.01, 0.026]) { const a = (i / 26) * Math.PI * 2, q = espiral(a) + 0.0018; tachuelas.push(m.clone().multiply(matriz(Math.sin(a) * q, y, Math.cos(a) * q, a, 0, [1, 1, 0.55]))); }
+  const aro = (w: number, h: number) => new THREE.Shape([[-w, -h], [w, -h], [w, h], [-w, h]].map(([a, b]) => new THREE.Vector2(a, b))), marco = aro(0.021, 0.024);
+  marco.holes.push(aro(0.015, 0.0185));
+  const hebilla = new THREE.ExtrudeGeometry(marco, { depth: 0.003, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 2 }).translate(-0.012, 0.0265, 0.0575);
+
+  /* Sombra de contacto: lo que está a un dedo de la balda no lo resuelven ni la oclusión de pantalla ni el mapa de sombras */
+  const mancha = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false, map: lienzo(64, 64, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(0.45, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  }) });
+  const plancha = new THREE.PlaneGeometry(1, 1).rotateX(-PI2), bajo = (l: THREE.Matrix4[], w: number, d: number, z = 0) => l.map((m) => { const { x, y, z: z0 } = new THREE.Vector3().setFromMatrixPosition(m), g = new THREE.Euler().setFromRotationMatrix(m, 'YXZ').y; return matriz(x + Math.sin(g) * z, Math.max(...ALTURAS.filter((a) => y > a - 0.01)) + 0.0012, z0 + Math.cos(g) * z, g, 0, [w, 1, d]); });
+  const contacto = instancias(plancha, mancha, [...bajo([...gorras, ...camu], 0.29, 0.4, 0.045), ...bajo(dobladas, 0.31, 0.27), ...bajo(gorros, 0.29, 0.27), ...bajo(correas, 0.17, 0.17)]);
+  contacto.castShadow = contacto.receiveShadow = false;
+  raiz.add(contacto);
   raiz.add(
     instancias(GORRA, tela.lona(), gorras, tonos), instancias(GORRA, tela.lona({ map: camuflaje() }), camu),
     instancias(DOBLADA, tela.punto({ vertexColors: true }), dobladas, tintes), instancias(gorro, tela.punto(), gorros, lanas),
-    instancias(rollo, cuero, correas), instancias(new THREE.SphereGeometry(0.0042, 8, 6), int.cromo, tachuelas),
+    instancias(tira, int.soporte, correas), instancias(hebilla, int.herraje, correas), instancias(new THREE.SphereGeometry(0.0034, 8, 6), int.herraje, tachuelas),
   );
 
   /* ---- Enchufe doble bajo las baldas ---- */
