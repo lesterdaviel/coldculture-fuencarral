@@ -40,9 +40,65 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 
 ## CC-10 · Carga progresiva
 
-- **Verificado, no repetido:** MOB-01 ya carga por etapas, no duplica descargas (16 ficheros, ninguno dos veces) y deja usar la maqueta mientras llega la tienda.
+- **Verificado, no repetido:** MOB-01 ya carga por etapas, no duplica descargas (16 ficheros; el descompresor de geometría se pide dos veces, y la segunda es una consulta a la caché de 300 bytes) y deja usar la maqueta mientras llega la tienda.
 
 ## CC-11 · Calidad adaptativa
 
 - **Hecho:** escalera en los dos sentidos con espera creciente, control «Calidad» y preferencia guardada. La simulación de carga sacó a la luz dos fallos reales: la calidad no bajaba por debajo de 10 fps ni en teléfonos limitados por el procesador. Corregidos y con prueba.
 - **Control:** superado en ordenador y emulación. **Pendiente en teléfono físico.**
+
+## CC-12 a CC-14 · Arquitectura, iluminación, interior y producto
+
+- **Verificado, no repetido:** la fachada, los arcos, la cerámica, los percheros, el expositor y los altavoces se reconstruyeron contra fotografías en las PR #7 a #21. Siete vistas comparadas antes y después de las optimizaciones: sin diferencias visibles. El entorno no se amplía (regla del proyecto).
+- **Luz auditada** en 8 vistas y 5 horas (7, 13, 19, 21 y 1 h): zonas quemadas ≤ 0,1 %, negros cerrados ≤ 2,5 % (huecos de altavoz y ropa negra).
+- **Corregido:** columnas y cerchas salían rosas porque la luz de la zona roja atravesaba el muro. Ahora son blancas, y conservan el rebote rojo real. [Antes y después](docs/capturas/13-columnas-antes-despues.jpg).
+- **Control:** superado en ordenador. **Límite:** la capucha del puffer es aproximada vista por detrás.
+
+## CC-15 a CC-17 · Catálogo real, experiencia de compra, navegación y accesibilidad
+
+- **Hecho:** ficha con la prenda en 3D (girar 360°, ampliar, detalles), tallas, precio con fecha de consulta, enlace a la ficha oficial, compartir y siguiente prenda. Cada ficha tiene su dirección (`?prenda=`). [Fichas](docs/capturas/16-fichas.jpg).
+- **Decisión:** no hay cesta ni compra. Es un proyecto no oficial: la compra se hace en la tienda oficial.
+- **Probado:** botones atrás y adelante, enlace compartido, seis prendas en ordenador y tres en móvil emulado, teclado, foco, contraste, tamaños táctiles, movimiento reducido, y lista con enlaces si no hay WebGL.
+- **Control:** superado en ordenador y emulación. Sin probar con un lector de pantalla real.
+
+## CC-18 · Analítica
+
+- **Hecho:** eventos propios y conexión con GA4 preparada, **apagada**: necesita un identificador (`VITE_GA4_ID`) y el permiso de cada visitante. Detalle en [docs/analitica.md](docs/analitica.md).
+- **Probado** con identificador falso y Google bloqueado: antes de aceptar no se carga nada; «No medir» se recuerda.
+- **Bloqueo:** falta el identificador real. Lo aporta la persona responsable.
+
+## CC-19 · Descubrimiento dentro de la tienda
+
+- **Hecho:** tres recorridos opcionales (Flag, french terry y verde) que llevan de una prenda a la siguiente. Sin puntos, premios ni avisos: no interrumpen a quien solo mira. Se definen en `src/data/recorridos.json`.
+- **Probado:** empezar, avanzar y volver atrás, en ordenador y móvil emulado.
+
+## CC-20 · Pruebas
+
+- **Hecho:** [docs/qa-report.md](docs/qa-report.md).
+- **Crítico encontrado y corregido:** si `prendas.glb` no llegaba, la página se quedaba congelada. **La versión publicada hoy tiene este fallo.** Ahora la tienda abre con las perchas vacías.
+- **Mejorado:** en teléfonos modestos el reflejo del suelo se rehace cada dos o tres fotogramas.
+- **Control:** sin críticos abiertos en lo probado. **Pendiente en dispositivo físico, Safari y Firefox.**
+
+## CC-21 · Cierre
+
+- **Hecho:** README, imagen para compartir, capturas de ordenador y móvil, aviso de proyecto no oficial, revisión de dependencias, licencias, enlaces, código sin uso y secretos.
+- **No se etiqueta v1.0.0:** el criterio «rendimiento validado en móviles físicos» no se cumple.
+
+| Criterio de la versión 1.0 | Estado |
+|---|---|
+| Arquitectura fiel a Fuencarral | Cumplido contra las fotografías recibidas |
+| Interior visualmente premium | Cumplido; juicio final de la persona responsable |
+| Catálogo de productos reales | Cumplido: seis, con ficha oficial |
+| Experiencia comercial funcional | Cumplido, con compra en la tienda oficial |
+| Scrolling fluido | Cumplido en ordenador |
+| Rendimiento validado en ordenador | Cumplido |
+| **Rendimiento validado en móviles físicos** | **Pendiente: bloquea la v1.0.0** |
+| Carga progresiva funcional | Cumplido |
+| Renderizado adaptativo | Cumplido en ordenador y emulación |
+| Analítica preparada | Cumplido; falta el identificador |
+| Sin errores críticos | Cumplido en `feat/v1`; la web publicada aún tiene uno |
+| GitHub Pages operativo | Operativo con la versión anterior |
+| Recursos y licencias revisados | Cumplido; queda el uso de la marca (ver README) |
+| Documentación profesional | Cumplido |
+
+**Siguiente paso:** publicar `feat/v1` con autorización, probar en un iPhone y un Android reales y, si pasan, etiquetar v1.0.0.

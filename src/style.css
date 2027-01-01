@@ -191,7 +191,7 @@ body[data-zona='tienda'] .avance { color: var(--roto); filter: drop-shadow(0 0 2
 
 /* Permiso de medición: a un lado, sin tapar la maqueta, la entrada ni los mandos. En móvil, sobre el título, que es lo único que no se toca */
 .medicion { position: fixed; z-index: 3; left: var(--borde); bottom: calc(var(--pie) + env(safe-area-inset-bottom) + 12px); width: min(330px, 30vw); padding: 14px 18px 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; background: var(--negro); color: var(--roto); font-size: 14px; }
-.medicion p { flex: 1 1 16em; }
+.medicion p { flex: 1 0 100%; }
 .medicion button { min-height: 44px; padding: 0; text-decoration: underline; text-underline-offset: 5px; }
 
 @media (min-width: 761px) {
