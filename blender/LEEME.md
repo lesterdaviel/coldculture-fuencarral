@@ -29,7 +29,13 @@ Con el GLB, la maqueta muestra los mapas horneados; al acercarse a la fachada (2
 
    Sin este paso la web también funciona, con texturas WebP.
 
-4. Recarga la web.
+4. Versión para teléfonos (los mapas de relieve y rugosidad a la mitad; hay que repetirla cada vez que cambie `exterior.glb`):
+
+   ```powershell
+   node blender/aligerar.mjs
+   ```
+
+5. Recarga la web.
 
 ## Qué hace `hornear.py`
 

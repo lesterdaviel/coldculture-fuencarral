@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { respirar } from '../compilar';
 import { CANALE } from '../tejidos';
 
 const SUELTAS = ['camiseta', 'hoodie', 'puffer'] as const;
@@ -35,6 +36,8 @@ export const FIBRA: Record<Suelta | EnBarra, Fibra> = {
 };
 
 const tramo = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Vértices que se preparan antes de mirar si toca devolver el hilo. */
+const TANDA = 512;
 /**
  * Máscaras de movimiento por vértice: bajo, manga, borde suelto y amplitud de la tela. Salen solo de la posición, así que lo que va cosido
  * encima (cremallera, remaches, bordado) recibe exactamente el mismo movimiento que la tela que pisa.
@@ -46,7 +49,7 @@ export function pesar(g: THREE.BufferGeometry, k: Suelta | EnBarra) {
     const y = -p.getY(i), x = Math.abs(p.getX(i));
     const bajo = Math.min(1, Math.max(0, (y - y0) / (largo - y0)) ** 1.6), manga = pantalon ? 0 : tramo(0.26, 0.37, x) * (corta ? tramo(0.08, 0.3, y) : tramo(0.12, 0.6, y));
     const borde = suelto * Math.max(tramo(largo - 0.16, largo, y), corta ? 0.6 * tramo(0.3, 0.38, x) * tramo(0.12, 0.25, y) : 0);
-    peso.set([bajo * 255, manga * 255, borde * 255, (aire / 0.02) * 255], i * 4);
+    peso[i * 4] = bajo * 255; peso[i * 4 + 1] = manga * 255; peso[i * 4 + 2] = borde * 255; peso[i * 4 + 3] = (aire / 0.02) * 255;
   }
   return g.setAttribute('peso', new THREE.BufferAttribute(peso, 4, true));
 }
@@ -55,13 +58,14 @@ export function pesar(g: THREE.BufferGeometry, k: Suelta | EnBarra) {
 export const lejanas = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
 
 /** Cercanía (0–1) de cada vértice a un pespunte: ahí la tela roza y se gasta. Se busca en una rejilla de celdas del tamaño del alcance. */
-function roce(p: THREE.BufferAttribute, hilo: (i: number) => boolean, alcance = 0.018) {
+async function roce(p: THREE.BufferAttribute, hilo: (i: number) => boolean, alcance = 0.018) {
   const celdas = new Map<number, number[]>(), k = (v: number) => Math.floor(v / alcance) + 128, cerca = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) if (hilo(i)) {
     const c = (k(p.getX(i)) << 16) | (k(p.getY(i)) << 8) | k(p.getZ(i)), l = celdas.get(c);
     if (l) l.push(i); else celdas.set(c, [i]);
   }
   for (let i = 0; i < p.count; i++) {
+    if (!(i % TANDA)) await respirar();
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let d = alcance * alcance;
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++)
       for (const j of celdas.get(((k(x) + a) << 16) | ((k(y) + b) << 8) | (k(z) + c)) ?? []) d = Math.min(d, (p.getX(j) - x) ** 2 + (p.getY(j) - y) ** 2 + (p.getZ(j) - z) ** 2);
@@ -74,17 +78,18 @@ function roce(p: THREE.BufferAttribute, hilo: (i: number) => boolean, alcance = 
  * Reparte el color exportado (oclusión, hilo, —, canalé) entre lo que lee cada tejido: la oclusión oscurece el color de vértice y
  * `costura` lleva hilo, cercanía a la costura, hueco y, a cero, los cordones. `escala` agranda el punto.
  */
-function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
+async function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
   const p = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv, uv1 = g.attributes.uv1, c = g.attributes.color, n = uv.count;
   const color = new Float32Array(n * 3), u0 = new Float32Array(n * 2), u1 = new Float32Array(n * 2), costura = new Uint8Array(n * 4);
-  const cerca = denim ? roce(p, (i) => c.getY(i) > 0.5) : null;
+  const cerca = denim ? await roce(p, (i) => c.getY(i) > 0.5) : null;
   for (let i = 0; i < n; i++) {
+    if (!(i % TANDA)) await respirar();
     const rib = c.getW(i) > 0.5, e = rib && escala < 1 ? 0.42 : escala;
     color.fill(0.2 + 0.8 * c.getX(i), i * 3, i * 3 + 3);
     u0[i * 2] = uv.getX(i); u0[i * 2 + 1] = 1 - uv.getY(i);
     u1[i * 2] = uv1.getX(i) * e; u1[i * 2 + 1] = (1 - uv1.getY(i)) * e + (rib ? CANALE : 0);
     const cordon = Math.abs(u0[i * 2] - 3.45) < 0.002 && Math.abs(u0[i * 2 + 1] - 0.1) < 0.002;
-    costura.set([c.getY(i) * 255, cerca ? cerca[i] * 255 : 0, (1 - c.getX(i)) * 255, cordon ? 0 : 255], i * 4);
+    costura[i * 4] = c.getY(i) * 255; costura[i * 4 + 1] = cerca ? cerca[i] * 255 : 0; costura[i * 4 + 2] = (1 - c.getX(i)) * 255; costura[i * 4 + 3] = cordon ? 0 : 255;
   }
   return new THREE.BufferGeometry().setIndex(g.index).setAttribute('position', p).setAttribute('normal', g.attributes.normal)
     .setAttribute('uv', new THREE.BufferAttribute(u0, 2)).setAttribute('uv1', new THREE.BufferAttribute(u1, 2)).setAttribute('color', new THREE.BufferAttribute(color, 3))
@@ -92,26 +97,34 @@ function vestir(g: THREE.BufferGeometry, denim: boolean, escala = 1) {
 }
 
 /** Trae las prendas. Si el fichero no llega, la tienda abre con las perchas vacías. */
-export async function cargarRopa() {
+export async function bajarRopa() {
   const draco = new DRACOLoader();
   try {
-    const { scene } = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}modelos/prendas.glb`);
-    const de = (n: string) => (scene.getObjectByName(n) as THREE.Mesh).geometry;
-    const metal = (k: Suelta | EnBarra, de_: string = k) => { if (scene.getObjectByName(`${de_}_m`)) lejanas.set(HERRAJE[k] = pesar(de(`${de_}_m`), k), nada()); };
-    for (const k of SUELTAS) { lejanas.set(SUELTA[k] = pesar(vestir(de(`${k}_0`), false), k), pesar(vestir(de(`${k}_2`), false), k)); metal(k); }
-    const barra = (k: EnBarra, origen: string, escala = 1) => {
-      const denim = k.startsWith('vaquero'), g = COLGADA[k] = pesar(vestir(de(`${origen}_1`), denim, escala), k), { min, max } = (g.computeBoundingBox(), g.boundingBox!);
-      GROSOR[k] = Math.max(-min.z, max.z);
-      lejanas.set(g, pesar(vestir(de(`${origen}_2`), denim, escala), k));
-      metal(k, origen);
-    };
-    for (const k of EN_BARRA) barra(k, k);
-    barra('jersey', 'sudadera', 0.16); // el mismo corte en punto grueso
+    return (await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}modelos/prendas.glb`)).scene;
   } catch (e) {
     console.warn('Sin prendas: no se ha podido cargar prendas.glb.', e);
+    return null;
   } finally {
     draco.dispose();
   }
+}
+
+/** Los mismos atributos y ningún triángulo: una geometría vacía de otra forma pediría su propio shader para no dibujar nada. */
+const hueca = (g: THREE.BufferGeometry) => { const s = new THREE.BufferGeometry().setIndex([]); for (const [k, a] of Object.entries(g.attributes)) s.setAttribute(k, a); return s; };
+
+/** Viste cada corte y rellena las tablas de geometrías, prenda a prenda. */
+export async function prepararRopa(scene: THREE.Group) {
+  const de = (n: string) => (scene.getObjectByName(n) as THREE.Mesh).geometry;
+  const metal = (k: Suelta | EnBarra, de_: string = k) => { if (scene.getObjectByName(`${de_}_m`)) lejanas.set(HERRAJE[k] = pesar(de(`${de_}_m`), k), hueca(HERRAJE[k])); };
+  for (const k of SUELTAS) { lejanas.set(SUELTA[k] = pesar(await vestir(de(`${k}_0`), false), k), pesar(await vestir(de(`${k}_2`), false), k)); metal(k); }
+  const barra = async (k: EnBarra, origen: string, escala = 1) => {
+    const denim = k.startsWith('vaquero'), g = COLGADA[k] = pesar(await vestir(de(`${origen}_1`), denim, escala), k), { min, max } = (g.computeBoundingBox(), g.boundingBox!);
+    GROSOR[k] = Math.max(-min.z, max.z);
+    lejanas.set(g, pesar(await vestir(de(`${origen}_2`), denim, escala), k));
+    metal(k, origen);
+  };
+  for (const k of EN_BARRA) await barra(k, k);
+  await barra('jersey', 'sudadera', 0.16); // el mismo corte en punto grueso
 }
 
 /** Percha negra de hombros anchos y, aparte, su gancho de metal, que abraza una barra a 12,3 cm del cuello. */

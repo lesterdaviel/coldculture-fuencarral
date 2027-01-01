@@ -9,6 +9,9 @@ const ENTRADA = MEDIDAS.arcos[1], CORNISA = MEDIDAS.cornisa, ANTENA = MEDIDAS.an
 /** Puntos del recorrido que usan la navegación y la interfaz. */
 export const HITO = { maqueta: 0, fachada: 0.5, entrada: 0.55, umbral: 0.6, tienda: 0.75 };
 
+/** La prenda del fondo, donde termina el recorrido: `store.ts` la cuelga aquí. */
+export const FINAL = { pos: [-0.05, 1.657, -16.24] as Lugar, vista: [-0.7, 1.5, -14.3] as Lugar };
+
 type Lugar = [x: number, y: number, z: number];
 export interface Ancla { nombre: string; p: number; pos: THREE.Vector3; mira: THREE.Vector3; fov: number }
 export interface Encuadre { centro: THREE.Vector3; alto: number; ancho: number; vista: THREE.Vector3 }
@@ -127,7 +130,7 @@ export class Trayectoria {
 /** Hueco de la pantalla que puede ocupar la maqueta, de -1 a 1 en los dos ejes. */
 export interface Hueco { x0: number; x1: number; y0: number; y1: number }
 /** Silueta de la maqueta, medida sobre su geometría: peana, barandilla, cuerpo bajo, aleros, cumbrera, chimeneas y antena. */
-const SILUETA = [
+export const SILUETA = [
   ...[-5.6, 5.6].flatMap((x) => [[x, -4.8, 7.45], [x, -4.8, -17.87], [x, 0, 7.4], [x, 0, -17.75], [x * 0.84, CORNISA + 0.8, 0.6], [x * 0.84, CORNISA + 0.8, -9.6], [x * 0.8, 4.9, -17.03], [x * 0.82, CORNISA + 1.8, -4.5]]),
   [-5.4, 2, 2.5], [-3.3, CORNISA + 2.9, -6.7], [-3.3, CORNISA + 2.9, -2.6], [2.9, CORNISA + 2.9, -6.7], [2.9, CORNISA + 2.9, -2.6], [1, CORNISA + 4, -4.6],
 ].map((p) => new THREE.Vector3(...p));

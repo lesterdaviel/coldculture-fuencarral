@@ -10,7 +10,7 @@ export const precio = (n: number) =>
   n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 export function crearInteraccion(
-  lienzo: HTMLCanvasElement, rec: Recorrido, expuestas: Expuesta[], cajas: Caja[],
+  lienzo: HTMLCanvasElement, rec: Recorrido, cajas: Caja[],
   elegir: (o: Objetivo) => void, resaltar: (acceso: boolean) => void,
 ) {
   const rayo = new THREE.Raycaster(), raton = new THREE.Vector2(), v = new THREE.Vector3(), p = new THREE.Vector3(), corte = new THREE.Vector3();
@@ -25,7 +25,7 @@ export function crearInteraccion(
     return m;
   };
   const casa = [volumen(4.3, MEDIDAS.cornisa + 1.9, -9), volumen(0, 4.6, -17)];
-  const muros = cajas.filter((c) => c.opaca).map((c) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0 ?? 0, c.z0), new THREE.Vector3(c.x1, c.alto, c.z1)));
+  let muros: THREE.Box3[] = [], expuestas: Expuesta[] = [], puntos: { b: HTMLButtonElement; prenda: Expuesta }[] = [];
 
   /** ¿Se ve este punto desde la cámara, sin un muro delante? */
   const visible = (p: THREE.Vector3, margen = 0.25) => {
@@ -93,7 +93,7 @@ export function crearInteraccion(
   lienzo.addEventListener('pointerleave', () => { mostrar(null, 0, 0); apuntado(false); });
 
   /* ---- Hotspots: botones reales sobre cada prenda. No se dibujan: solo muestran el foco del teclado ---- */
-  const puntos = expuestas.map((prenda) => {
+  const punto = (prenda: Expuesta) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'hotspot';
@@ -106,9 +106,15 @@ export function crearInteraccion(
     b.addEventListener('click', () => { mostrar(null, 0, 0); elegir({ tipo: 'prenda', prenda }); });
     capa.append(b);
     return { b, prenda };
-  });
+  };
 
   return {
+    /** La tienda ya está: sus prendas se pueden señalar y elegir. */
+    colocar(lista: Expuesta[]) {
+      expuestas = lista;
+      puntos = lista.map(punto);
+      muros = cajas.filter((c) => c.opaca).map((c) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0 ?? 0, c.z0), new THREE.Vector3(c.x1, c.alto, c.z1)));
+    },
     /** Igual para la ropa de los percheros, que cuelga metida en el volumen de su pared. */
     alcanza: (p: THREE.Vector3) => visible(p, 0.6),
     get suelto() { return roza && !rec.volando ? suelto : null; },

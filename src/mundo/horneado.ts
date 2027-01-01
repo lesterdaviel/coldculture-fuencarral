@@ -29,11 +29,12 @@ function adaptar(origen: THREE.MeshStandardMaterial) {
   return m;
 }
 
-export async function cargarHorneado(renderer: THREE.WebGLRenderer) {
+/** `ligero`: el mismo modelo con el relieve y la rugosidad a la mitad de resolución (`blender/aligerar.mjs`), 7 MB en vez de 18. */
+export async function cargarHorneado(renderer: THREE.WebGLRenderer, ligero = false) {
   const draco = new DRACOLoader(), ktx2 = new KTX2Loader().detectSupport(renderer);
   try {
     const { scene } = await new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(`${import.meta.env.BASE_URL}modelos/exterior.glb`);
+      .loadAsync(`${import.meta.env.BASE_URL}modelos/exterior${ligero ? '-movil' : ''}.glb`);
     const materiales = new Map<THREE.Material, THREE.MeshPhysicalMaterial>();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;

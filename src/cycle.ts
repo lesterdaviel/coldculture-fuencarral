@@ -66,13 +66,13 @@ export function crearCiclo(
       recibe = RECIBE[zona];
       proyectar();
     },
-    aplicar(h: number, d: DiaSolar) {
+    aplicar(h: number, d: DiaSolar, ya = false) {
       estadoHora(h, d, e);
       estudio = d.estudio;
       dir.fromArray(e.dir);
       sol.color.setRGB(...e.sol);
       if (e.intensidad > 0 && dir.dot(ultima) < umbral) proyectar();
-      entorno.aplicar(e);
+      entorno.aplicar(e, ya);
       rellenar();
       for (const l of rojos) l.intensity = e.luces * 2.6;
       farola.intensity = e.farola * 16;

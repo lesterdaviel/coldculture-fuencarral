@@ -15,13 +15,39 @@ export function compilar(renderer: THREE.WebGLRenderer, objeto: THREE.Object3D, 
   renderer.setRenderTarget(antes);
 }
 
+/**
+ * Los shaders de una lista de objetos, sin repetir variantes y con un máximo de `cupo` a la vez: el controlador los reparte entre hilos, pero
+ * pedirlos todos de golpe deja al navegador sin responder.
+ */
+export async function compilarSinParar(renderer: THREE.WebGLRenderer, raices: THREE.Object3D[], escena: THREE.Scene, cupo: () => number) {
+  const lista = new Map<string, THREE.Object3D>();
+  for (const r of raices) r.traverse((x) => {
+    const o = x as THREE.InstancedMesh;
+    if (o.material) lista.set(`${(o.material as THREE.Material).uuid}${!!o.isInstancedMesh}${!!o.instanceColor}${o.receiveShadow}${Object.keys(o.geometry.attributes)}`, o);
+  });
+  for (const o of lista.values()) {
+    compilar(renderer, o, escena);
+    await compilados(renderer, cupo());
+    await respirar();
+  }
+  await compilados(renderer);
+}
+
+let desde = 0;
+/** Devuelve el hilo al navegador si el trabajo en segundo plano lleva ya `ms` seguidos; sigue cuando la página está ociosa. */
+export async function respirar(ms = 6) {
+  if (performance.now() - desde < ms) return;
+  await new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 120 }); else setTimeout(r, 16); });
+  desde = performance.now();
+}
+
 /** Lo mismo para materiales de pantalla completa. */
 export function compilarPlanos(renderer: THREE.WebGLRenderer, materiales: THREE.Material[]) {
   compilar(renderer, new THREE.Group().add(...materiales.map((m) => new THREE.Mesh(plano, m))));
 }
 
-/** Espera a que esté listo todo lo encargado. */
-export async function compilados(renderer: THREE.WebGLRenderer) {
+/** Espera a que esté listo lo encargado, salvo `resto` programas como mucho. */
+export async function compilados(renderer: THREE.WebGLRenderer, resto = 0) {
   const programas = () => (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
-  while (programas().some((p) => !p.isReady())) await new Promise((r) => setTimeout(r, 16));
+  while (programas().filter((p) => !p.isReady()).length > resto) await new Promise((r) => setTimeout(r, 16));
 }

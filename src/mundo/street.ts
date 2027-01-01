@@ -234,9 +234,9 @@ export function crearExterior(colisiones: Caja[], conModelo: boolean) {
       fundible(false);
     },
     /** Carga la maqueta de Blender si existe. Devuelve si ha habido cambio. */
-    async mejorar(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
+    async mejorar(renderer: THREE.WebGLRenderer, escena: THREE.Scene, ligero: boolean) {
       const { cargarHorneado } = await import('./horneado');
-      const modelo = await cargarHorneado(renderer);
+      const modelo = await cargarHorneado(renderer, ligero);
       if (!modelo) return false;
       compilar(renderer, modelo.raiz, escena);
       await compilados(renderer);

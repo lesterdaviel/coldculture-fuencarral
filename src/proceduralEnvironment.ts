@@ -72,10 +72,9 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene,
   }
 
   return {
-    pmrem,
     /** Lo que hay bajo el horizonte: el papel marfil del estudio (1) o la calle (0). */
     estudio(k: number) { rebote.lerpColors(CALLE, MARFIL, k); },
-    aplicar(e: EstadoHora) {
+    aplicar(e: EstadoHora, ya = false) {
       uniforms.uSolDir.value.set(...e.dir);
       uniforms.uSol.value.setRGB(...e.sol).multiplyScalar(Math.min(1.6, e.intensidad * 0.5));
       uniforms.uAlto.value.setRGB(...e.alto);
@@ -83,7 +82,7 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene,
       uniforms.uSuelo.value.setRGB(...e.horizonte).multiply(rebote);
       uniforms.uNoche.value = 1 - e.dia;
       const falta = ultima + ESPERA - performance.now();
-      if (falta <= 0) regenerar();
+      if (ya || falta <= 0) regenerar();
       else if (!reloj) reloj = window.setTimeout(regenerar, falta);
     },
   };

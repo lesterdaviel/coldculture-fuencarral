@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { apartar, pista, pixelesRueda, suave, type Caja } from './logica';
 import type { Expuesta } from './mundo/store';
-import { HITO, Trayectoria, campo, encajar, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre, type Hueco } from './trayectoria';
+import { FINAL, HITO, Trayectoria, campo, encajar, encuadrar, libertadMirada, libertadOrbita, libertadPrenda, orbitar, type Encuadre, type Hueco } from './trayectoria';
 
 /** Ajustes de tacto del recorrido. */
 export const AJUSTES = {
@@ -33,6 +33,8 @@ export class Recorrido {
   readonly tray: Trayectoria;
   progreso = 0;
   meta = 0;
+  /** Hasta dónde se puede llegar: mientras la tienda se construye, la cámara espera en los balcones y sigue sola en cuanto está. */
+  limite = 0.34;
   prenda: Expuesta | null = null;
   /** La que se está inspeccionando: deja de serlo al cerrar la ficha, sin esperar a que vuelva la cámara. */
   elegida: Expuesta | null = null;
@@ -69,18 +71,18 @@ export class Recorrido {
   private static CASA = new THREE.Vector3(0, 5, -5);
 
   constructor(
-    private lienzo: HTMLElement, private cajas: Caja[], destacada: Expuesta,
+    private lienzo: HTMLElement, private cajas: Caja[],
     private ev: { pulsar(e: PointerEvent): void; cerrar(): void },
   ) {
     // Medidas fijas: el encuadre final no depende de cómo haya caído la tela
-    this.tray = new Trayectoria({ alto: 0.892, ancho: 0.82, vista: destacada.vista, centro: destacada.centro.clone() });
+    this.tray = new Trayectoria({ alto: 0.892, ancho: 0.82, vista: new THREE.Vector3(...FINAL.vista), centro: new THREE.Vector3(...FINAL.pos).setY(FINAL.pos[1] - 0.36) });
     this.escuchar();
   }
 
   /** Giro que pide el usuario al arrastrar, de -1 a 1. */
   get mando() { return this.vista.x; }
   get dentro() { return this.progreso >= HITO.umbral; }
-  get quieto() { return Math.abs(this.meta - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
+  get quieto() { return Math.abs(Math.min(this.meta, this.limite) - this.progreso) < 0.0015 && (this.foco.k === 0 || this.foco.k === 1); }
   /** Un vuelo automático está en marcha: no se puede señalar nada. */
   get volando() { return !!this.viaje || (this.foco.k > 0 && this.foco.k < 1); }
 
@@ -95,7 +97,7 @@ export class Recorrido {
     if (calma.matches) return; // quien pide menos movimiento arranca el día a mano
     if (this.progreso > 0) return fin();
     this.intro.v = 1;
-    gsap.to(this.intro, { v: 0, duration: 1.5, ease: 'power3.out', onComplete: fin });
+    gsap.to(this.intro, { v: 0, duration: 1.5, delay: 0.5, ease: 'power3.out', onComplete: fin }); // primero, el relevo de la imagen de portada
   }
 
   /** Viaja por la trayectoria completa hasta `p`. */
@@ -105,7 +107,7 @@ export class Recorrido {
     this.viaje = null;
     if (p < 0.1) this.orientar();
     // Con movimiento reducido no hay vuelo automático
-    if (calma.matches) { this.meta = this.progreso = p; return; }
+    if (calma.matches) { this.meta = p; this.progreso = Math.min(p, this.limite); return; }
     this.viaje = gsap.to(this, {
       meta: p, duration: clamp(Math.abs(p - this.meta) * 11, 1, 9), ease: 'sine.inOut', onComplete: () => { this.viaje = null; },
     });
@@ -166,7 +168,7 @@ export class Recorrido {
   actualizar(dt: number) {
     const cam = this.camara, o = this.orbita, v = this.vista, r = this.raton;
     const antes = this.progreso;
-    const destino = this.meta,
+    const destino = Math.min(this.meta, this.limite),
       // Si la cámara está detrás del edificio, avanza más despacio mientras lo rodea
       tope = (AJUSTES.velocidadMax(antes) * dt) / (1 + (libertadOrbita(antes) > 0 ? Math.abs(o.giro) * 0.5 : 0));
     if (calma.matches) this.progreso = clamp(destino, antes - tope * 3, antes + tope * 3);
@@ -199,10 +201,11 @@ export class Recorrido {
       // En la portada manda el hueco, se gire como se gire; al avanzar se funde con la trayectoria
       const e = 1 - suave(0, 0.2, p);
       if (e > 0) {
-        encajar(this.posM.copy(this.pos), this.miraM.copy(this.mira), fov, cam.aspect, this.hueco);
+        // La presentación empieza algo más lejos: la misma silueta en un hueco menor, como la imagen de portada (`.cartel`)
+        const { x0, x1, y0, y1 } = this.hueco, m = i * 0.16 / (1 + i * 0.16) / 2, mx = (x1 - x0) * m, my = (y1 - y0) * m;
+        encajar(this.posM.copy(this.pos), this.miraM.copy(this.mira), fov, cam.aspect, { x0: x0 + mx, x1: x1 - mx, y0: y0 + my, y1: y1 - my });
         this.pos.lerp(this.posM, e); this.mira.lerp(this.miraM, e);
       }
-      if (i > 0) this.pos.sub(this.mira).multiplyScalar(1 + i * 0.16).add(this.mira);
     }
     const lp = libertadPrenda(p), lm = libertadMirada(p);
     if (lp > 0) orbitar(this.pos, this.mira, (v.x * 22 - r.xs * 2) * RAD * lp, v.y * 0.3 * lp, this.esf);

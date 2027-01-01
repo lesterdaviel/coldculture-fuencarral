@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#ecdcc9" />
     <meta name="description" content="La tienda de Cold Culture en la calle Fuencarral de Madrid, en 3D: de la maqueta al interior, durante 24 horas." />
     <title>Cold Culture Fuencarral</title>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path d='M0 8V3q4-4 8 0v5z' fill='%23e63329'/></svg>" />
   </head>
   <body data-zona="maqueta">
@@ -13,14 +15,18 @@
 
     <div class="ventanal" aria-hidden="true"></div>
 
-    <!-- Portada en una columna. «hueco» no dibuja nada: es el sitio que la cámara llena con la maqueta -->
+    <!-- Portada en una columna. «hueco» es el sitio que la cámara llena con la maqueta -->
     <div class="portada">
       <div class="titulo" aria-hidden="true">
         <!-- Provisional: falta el SVG oficial de la marca. Al tenerlo, sus trazados sustituyen a este texto -->
         <svg class="logo" viewBox="2 -73 520.5 74.5"><text>coldculture</text></svg>
         <p>Fuencarral 41</p>
       </div>
-      <div class="hueco"></div>
+      <!-- La propia maqueta, capturada en la postura en la que arranca el 3D. Se ve mientras este se prepara -->
+      <div class="hueco"><picture class="cartel">
+        <source media="(min-aspect-ratio: 1/1)" srcset="/src/portada/horizontal.webp" />
+        <img src="/src/portada/vertical.webp" alt="" fetchpriority="high" draggable="false" />
+      </picture></div>
       <button type="button" class="entrar" data-ir="tienda"><span>Entrar en la tienda <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 14 14 2M4 2h10v10" /></svg></span></button>
     </div>
 
@@ -44,7 +50,7 @@
 
     <footer class="hud">
       <div class="mandos">
-        <output id="reloj" class="reloj" for="hora" aria-live="off"></output>
+        <output id="reloj" class="reloj" for="hora" aria-live="off">18:30</output>
         <button type="button" id="marcha" class="marcha" aria-label="Reproducir el día">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" fill="currentColor" d="M4 2v12l10-6z" /><path class="pausa" stroke="currentColor" stroke-width="1.5" d="M5 2v12M11 2v12" /></svg>
         </button>
@@ -57,8 +63,8 @@
         <div class="curva">
           <svg viewBox="0 0 1000 30" aria-hidden="true"><path d="M0 30Q500-30 1000 30" /></svg>
           <input id="hora" type="range" min="360" max="1800" step="5" value="1110" aria-label="Hora del día" />
-          <svg class="astro" viewBox="-8 -8 16 16" aria-hidden="true">
-            <mask id="fase"><path fill="#fff" d="M-8-8H8V8H-8z" /><circle id="sombra" r="6.2" /></mask>
+          <svg class="astro" style="left: 52.08%; top: .17%" viewBox="-8 -8 16 16" aria-hidden="true">
+            <mask id="fase"><path fill="#fff" d="M-8-8H8V8H-8z" /><circle id="sombra" r="6.2" cx="11.2" cy="-8.4" /></mask>
             <circle r="7" mask="url(#fase)" />
           </svg>
         </div>
