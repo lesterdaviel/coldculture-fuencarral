@@ -308,7 +308,9 @@ export class Resolucion {
     const media = this.ms.sort((a, b) => a - b)[this.ms.length >> 1], { previo, dpr } = this;
     this.reiniciar();
     // También es lento quien no mejora al bajar resolución (le falta procesador), salvo un navegador fijado a 30 fps
-    this.lentas = media > 21 && dpr <= 1 || media > 36 && this.fija ? this.lentas + 1 : 0;
+    // Una tanda a medias ni suma ni perdona: el recorrido alterna sitios que cuestan más y menos. Por debajo de 28 fps cuenta doble
+    if (media > 21 && dpr <= 1 || media > 36 && this.fija) this.lentas += media > 36 ? 2 : 1;
+    else if (media <= 21) this.lentas = 0;
     this.firmes = quieto && media <= 18 && dpr === this.max ? this.firmes + 1 : 0;
     const aplazar = () => { const t = ahora + this.espera; this.espera = Math.min(this.espera * 2, 120000); return t; };
     if (media > (quieto ? this.aguanta : 21)) {

@@ -187,9 +187,10 @@ async function iniciar() {
   let nativo = Math.min(devicePixelRatio, 2);
   // El perfil lo decide lo que se mide, no el tipo de equipo: se empieza por uno prudente, se sube si, con la cámara parada a toda
   // resolución, sobra tiempo, y se baja si la lentitud dura. `lejos`: a qué parte de la distancia habitual se aligera la ropa
+  // `reflejo`: cada cuántos fotogramas se rehace el de los suelos. Los emborrona el agua o la resina: uno de retraso no se ve, y cuesta casi la mitad del procesador
   const PERFILES = {
-    ultra: { muestras: 16, sombra: 4096, lejos: 1, polvo: 1, halo: 1 }, alto: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1 },
-    premium: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1 }, movil: { muestras: 8, sombra: 1024, lejos: 0.8, polvo: 1, halo: 0.75 }, basico: { muestras: 4, sombra: 1024, lejos: 0.55, polvo: 0.5, halo: 0.5 },
+    ultra: { muestras: 16, sombra: 4096, lejos: 1, polvo: 1, halo: 1, reflejo: 1 }, alto: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1, reflejo: 1 },
+    premium: { muestras: 12, sombra: 2048, lejos: 1, polvo: 1, halo: 1, reflejo: 1 }, movil: { muestras: 8, sombra: 1024, lejos: 0.8, polvo: 1, halo: 0.75, reflejo: 2 }, basico: { muestras: 4, sombra: 1024, lejos: 0.55, polvo: 0.5, halo: 0.5, reflejo: 3 },
   } as const;
   type Perfil = keyof typeof PERFILES;
   let perfil: Perfil = equipo.perfil;
@@ -271,12 +272,12 @@ async function iniciar() {
     polvo.airear(suave(0.12, 0.34, p));
     ventanal(p);
     bruma.visible = rec.suelta; // por avance y no por sitio: al dar la vuelta a la maqueta la cámara también pasa por detrás
-    interior?.lejos(z, p < 0.3 ? -1 : (movil ? 8 : Math.max(8, (innerHeight * nativo) / 112)) * PERFILES[perfil].lejos); // a esa distancia una prenda mide menos de 80 píxeles
+    interior?.lejos(z, p < 0.3 ? -1 : (movil ? 8 : Math.max(8, (rec.h * nativo) / 112)) * PERFILES[perfil].lejos); // a esa distancia una prenda mide menos de 80 píxeles
     exterior.sombrear(1 - suave(0.18, 0.34, p));
     // Las piedras del terreno quedan bajo el suelo de la tienda
     if (piedras.visible === p > 0.6) { piedras.visible = !piedras.visible; if (piedras.visible) ciclo.proyectar(); }
     // El detalle lo decide el tamaño en pantalla, en píxeles por metro de fachada: un monitor de 4K pide las letras corpóreas y la piedra fina antes que un portátil
-    const cam = rec.camara, ppm = (innerHeight * nativo) / 2 / Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
+    const cam = rec.camara, ppm = (rec.h * nativo) / 2 / Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) / Math.hypot(cam.position.x, cam.position.y - 6, cam.position.z);
     if (exterior.rotular(1 - Math.max(suave(0.06, 0.16, p), suave(18.6, 32, ppm)))) ciclo.proyectar();
     // La portada se queda siempre con el modelo horneado, que trae la luz de la noche
     exterior.detalle(Math.max(suave(0.28, 0.4, p), Math.min(suave(66, 123, ppm), suave(0.16, 0.26, p)), carga.k));
@@ -430,8 +431,9 @@ async function iniciar() {
     // Un espejo nunca dibuja al otro: sin esto cada pasada lanzaría la siguiente
     for (const e of espejos) {
       const pasada = e.onBeforeRender, vista = new THREE.Matrix4(), lente = new THREE.Matrix4();
-      let quieta = 0;
+      let quieta = 0, fot = 0;
       e.onBeforeRender = function (...a) {
+        if (e !== espejoPared && a[2] === rec.camara && fot++ % PERFILES[perfil].reflejo) return;
         // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
         if (e === espejoPared) {
           if (vista.equals(a[2].matrixWorld) && lente.equals(a[2].projectionMatrix) && ++quieta % (tienda.fisica.viva ? 3 : 8)) return;

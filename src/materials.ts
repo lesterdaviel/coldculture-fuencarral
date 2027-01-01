@@ -363,6 +363,9 @@ for (const [m, brillo] of [[int.laca, 13], [int.firma, 2]] as const) {
   m.customProgramCacheKey = () => `laca${brillo}`;
 }
 
+/** Las luces de la sala roja no llevan sombra y tiñen de rosa, a través de la pared, lo que es blanco o de acero. Se deja lo justo para que no parezca gris. */
+const NEUTRA = 'outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), outgoingLight, 0.12);';
+
 // Lo rojo tiñe las columnas: la zona de entrada por delante y el banco por el lado del pasillo
 const lacaBlanca = int.fundicion.onBeforeCompile;
 int.fundicion.onBeforeCompile = (s, r) => {
@@ -371,6 +374,7 @@ int.fundicion.onBeforeCompile = (s, r) => {
     vec3 nM = inverseTransformDirection(normal, viewMatrix), pM = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition);
     vec3 banco = vec3(0.0, 0.5, clamp(pM.z, -10.4, -8.4)) - pM;
     float rebote = 0.24 * max(nM.z, 0.0) * smoothstep(-7.6, -6.3, pM.z) * (1.0 - 0.6 * smoothstep(0.6, 3.0, pM.y)) + 0.7 * max(dot(nM, normalize(banco)), 0.0) / (1.0 + dot(banco, banco));
+    ${NEUTRA} outgoingLight *= vec3(1.02, 1.0, 0.965);
     outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.36, 0.33), clamp(rebote, 0.0, 1.0));
     #include <opaque_fragment>`);
 };
@@ -387,11 +391,12 @@ int.hormigon.onBeforeCompile = (s, r) => {
 };
 int.hormigon.customProgramCacheKey = () => 'encofrado';
 
-// Acero del expositor: las luces de la sala roja no llevan sombra y lo teñían de rosa a través de la pared
 int.perfil.onBeforeCompile = (s, r) => {
   interior(s, r);
-  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), outgoingLight, 0.12);\n#include <opaque_fragment>');
+  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${NEUTRA}\n#include <opaque_fragment>`);
 };
 int.perfil.customProgramCacheKey = () => 'perfil';
 int.aceroOscuro.onBeforeCompile = int.perfil.onBeforeCompile;
 int.aceroOscuro.customProgramCacheKey = int.perfil.customProgramCacheKey;
+int.columna.onBeforeCompile = int.perfil.onBeforeCompile; // las cerchas del techo
+int.columna.customProgramCacheKey = int.perfil.customProgramCacheKey;

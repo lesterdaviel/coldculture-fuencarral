@@ -213,7 +213,8 @@ export async function crearTienda(colisiones: Caja[], luces: ReturnType<typeof c
       return { corte, tono, giro: (g - 0.5) * 0.06, s: [0.96 + a * 0.05, 0.96 + h * 0.08, 1] as [number, number, number] };
     });
     const ocupa = () => piezas.reduce((s, p) => s + 2 * GROSOR[p.corte], 0);
-    while (ocupa() > 0.8 && piezas.some((p) => p.corte !== 'camisetaB')) piezas.reduce((a, b) => (GROSOR[b.corte] > GROSOR[a.corte] ? b : a)).corte = 'camisetaB';
+    // Solo se eligen las que aún no son camiseta: cada vuelta quita una y termina siempre, también si las prendas no han llegado y todas miden lo mismo
+    for (let gordas; ocupa() > 0.8 && (gordas = piezas.filter((p) => p.corte !== 'camisetaB')).length;) gordas.reduce((a, b) => (GROSOR[b.corte] > GROSOR[a.corte] ? b : a)).corte = 'camisetaB';
     const hueco = Math.min(0.03, (0.82 - ocupa()) / (piezas.length - 1));
     let z = zc + (ocupa() + hueco * (piezas.length - 1)) / 2;
     for (const p of piezas) {

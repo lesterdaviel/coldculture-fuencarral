@@ -1,5 +1,5 @@
 // Mide la web en un Chrome sin ventana: carga, fluidez del recorrido y, con `?debug`, lo que cuesta cada zona.
-// node herramientas/medir.mjs <url> [movil] [fria] [cpu=4] [red=rapida3g] [foto=carpeta]
+// node herramientas/medir.mjs <url> [movil] [fria] [cpu=4] [red=rapida3g|4g] [calidad=ligera|alta] [foto=carpeta]
 // «movil» emula pantalla, dedo y densidad de un teléfono sobre la gráfica de este ordenador: no dice cómo irá en un teléfono de verdad.
 import { spawn, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -32,6 +32,7 @@ if (opcion('cpu')) await c('Emulation.setCPUThrottlingRate', { rate: +opcion('cp
 if (opcion('red')) await c('Network.emulateNetworkConditions', { offline: false, ...({ rapida3g: { latency: 150, downloadThroughput: 200e3, uploadThroughput: 94e3 }, '4g': { latency: 60, downloadThroughput: 1.15e6, uploadThroughput: 4e5 } })[opcion('red')] });
 await c('Page.addScriptToEvaluateOnNewDocument', { source: `window.__m={lcp:0,cls:0,bloqueo:0,peor:0};const ver=(t,f)=>new PerformanceObserver(l=>l.getEntries().forEach(f)).observe({type:t,buffered:true});
 ver('largest-contentful-paint',e=>{__m.lcp=e.startTime});ver('layout-shift',e=>{if(!e.hadRecentInput)__m.cls+=e.value});ver('longtask',e=>{__m.bloqueo+=e.duration-50;__m.peor=Math.max(__m.peor,e.duration)});` });
+if (opcion('calidad')) await c('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage['cc-calidad']='${opcion('calidad')}'}catch{}` });
 await c('Page.navigate', { url });
 if (!fria) { await espera(9000); await c('Page.reload'); }
 const marca = (n) => js(`performance.getEntriesByName('cc:${n}')[0]?.startTime|0`).catch(() => 0);

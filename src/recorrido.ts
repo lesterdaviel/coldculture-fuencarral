@@ -77,8 +77,9 @@ export class Recorrido {
   private viaje: gsap.core.Tween | null = null;
   /** Sitio de la maqueta en la portada. */
   private hueco: Hueco = { x0: -1, x1: 1, y0: -1, y1: 1 };
-  private w = 1;
-  private h = 1;
+  /** Tamaño de la ventana. En cada fotograma se lee de aquí: preguntárselo al navegador le obliga a recalcular la página. */
+  w = 1;
+  h = 1;
 
   // Temporales reutilizados: nada se reserva por fotograma
   private pos = new THREE.Vector3();

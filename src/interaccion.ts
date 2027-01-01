@@ -142,7 +142,7 @@ export function crearInteraccion(
         if (ver) {
           p.copy(prenda.centro).project(rec.camara);
           ver = p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.92;
-          b.style.translate = `${((p.x + 1) / 2) * innerWidth}px ${((1 - p.y) / 2) * innerHeight}px`;
+          b.style.translate = `${((p.x + 1) / 2) * rec.w}px ${((1 - p.y) / 2) * rec.h}px`;
         }
         // El foco no se pierde con el botón: pasa al mando que lleva a todas las prendas
         if (foco && !ver) document.querySelector<HTMLElement>('#coleccion')!.focus({ preventScroll: true });

@@ -205,6 +205,6 @@ export function crearPrenda(p: Producto) {
   if (p.tipo !== 'gorra') o.add(malla(HERRAJE[p.tipo], p.tipo === 'puffer' ? METAL.cremallera : METAL.herraje));
   else o.add(malla(OJALES, new THREE.MeshStandardMaterial({ color: '#b3171b', roughness: 0.7, fog: false })));
   o.name = p.id;
-  marcar(o, p);
+  if (o.geometry.attributes.position.count) marcar(o, p); // si las prendas no han llegado no hay tela donde marcar nada
   return o;
 }
