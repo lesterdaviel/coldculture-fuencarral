@@ -117,6 +117,6 @@ Rama `feat/interior-movil`, publicada con autorización el 2-1-2027. Informe: [d
 | 05 Gorras, accesorios y doblados | Hecha |
 | 06 Luz y sombras de contacto | Hecha, comprobada a tres horas |
 | 07 Selección | Hecha: ratón, teclado y dedo |
-| 08 Validación | Hecha en emulación. **Sin teléfono físico, Safari ni Firefox** |
+| 08 Validación | Hecha en emulación. Fluida a la vista en un iPhone el 2-1-2027. **Sin cifras de teléfono; sin probar Android, Safari de escritorio ni Firefox** |
 
 **Siguiente paso:** cifras en un teléfono real con `?debug`. Después, aligerar la entrada, que es lo más lento con un procesador modesto.
