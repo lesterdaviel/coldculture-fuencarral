@@ -36,13 +36,15 @@ export async function compilarSinParar(renderer: THREE.WebGLRenderer, raices: TH
 
 /**
  * three compila un material una vez por cada forma de dibujarlo: suelto, instanciado o instanciado con color propio. Las piezas que comparten
- * material pasan a la misma forma (una instancia en su sitio, color blanco) para que la primera visita no espere de más.
+ * material pasan a la misma forma (una instancia en su sitio, color blanco): la primera visita compila menos y ningún fotograma
+ * reevalúa el material al saltar de una forma a otra.
  */
 export function unificar(objetos: THREE.Object3D[]) {
   const grupos = new Map<THREE.Material, THREE.InstancedMesh[]>();
   for (const o of objetos as THREE.InstancedMesh[]) if (o.isMesh && !Array.isArray(o.material)) grupos.set(o.material, [...(grupos.get(o.material) ?? []), o]);
   for (const g of grupos.values()) {
-    if (!g.some((o) => o.isInstancedMesh)) continue;
+    // La ropa de los percheros lleva en cada instancia su hueco hasta la vecina: una suelta no lo tiene
+    if (!g.some((o) => o.isInstancedMesh) || g.some((o) => o.geometry.hasAttribute('tope'))) continue;
     const color = g.some((o) => o.instanceColor);
     for (const o of g) {
       if (!o.isInstancedMesh) Object.assign(o, { isInstancedMesh: true, count: 1, instanceMatrix: new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Matrix4().elements), 16), instanceColor: null, morphTexture: null });
