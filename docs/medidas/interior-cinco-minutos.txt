@@ -1,0 +1,17 @@
+equipo ocupado al 51 % antes de empezar
+móvil emulado vertical: recorrido de 318 s, 5 vueltas, 4 fichas abiertas, 10.8 MB transferidos
+  total: 57.2 fps, p50 16.7, p95 17.0, máx 498 ms, 83 pausas >50 ms
+  girar maqueta: 59.8 fps, p50 16.7, p95 16.8, máx 50 ms, 1 pausas >50 ms
+  entrar: 56.1 fps, p50 16.7, p95 17.9, máx 167 ms, 25 pausas >50 ms
+  altavoces: 56.3 fps, p50 16.7, p95 33.3, máx 33 ms, 0 pausas >50 ms
+  avanzar al fondo: 56.3 fps, p50 16.7, p95 16.9, máx 317 ms, 14 pausas >50 ms
+  ficha del plumífero: 56.9 fps, p50 16.7, p95 17.2, máx 374 ms, 31 pausas >50 ms
+  volver: 58.0 fps, p50 16.7, p95 16.9, máx 498 ms, 12 pausas >50 ms
+  quinto 1: 59.0 fps, p50 16.7, p95 16.9, máx 167 ms, 5 pausas >50 ms
+  quinto 2: 55.8 fps, p50 16.7, p95 17.3, máx 498 ms, 18 pausas >50 ms
+  quinto 3: 55.2 fps, p50 16.7, p95 21.6, máx 374 ms, 36 pausas >50 ms
+  quinto 4: 59.9 fps, p50 16.7, p95 16.8, máx 33 ms, 0 pausas >50 ms
+  quinto 5: 56.2 fps, p50 16.7, p95 33.3, máx 84 ms, 24 pausas >50 ms
+  pausas: 167 ms en 0.05, 50 ms en 0.60, 117 ms en 0.96, 84 ms en 0.80, 67 ms en 0.79, 107 ms en 0.22, 498 ms en 0.21, 156 ms en 0.21, 77 ms en 0.21, 50 ms en 0.62, 117 ms en 0.64, 317 ms en 0.85
+  memoria JS tras limpiar: 89 MB
+  sin errores de consola

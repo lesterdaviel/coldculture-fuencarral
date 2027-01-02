@@ -1,0 +1,137 @@
+== base-v1 · recorrido movil s=35
+equipo ocupado al 76 % antes de empezar
+móvil emulado vertical: recorrido de 61 s, 1 vueltas, 0 fichas abiertas, 10.9 MB transferidos
+  total: 57.3 fps, p50 16.7, p95 17.0, máx 133 ms, 11 pausas >50 ms
+  girar maqueta: 59.9 fps, p50 16.7, p95 16.8, máx 17 ms, 0 pausas >50 ms
+  entrar: 55.0 fps, p50 16.7, p95 33.3, máx 133 ms, 5 pausas >50 ms
+  altavoces: 51.5 fps, p50 16.7, p95 33.4, máx 34 ms, 0 pausas >50 ms
+  avanzar al fondo: 55.9 fps, p50 16.7, p95 33.3, máx 83 ms, 3 pausas >50 ms
+  ficha del plumífero: 58.8 fps, p50 16.7, p95 17.0, máx 50 ms, 0 pausas >50 ms
+  volver: 55.9 fps, p50 16.7, p95 33.3, máx 67 ms, 3 pausas >50 ms
+  pausas: 133 ms en 0.11, 50 ms en 0.48, 50 ms en 0.60, 100 ms en 0.64, 50 ms en 0.65, 50 ms en 0.81, 50 ms en 0.87, 83 ms en 0.88, 50 ms en 0.66, 67 ms en 0.60, 50 ms en 0.59
+  memoria JS tras limpiar: 88 MB
+  sin errores de consola
+== nueva4 · recorrido movil s=35
+equipo ocupado al 24 % antes de empezar
+móvil emulado vertical: recorrido de 66 s, 1 vueltas, 1 fichas abiertas, 10.8 MB transferidos
+  total: 57.2 fps, p50 16.7, p95 17.1, máx 100 ms, 24 pausas >50 ms
+  girar maqueta: 59.9 fps, p50 16.7, p95 16.9, máx 17 ms, 0 pausas >50 ms
+  entrar: 57.4 fps, p50 16.7, p95 16.8, máx 100 ms, 4 pausas >50 ms
+  altavoces: 50.0 fps, p50 16.7, p95 33.4, máx 50 ms, 2 pausas >50 ms
+  avanzar al fondo: 56.5 fps, p50 16.7, p95 33.3, máx 67 ms, 2 pausas >50 ms
+  ficha del plumífero: 58.5 fps, p50 16.7, p95 17.0, máx 100 ms, 6 pausas >50 ms
+  volver: 55.3 fps, p50 16.7, p95 33.4, máx 67 ms, 10 pausas >50 ms
+  pausas: 100 ms en 0.05, 50 ms en 0.62, 50 ms en 0.63, 100 ms en 0.64, 50 ms en 0.70, 50 ms en 0.70, 67 ms en 0.88, 50 ms en 0.88, 50 ms en 1.00, 52 ms en 1.00, 84 ms en 1.00, 66 ms en 1.00
+  memoria JS tras limpiar: 88 MB
+  sin errores de consola
+== base-v1 · recorrido movil cpu=4 s=35
+equipo ocupado al 18 % antes de empezar
+móvil emulado vertical, procesador ÷4: recorrido de 52 s, 1 vueltas, 0 fichas abiertas, 10.9 MB transferidos
+  total: 22.9 fps, p50 33.4, p95 100.1, máx 551 ms, 414 pausas >50 ms
+  girar maqueta: 18.5 fps, p50 50.1, p95 83.5, máx 100 ms, 32 pausas >50 ms
+  entrar: 16.2 fps, p50 50.2, p95 116.6, máx 551 ms, 220 pausas >50 ms
+  altavoces: 33.6 fps, p50 33.3, p95 50.0, máx 50 ms, 2 pausas >50 ms
+  avanzar al fondo: 47.6 fps, p50 16.7, p95 33.5, máx 50 ms, 7 pausas >50 ms
+  ficha del plumífero: 25.9 fps, p50 16.8, p95 114.8, máx 250 ms, 61 pausas >50 ms
+  volver: 16.2 fps, p50 50.2, p95 116.8, máx 150 ms, 88 pausas >50 ms
+  pausas: 50 ms en 0.00, 67 ms en 0.00, 67 ms en 0.00, 83 ms en 0.00, 50 ms en 0.00, 100 ms en 0.00, 67 ms en 0.00, 50 ms en 0.00, 67 ms en 0.00, 67 ms en 0.00, 50 ms en 0.00, 50 ms en 0.00
+  memoria JS tras limpiar: 88 MB
+  sin errores de consola
+== nueva4 · recorrido movil cpu=4 s=35
+equipo ocupado al 81 % antes de empezar
+móvil emulado vertical, procesador ÷4: recorrido de 48 s, 1 vueltas, 1 fichas abiertas, 10.8 MB transferidos
+  total: 32.8 fps, p50 33.3, p95 66.7, máx 234 ms, 161 pausas >50 ms
+  girar maqueta: 32.6 fps, p50 33.4, p95 33.5, máx 34 ms, 0 pausas >50 ms
+  entrar: 23.5 fps, p50 33.4, p95 83.4, máx 234 ms, 90 pausas >50 ms
+  altavoces: 26.9 fps, p50 33.4, p95 83.4, máx 84 ms, 10 pausas >50 ms
+  avanzar al fondo: 31.2 fps, p50 33.3, p95 83.3, máx 134 ms, 35 pausas >50 ms
+  ficha del plumífero: 48.4 fps, p50 16.7, p95 33.4, máx 117 ms, 3 pausas >50 ms
+  volver: 38.3 fps, p50 33.3, p95 33.5, máx 100 ms, 18 pausas >50 ms
+  pausas: 167 ms en 0.06, 50 ms en 0.28, 50 ms en 0.32, 50 ms en 0.36, 50 ms en 0.36, 84 ms en 0.37, 67 ms en 0.38, 100 ms en 0.39, 67 ms en 0.40, 67 ms en 0.41, 50 ms en 0.42, 67 ms en 0.44
+  memoria JS tras limpiar: 88 MB
+  sin errores de consola
+== base-v1 · recorrido s=35
+equipo ocupado al 100 % antes de empezar
+escritorio: recorrido de 50 s, 1 vueltas, 1 fichas abiertas, 21.2 MB transferidos
+  total: 59.1 fps, p50 16.7, p95 16.8, máx 117 ms, 2 pausas >50 ms
+  girar maqueta: 59.9 fps, p50 16.7, p95 16.8, máx 17 ms, 0 pausas >50 ms
+  entrar: 59.1 fps, p50 16.7, p95 16.8, máx 117 ms, 2 pausas >50 ms
+  altavoces: 59.9 fps, p50 16.7, p95 16.8, máx 17 ms, 0 pausas >50 ms
+  avanzar al fondo: 59.4 fps, p50 16.7, p95 16.8, máx 46 ms, 0 pausas >50 ms
+  ficha del plumífero: 59.1 fps, p50 16.7, p95 17.0, máx 50 ms, 0 pausas >50 ms
+  volver: 58.8 fps, p50 16.7, p95 16.8, máx 34 ms, 0 pausas >50 ms
+  pausas: 117 ms en 0.11, 50 ms en 0.66
+  memoria JS tras limpiar: 116 MB
+  sin errores de consola
+== nueva4 · recorrido s=35
+equipo ocupado al 13 % antes de empezar
+escritorio: recorrido de 56 s, 1 vueltas, 1 fichas abiertas, 21.1 MB transferidos
+  total: 59.0 fps, p50 16.7, p95 16.8, máx 117 ms, 4 pausas >50 ms
+  girar maqueta: 59.9 fps, p50 16.7, p95 16.8, máx 17 ms, 0 pausas >50 ms
+  entrar: 58.5 fps, p50 16.7, p95 16.8, máx 117 ms, 3 pausas >50 ms
+  altavoces: 59.0 fps, p50 16.7, p95 16.8, máx 33 ms, 0 pausas >50 ms
+  avanzar al fondo: 58.7 fps, p50 16.7, p95 16.8, máx 50 ms, 1 pausas >50 ms
+  ficha del plumífero: 59.3 fps, p50 16.7, p95 17.0, máx 44 ms, 0 pausas >50 ms
+  volver: 58.8 fps, p50 16.7, p95 16.8, máx 50 ms, 0 pausas >50 ms
+  pausas: 117 ms en 0.06, 50 ms en 0.11, 84 ms en 0.66, 50 ms en 0.88
+  memoria JS tras limpiar: 116 MB
+  sin errores de consola
+== base-v1 · aperturas movil cpu=4
+equipo ocupado al 30 % antes de empezar
+móvil emulado vertical, procesador ÷4, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 900 [4672 900 848] ms · LCP 900 [4672 900 848] · maqueta 3D 4589 [7687 4589 4213] · primer gesto obedecido 5103 [8856 5103 4699] (gestos hasta lograrlo 4 [4 4 4])
+  descargado hasta ese gesto 0.84 [0.47 0.87 0.84] MB · primera vuelta completa 6650 [10930 6650 6537] ms · peor tarea 2026 [2837 2026 1851] ms · CLS 0.000 [0.000 0.000 0.000]
+móvil emulado vertical, procesador ÷4, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 1296 [1652 900 1296] ms · LCP 1296 [1652 900 1296] · maqueta 3D 2277 [2636 1741 2277] · primer gesto obedecido 2828 [3069 2050 2828] (gestos hasta lograrlo 3 [3 3 2])
+  descargado hasta ese gesto 0.00 [0.19 0.00 0.00] MB · primera vuelta completa 4602 [4602 3647 5380] ms · peor tarea 1137 [1527 780 1137] ms · CLS 0.000 [0.000 0.000 0.000]
+== nueva4 · aperturas movil cpu=4
+equipo ocupado al 100 % antes de empezar
+móvil emulado vertical, procesador ÷4, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 1136 [1184 1136 1024] ms · LCP 1136 [1184 1136 1024] · maqueta 3D 4899 [4362 4899 5350] · primer gesto obedecido 5255 [4368 5255 6310] (gestos hasta lograrlo 4 [3 4 4])
+  descargado hasta ese gesto 0.64 [0.46 0.64 0.66] MB · primera vuelta completa 6773 [6200 6773 8991] ms · peor tarea 1589 [999 1740 1589] ms · CLS 0.000 [0.000 0.000 0.000]
+móvil emulado vertical, procesador ÷4, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 960 [1028 960 720] ms · LCP 960 [1028 960 720] · maqueta 3D 1984 [1994 1984 1387] · primer gesto obedecido 1991 [2026 1991 1637] (gestos hasta lograrlo 3 [3 3 2])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.01] MB · primera vuelta completa 4193 [4535 3525 4193] ms · peor tarea 841 [898 841 497] ms · CLS 0.000 [0.000 0.000 0.000]
+== base-v1 · aperturas movil
+equipo ocupado al 73 % antes de empezar
+móvil emulado vertical, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 1972 [1196 2392 1972] ms · LCP 1972 [1196 2392 1972] · maqueta 3D 4060 [4296 4060 3643] · primer gesto obedecido 4576 [5365 4576 4172] (gestos hasta lograrlo 4 [4 4 3])
+  descargado hasta ese gesto 0.93 [1.03 0.92 0.93] MB · primera vuelta completa 6081 [6973 6081 5728] ms · peor tarea 929 [1015 929 850] ms · CLS 0.000 [0.000 0.000 0.000]
+móvil emulado vertical, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 948 [948 960 788] ms · LCP 948 [948 960 788] · maqueta 3D 1293 [1232 1293 1401] · primer gesto obedecido 1593 [1565 1593 1919] (gestos hasta lograrlo 2 [2 2 2])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.00] MB · primera vuelta completa 3165 [3103 3165 4173] ms · peor tarea 244 [244 231 356] ms · CLS 0.000 [0.000 0.000 0.000]
+== nueva4 · aperturas movil
+equipo ocupado al 100 % antes de empezar
+móvil emulado vertical, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 2272 [2792 2272 1976] ms · LCP 2272 [2792 2272 1976] · maqueta 3D 4504 [9459 4504 3865] · primer gesto obedecido 4887 [10213 4887 3860] (gestos hasta lograrlo 5 [10 5 4])
+  descargado hasta ese gesto 0.75 [0.94 0.75 0.46] MB · primera vuelta completa 6176 [11540 6176 5567] ms · peor tarea 778 [2079 778 612] ms · CLS 0.000 [0.005 0.000 0.000]
+móvil emulado vertical, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 472 [472 1288 316] ms · LCP 472 [472 1288 316] · maqueta 3D 967 [967 1929 634] · primer gesto obedecido 969 [969 1969 664] (gestos hasta lograrlo 2 [2 2 2])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.00] MB · primera vuelta completa 2243 [2243 3260 2102] ms · peor tarea 324 [324 423 228] ms · CLS 0.000 [0.000 0.000 0.000]
+== base-v1 · aperturas
+equipo ocupado al 23 % antes de empezar
+escritorio, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 1980 [2060 1784 1980] ms · LCP 1980 [2060 1784 1980] · maqueta 3D 3745 [3430 7457 3745] · primer gesto obedecido 4114 [3827 8206 4114] (gestos hasta lograrlo 4 [3 7 4])
+  descargado hasta ese gesto 0.77 [0.77 0.86 0.74] MB · primera vuelta completa 5247 [5210 9716 5247] ms · peor tarea 890 [890 2299 859] ms · CLS 0.000 [0.000 0.000 0.000]
+escritorio, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 448 [1560 448 332] ms · LCP 448 [1560 448 332] · maqueta 3D 859 [2574 859 636] · primer gesto obedecido 963 [2892 963 897] (gestos hasta lograrlo 2 [3 2 2])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.00] MB · primera vuelta completa 2453 [4438 2453 2298] ms · peor tarea 350 [396 350 247] ms · CLS 0.000 [0.000 0.000 0.000]
+== nueva4 · aperturas
+equipo ocupado al 17 % antes de empezar
+escritorio, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 764 [724 764 1284] ms · LCP 764 [724 764 1284] · maqueta 3D 5467 [2945 5467 6710] · primer gesto obedecido 5467 [2942 5467 6702] (gestos hasta lograrlo 6 [2 7 6])
+  descargado hasta ese gesto 0.44 [0.44 0.44 0.44] MB · primera vuelta completa 6601 [4015 6601 8616] ms · peor tarea 489 [464 489 893] ms · CLS 0.000 [0.000 0.000 0.000]
+escritorio, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 316 [288 316 528] ms · LCP 316 [288 316 528] · maqueta 3D 576 [542 576 1082] · primer gesto obedecido 565 [536 565 1076] (gestos hasta lograrlo 2 [2 2 2])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.00] MB · primera vuelta completa 2248 [1786 2248 2664] ms · peor tarea 220 [203 220 378] ms · CLS 0.000 [0.000 0.000 0.000]
+== base-v1 · aperturas movil apaisado cpu=4
+equipo ocupado al 65 % antes de empezar
+móvil emulado apaisado, procesador ÷4, caché vacía, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 904 [904 860 1236] ms · LCP 904 [904 860 1236] · maqueta 3D 4818 [4818 4265 8071] · primer gesto obedecido 5305 [5305 4794 8792] (gestos hasta lograrlo 4 [4 4 5])
+  descargado hasta ese gesto 0.70 [0.70 0.88 0.58] MB · primera vuelta completa 6755 [6755 6326 10630] ms · peor tarea 1997 [1997 1836 3237] ms · CLS 0.000 [0.000 0.000 0.000]
+móvil emulado apaisado, procesador ÷4, caché llena, 10 Mbps y 80 ms simulados · mediana [tres aperturas]
+  vista útil 884 [884 868 1544] ms · LCP 884 [884 868 1544] · maqueta 3D 1752 [1752 1709 2635] · primer gesto obedecido 2133 [2133 2086 3077] (gestos hasta lograrlo 3 [3 3 3])
+  descargado hasta ese gesto 0.00 [0.00 0.00 0.19] MB · primera vuelta completa 3874 [3732 3874 4828] ms · peor tarea 775 [775 767 1337] ms · CLS 0.000 [0.000 0.000 0.000]
+== nueva4 · aperturas movil apaisado cpu=4
+equipo ocupado al 42 % antes de empezar
+FIN

@@ -103,3 +103,12 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Documentación profesional | Cumplido |
 
 **Siguiente paso:** etiquetar v1.0.0 con autorización. Después, probar en el otro sistema móvil, Safari de escritorio y Firefox.
+
+## INTERIOR-01 a 08 · En pausa desde el 2-1-2027
+
+Rama local `feat/interior-movil`, sin subir. El código de las fases 01 a 07 está hecho y guardado; falta cerrar la 08.
+
+- **Medido** (`docs/medidas/`, «base-v1» es la v1.0.0 y «nueva4» la versión nueva): aperturas, recorridos en móvil emulado y ordenador, y cinco minutos seguidos. También giros de pantalla, vuelta desde segundo plano y entradas repetidas: 257 mallas, 160 texturas y 88 MB en cada vuelta, sin errores.
+- **Aperturas intercaladas, móvil ÷4, caché vacía, mediana de cinco:** LCP 1080 → 1096 ms; maqueta 5298 → 4985 ms.
+- **Sin medir:** la versión nueva en apaisado ÷4 (la prueba se cortó por tiempo) y cualquier cifra en un teléfono físico.
+- **Siguiente paso:** medir ese apaisado, repetir las fotos finales, montar `docs/capturas/interior-antes-despues.jpg` (ya enlazada en `docs/interior-baseline.md`), escribir `docs/interior-qa.md`, corregir aquí las líneas que dan la v1.0.0 por no etiquetada, añadir `interior.mjs` al README y pasar pruebas y build.
