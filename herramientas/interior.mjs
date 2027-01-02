@@ -73,7 +73,9 @@ if (que === 'recorrido') {
     await paso('avanzar al fondo', () => andar(1));
     await espera(900);
     await paso('ficha del plumífero', async () => {
-      if (!(await hasta(b, async () => !!(await plumifero(b)), 8))) return;
+      // La mirada elegida a mano se conserva al avanzar: se gira hasta encontrarlo, como haría cualquiera
+      for (let k = 0; k < 30 && !(await hasta(b, async () => !!(await plumifero(b)), 0.5)); k++) await b.arrastrar(-w * 0.18, 0, { ms: 250 });
+      if (!(await plumifero(b))) return;
       const caja = await plumifero(b);
       await b.pulsar(...caja); if (await hasta(b, ficha, 6)) fichas++;
       await b.arrastrar(w * 0.4, 0, { ms: 500, y: h * 0.25 });
