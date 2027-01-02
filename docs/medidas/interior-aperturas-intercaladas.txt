@@ -1,0 +1,5 @@
+Aperturas en frío por turnos, 10 Mbps y 80 ms simulados, móvil emulado. Milisegundos.
+Madrugada, ÷4:  antes LCP 868 936 1080 1096 1908 · maqueta 4993 5063 5298 6167 9203 | después LCP 852 956 1096 1136 1716 · maqueta 4237 4433 4985 5390 6545
+Madrugada, ÷1:  antes LCP 908 1104 1424 2496 3256 · maqueta 4152 4512 4571 5550 6981 | después LCP 2252 2392 2400 2572 4140 · maqueta 5076 6700 8052 9004 9207
+Mediodía, ÷1 (carga del equipo):  antes 1168/4941 (65 %) 1496/5996 (93 %) 2476/4731 (75 %) | después 1124/4381 (60 %) 1244/4479 (67 %) 1936/4904 (58 %)
+Mediodía, apaisado ÷4:  antes 1064/6247 (63 %) 980/6112 (56 %) 932/6702 (49 %) | después 2596/7382 (53 %) 1096/5306 (80 %) 1160/6815 (100 %)

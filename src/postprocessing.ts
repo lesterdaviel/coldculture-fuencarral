@@ -85,6 +85,7 @@ const halton = (i: number, b: number) => { let f = 1, r = 0; for (; i > 0; i = M
 
 /** Dibuja la escena en un destino HDR multimuestra con profundidad, le aplica la oclusión y la asienta en los píxeles de la pantalla. */
 class PasadaEscena extends Pass {
+  previa?: (camara: THREE.Camera) => void;
   camara: THREE.Camera = new THREE.Camera();
   /** Muestras que se acumulan con la cámara parada. */
   muestras = 16;
@@ -152,6 +153,7 @@ class PasadaEscena extends Pass {
     this.comun.uProy.value.copy(P);
     this.comun.uInv.value.copy(P).invert();
 
+    this.previa?.(this.camara);
     renderer.setRenderTarget(this.destino);
     renderer.clear();
     renderer.render(this.escena, this.camara);
@@ -270,6 +272,8 @@ export function crearPost(renderer: THREE.WebGLRenderer, escena: THREE.Scene) {
     escalar(dpr: number, w: number, h: number, nativo: number) { base.escala = dpr / nativo; base.setSize(w * nativo, h * nativo); },
     /** Muestras que se suman con la cámara parada. */
     acumular(n: number) { base.muestras = n; },
+    /** Lo que hay que dibujar antes que la escena, con su misma cámara: los espejos. */
+    set previa(f: (camara: THREE.Camera) => void) { base.previa = f; },
     get cuantas() { return base.cuantas; },
     /** `memoria`: fotogramas que valen como historia. Con la hora o la ropa en movimiento rápido, menos. */
     dibujar(camara: THREE.Camera, t: number, memoria = 64) {

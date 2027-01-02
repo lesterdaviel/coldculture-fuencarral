@@ -2,6 +2,7 @@
 // Alimenta el entorno de reflejos (PMREM); detrás de la maqueta se ve el fondo de la página.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { compilarPlanos } from './compilar';
 import type { EstadoHora } from './logica';
 import { RUIDO_GLSL } from './proceduralTextures';
 
@@ -51,7 +52,13 @@ export function crearEntorno(renderer: THREE.WebGLRenderer, escena: THREE.Scene,
   }));
 
   const pmrem = new THREE.PMREMGenerator(renderer);
+  compilarPlanos(renderer, [quad.material as THREE.Material]);
+  pmrem.compileEquirectangularShader();
   let destino: THREE.WebGLRenderTarget | undefined;
+  // El tamaño del entorno forma parte de cada shader: este, vacío, permite encargarlos antes de tener el cielo
+  const provisional = new THREE.CubeTexture(), lado = Math.max(256, equi.width / 4); // 256: el mínimo de PMREMGenerator
+  for (let l = lado; l >= 8; l /= 2) provisional.mipmaps.push({ width: l, height: l } as never);
+  escena.environment = Object.assign(provisional, { isPMREMTexture: true });
   // El reflejo del cielo se rehace a pasos cortos: como mucho cada `ESPERA`, y siempre una última vez al detenerse
   const ESPERA = movil ? 500 : 200;
   let ultima = -1e9, reloj = 0;

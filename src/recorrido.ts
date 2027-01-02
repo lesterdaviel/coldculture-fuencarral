@@ -33,6 +33,9 @@ const ALZA = 60 * RAD; // tope de la mirada hacia el techo y el suelo: lo que se
 const crucero = (t: number) => { const a = 0.18, v = 1 / (1 - a); return t < a ? (v * t * t) / (2 * a) : t > 1 - a ? 1 - (v * (1 - t) ** 2) / (2 * a) : v * (t - a / 2); };
 const apertura = pista([0, 0.93, 1], [0, 0, 0.5]);
 
+/** Arrastre recogido por `index.html` mientras se cargaba todo. */
+export interface Previo { giro: number; baja: PointerEvent | null }
+
 /** Mezcla con amortiguación exponencial, igual a cualquier tasa de refresco. */
 const hacia = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 
@@ -109,6 +112,12 @@ export class Recorrido {
     this.escuchar();
   }
 
+  /** Lo que se arrastró sobre la imagen de portada antes de que hubiera 3D: la maqueta llega ya girada y el dedo que siga puesto manda desde aquí. */
+  heredar({ giro, baja }: Previo) {
+    if (giro) this.girar(giro, 0);
+    if (baja) this.lienzo.dispatchEvent(new PointerEvent('pointerdown', { pointerId: baja.pointerId, pointerType: baja.pointerType, isPrimary: true, clientX: baja.clientX, clientY: baja.clientY }));
+  }
+
   /** Giro que pide el usuario para la prenda, en radianes. */
   get mando() { return this.vista.x; }
   /** Ya se puede mirar alrededor: se ha cruzado la puerta. */
@@ -134,7 +143,7 @@ export class Recorrido {
   /** Entrada de 1,5 s; cualquier gesto la absorbe al momento. */
   presentar(fin: () => void) {
     if (calma.matches) return; // quien pide menos movimiento arranca el día a mano
-    if (this.progreso > 0) return fin();
+    if (this.progreso > 0 || this.orbita.giroMeta) return fin();
     this.intro.v = 1;
     gsap.to(this.intro, { v: 0, duration: 1.5, delay: 0.5, ease: 'power3.out', onComplete: fin }); // primero, el relevo de la imagen de portada
   }
@@ -453,10 +462,10 @@ export class Recorrido {
 
     L.addEventListener('pointerdown', (e) => {
       if (e.button || dedos.length === 2) return;
+      try { L.setPointerCapture(e.pointerId); } catch { return; } // heredado de la espera, y ya no está
       toque = !dedos.length;
       tactil = e.pointerType === 'touch';
       umbral = tactil ? 8 : 4;
-      L.setPointerCapture(e.pointerId);
       dedos.push({ id: e.pointerId, x: e.clientX, y: e.clientY, x0: 0, y0: 0 });
       anclar();
     });

@@ -139,7 +139,7 @@ export const HOMBROS = mergeGeometries([
   new THREE.CylinderGeometry(0.009, 0.014, 0.03, 10).translate(0, 0.024, 0),
 ])!;
 const aro = Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + (i / 12) * 4.2; return [Math.cos(a) * 0.022, 0.123 + Math.sin(a) * 0.022, 0]; });
-export const GANCHO = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3([[0, 0.005, 0], [0, 0.07, 0], ...aro])), 34, 0.0022, 6);
+export const GANCHO = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3([[0, 0.005, 0], [0, 0.07, 0], ...aro])), 34, 0.0027, 8);
 /** Percha de pinzas para los pantalones: varilla y dos mordazas. */
 export const PINZAS = mergeGeometries([
   new THREE.CylinderGeometry(0.003, 0.003, 0.35, 6).rotateZ(Math.PI / 2).translate(0, 0.005, 0).toNonIndexed(),

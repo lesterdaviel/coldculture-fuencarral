@@ -1,6 +1,6 @@
 # Progreso · Camino a la versión 1.0
 
-Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Rama de trabajo: `feat/v1`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
+Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Se hicieron en `feat/v1`, ya integrada en `main`. El interior (`ColdCulture-Interior-Movil-Claude.pdf`) está al final, en la rama `feat/interior-movil`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
 
 Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome sin ventana). «Móvil» quiere decir **emulado** en ese ordenador: pantalla, dedo y densidad de un teléfono, pero no su potencia. La única prueba en un teléfono físico es la del 1-1-2027: la persona responsable del proyecto probó la web publicada en su móvil y la encontró fluida. Es una valoración a la vista, sin cifras, en un solo teléfono (modelo sin anotar).
 
@@ -83,7 +83,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 
 - **Hecho:** README, imagen para compartir, capturas de ordenador y móvil, aviso de proyecto no oficial, revisión de dependencias, licencias, enlaces, código sin uso y secretos.
 - **Integrado con `main`:** el cambio `dde4a72` (porcentaje de carga, reintento, modo ligero y enlace al portfolio) llegó mientras se trabajaba en esta rama. Se conservan las dos partes; una prenda pedida durante la carga también espera en la portada.
-- **v1.0.0 preparada, sin etiquetar:** versión y [notas](docs/notas-v1.0.0.md) listas. La etiqueta necesita autorización.
+- **v1.0.0 publicada y etiquetada** el 1-1-2027, con autorización. [Notas](docs/notas-v1.0.0.md).
 
 | Criterio de la versión 1.0 | Estado |
 |---|---|
@@ -102,4 +102,21 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Recursos y licencias revisados | Cumplido; queda el uso de la marca (ver README) |
 | Documentación profesional | Cumplido |
 
-**Siguiente paso:** etiquetar v1.0.0 con autorización. Después, probar en el otro sistema móvil, Safari de escritorio y Firefox.
+**Siguiente paso:** probar en el otro sistema móvil, Safari de escritorio y Firefox.
+
+## INTERIOR-01 a 08 · Cerradas el 2-1-2027
+
+Rama `feat/interior-movil`, publicada con autorización el 2-1-2027. Informe: [docs/interior-qa.md](docs/interior-qa.md). Punto de partida: [docs/interior-baseline.md](docs/interior-baseline.md).
+
+| Fase | Estado |
+|---|---|
+| 01 Medición inicial | Hecha, con móvil emulado y red simulada |
+| 02 Apertura rápida | Hecha. LCP cumplido; **los 3 s con caché vacía no se alcanzan** (unos 4,5 s, casi todo compilar shaders) |
+| 03 Prendas y perchas | Hecha |
+| 04 Plumífero y tejidos | Hecha |
+| 05 Gorras, accesorios y doblados | Hecha |
+| 06 Luz y sombras de contacto | Hecha, comprobada a tres horas |
+| 07 Selección | Hecha: ratón, teclado y dedo |
+| 08 Validación | Hecha en emulación. **Sin teléfono físico, Safari ni Firefox** |
+
+**Siguiente paso:** cifras en un teléfono real con `?debug`. Después, aligerar la entrada, que es lo más lento con un procesador modesto.

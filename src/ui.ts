@@ -154,6 +154,7 @@ export function crearUI(tiempo: Reloj, ev: { ir(p: number): void; fijar(p: numbe
         portada.inert = fuera;
       }
       document.body.dataset.zona = p < 0.09 ? 'maqueta' : p < HITO.umbral ? 'fachada' : 'tienda';
+      avance.inert = p < 0.09;
       volver.hidden = p < HITO.umbral;
       if (!guiada && tactil && p > 0.65) guiar();
       for (const b of botones) b.setAttribute('aria-pressed', String((b.dataset.ir === 'tienda') === p >= HITO.umbral));

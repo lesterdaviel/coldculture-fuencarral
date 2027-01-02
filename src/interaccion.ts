@@ -68,7 +68,8 @@ export function crearInteraccion(
   });
 
   /* ---- Etiqueta ---- */
-  const mostrar = (o: Objetivo & { tipo: 'prenda' } | null, x: number, y: number) => {
+  /** `centrada`: el nombre va encima del punto, para el foco; con el puntero, a su derecha. */
+  const mostrar = (o: Objetivo & { tipo: 'prenda' } | null, x: number, y: number, centrada = false) => {
     etiqueta.hidden = !o;
     if (!o) return;
     const { nombre, estado } = o.prenda.producto;
@@ -76,11 +77,11 @@ export function crearInteraccion(
     const [a, b, c] = etiqueta.children;
     a.textContent = nombre; b.textContent = precio(o.prenda.producto); c.textContent = estado;
     const r = etiqueta.getBoundingClientRect();
-    etiqueta.style.translate = `${Math.min(x + 18, innerWidth - r.width - 12)}px ${Math.max(12, y - r.height - 14)}px`;
+    etiqueta.style.translate = `${Math.max(12, Math.min(centrada ? x - r.width / 2 : x + 18, innerWidth - r.width - 12))}px ${Math.max(12, y - r.height - 14)}px`;
   };
 
   const senalar = (e: PointerEvent) => {
-    const raton = e.pointerType !== 'touch' && !rec.volando;
+    const raton = e.pointerType !== 'touch' && !rec.volando && !rec.elegida; // recién elegida, su nombre ya lo dice la ficha
     const o = raton && !e.buttons ? buscar(e) : null;
     apuntado(o?.tipo === 'tienda' && o.acceso);
     lienzo.style.cursor = acceso || o?.tipo === 'prenda' ? 'pointer' : ''; // sobre el resto, la mano de girar donde se pueda
@@ -97,7 +98,7 @@ export function crearInteraccion(
     b.className = 'hotspot';
     b.hidden = true;
     b.setAttribute('aria-label', `${prenda.producto.nombre}, ${precio(prenda.producto)}, ${prenda.producto.estado}`);
-    const ver = () => { const r = b.getBoundingClientRect(); mostrar({ tipo: 'prenda', prenda }, r.right, r.top + 12); };
+    const ver = () => { const r = b.getBoundingClientRect(); mostrar({ tipo: 'prenda', prenda }, r.x + r.width / 2, r.top, true); };
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) ver(); });
     b.addEventListener('blur', () => mostrar(null, 0, 0));
     b.addEventListener('click', () => { mostrar(null, 0, 0); elegir({ tipo: 'prenda', prenda }); });
@@ -105,11 +106,30 @@ export function crearInteraccion(
     return { b, prenda };
   };
 
+  /* ---- Cada botón ocupa en pantalla lo que su prenda: quien explora con el dedo y un lector la encuentra entera ---- */
+  const MARGEN = 8, MIN = 44;
+  const ajustar = (b: HTMLButtonElement, { caja: { min, max } }: Expuesta) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(rec.camara);
+      const x = ((p.x + 1) / 2) * rec.w, y = ((1 - p.y) / 2) * rec.h;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    // Sin salirse de la pantalla: la marca del foco vive en la esquina
+    x0 = Math.max(MARGEN, x0); y0 = Math.max(MARGEN, y0);
+    const w = Math.max(MIN, Math.min(rec.w - MARGEN, x1) - x0), h = Math.max(MIN, Math.min(rec.h - MARGEN, y1) - y0);
+    b.style.cssText = `translate:${x0.toFixed(1)}px ${y0.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
+  };
+  /** Lo último que se colocó: con la misma vista no hay nada que recalcular. */
+  const vista = new THREE.Matrix4(), lente = new THREE.Matrix4();
+  let estado = '', activo: Element | null = null;
+
   return {
     /** La tienda ya está: sus prendas se pueden señalar y elegir. */
     colocar(lista: Expuesta[]) {
       expuestas = lista;
       puntos = lista.map(punto);
+      estado = '';
       muros = cajas.filter((c) => c.opaca).map((c) => new THREE.Box3(new THREE.Vector3(c.x0, c.y0 ?? 0, c.z0), new THREE.Vector3(c.x1, c.alto, c.z1)));
     },
     /** Igual para la ropa de los percheros, que cuelga metida en el volumen de su pared. */
@@ -128,12 +148,16 @@ export function crearInteraccion(
     enfocar(prenda: Expuesta) {
       const { b } = puntos.find((p) => p.prenda === prenda)!;
       b.hidden = false;
+      activo = null; // recién descubierto: se vuelve a colocar aunque la vista sea la misma
       b.focus({ preventScroll: true });
     },
     ocultar: () => mostrar(null, 0, 0),
     actualizar() {
       // La cámara puede moverse sin que lo haga el ratón: fuera de la fachada no hay a donde entrar
       if (acceso && (rec.volando || rec.progreso >= 0.55)) { apuntado(false); lienzo.style.cursor = ''; }
+      const cam = rec.camara, ahora = `${!!rec.prenda}${rec.volando}${rec.w}x${rec.h}`;
+      if (ahora === estado && activo === document.activeElement && vista.equals(cam.matrixWorldInverse) && lente.equals(cam.projectionMatrix)) return;
+      estado = ahora; activo = document.activeElement; vista.copy(cam.matrixWorldInverse); lente.copy(cam.projectionMatrix);
       for (const { b, prenda } of puntos) {
         const foco = b === document.activeElement;
         if (foco && rec.prenda) continue; // acaba de recibirlo y la cámara aún vuelve
@@ -142,7 +166,7 @@ export function crearInteraccion(
         if (ver) {
           p.copy(prenda.centro).project(rec.camara);
           ver = p.z < 1 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.92;
-          b.style.translate = `${((p.x + 1) / 2) * rec.w}px ${((1 - p.y) / 2) * rec.h}px`;
+          if (ver) ajustar(b, prenda);
         }
         // El foco no se pierde con el botón: pasa al mando que lleva a todas las prendas
         if (foco && !ver) document.querySelector<HTMLElement>('#coleccion')!.focus({ preventScroll: true });

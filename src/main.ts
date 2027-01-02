@@ -2,7 +2,7 @@ import '@fontsource/anton/latin.css';
 import './style.css';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { compilados, compilarPlanos, compilarSinParar, respirar } from './compilar';
+import { compilados, compilarPlanos, compilarSinParar, respirar, unificar } from './compilar';
 import { prepararMedicion, registrar, registrarUnaVez } from './analitica';
 import { crearColeccion, enlace, producto } from './coleccion';
 import { crearCiclo } from './cycle';
@@ -20,7 +20,7 @@ import { crearBruma, crearExterior } from './mundo/street';
 import { crearPost } from './postprocessing';
 import { crearEntorno } from './proceduralEnvironment';
 import { hornear, recetas, usadas } from './proceduralTextures';
-import { Recorrido } from './recorrido';
+import { Recorrido, type Previo } from './recorrido';
 import { HITO, VOLUMENES } from './trayectoria';
 import { crearUI, type Calidad } from './ui';
 
@@ -93,13 +93,14 @@ async function iniciar() {
   }, movil);
 
   /* ---- Antes del primer dibujo, solo lo que se ve desde la portada ---- */
-  ciclo.aplicar(reloj.hora, reloj.dia); // el entorno forma parte de cada variante: tiene que existir ya
-  marca('exterior'); cargar(6);
   const aLaVista: THREE.Object3D[] = [];
   escena.traverseVisible((o) => { if (material(o) && o.layers.mask === 1) aLaVista.push(o); });
+  unificar(aLaVista);
   const calle = usadas(aLaVista.map((o) => material(o)!));
   compilarPlanos(renderer, recetas(calle));
+  marca('exterior'); cargar(6);
   await compilarSinParar(renderer, aLaVista, escena, () => 16);
+  ciclo.aplicar(reloj.hora, reloj.dia); // hasta aquí valía un entorno vacío: filtrar el cielo con la gráfica ocupada paraba la página
   marca('compilados'); cargar(8);
   // Por metro de superficie, 1024 ya supera lo que cabe en la pantalla de un teléfono: las de 2048 solo le costarían 300 MB
   const mapaMax = ligero ? 512 : !movil ? 2048 : 1024;
@@ -269,6 +270,9 @@ async function iniciar() {
     calidad(m === 'alta' ? ESCALERA[ESCALERA.length - 1] : m === 'ligera' ? 'basico' : ESCALERA[peldanos.i]);
   };
   redimensionar();
+  const { previo: adelantado, arrastrar } = window as unknown as { previo: Previo; arrastrar: EventListener };
+  for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) removeEventListener(n, arrastrar);
+  rec.heredar(adelantado);
   if (ui.calidad !== 'auto') pedirCalidad(ui.calidad);
   pintarHora();
 
@@ -401,6 +405,9 @@ async function iniciar() {
     escena.add(tienda.raiz);
     // Lo que falta de la calle (letras corpóreas, reflejo) y todo el interior
     const cupo = () => espera || rec.meta > rec.limite ? 16 : 5; // con alguien esperando a la puerta, deprisa
+    const deDentro: THREE.Object3D[] = [];
+    tienda.raiz.traverse((o) => deDentro.push(o));
+    unificar(deDentro);
     await compilarSinParar(renderer, [exterior.raiz, tienda.raiz, bruma], escena, cupo, (k) => cargar(55 + 20 * k));
     const todas = recetas();
     for (const [i, m] of todas.entries()) { compilarPlanos(renderer, [m]); await compilados(renderer, cupo()); await respirar(); cargar(75 + (8 * i) / todas.length); }
@@ -461,10 +468,12 @@ async function iniciar() {
     const sombrear = renderer.shadowMap.render;
     renderer.shadowMap.render = (...a) => { const lejos = tienda.lejos(rec.camara.position.z, 2.5); sombrear.apply(renderer.shadowMap, a); tienda.lejos(...lejos); };
     // Un espejo nunca dibuja al otro: sin esto cada pasada lanzaría la siguiente
+    let porDelante = false;
     for (const e of espejos) {
       const pasada = e.onBeforeRender, vista = new THREE.Matrix4(), lente = new THREE.Matrix4();
       let quieta = 0, fot = 0;
       e.onBeforeRender = function (...a) {
+        if (a[2] === rec.camara && !porDelante) return;
         if (e !== espejoPared && a[2] === rec.camara && fot++ % PERFILES[perfil].reflejo) return;
         // El de la pared solo se redibuja entero si la cámara se mueve; parada, una de cada ocho veces basta para el vaivén de la ropa
         if (e === espejoPared) {
@@ -481,6 +490,17 @@ async function iniciar() {
         for (const o of ocultos) o.visible = true;
       };
     }
+    // Dentro del dibujo de la escena, three lleva otra cuenta de luces y reevalúa dos veces por fotograma cada material que sale en los dos sitios.
+    // Por delante comparten cuenta. Las sombras las hace la escena, que es la que tiene todo a la vista
+    const marco = new THREE.Frustum(), proyecta = new THREE.Matrix4();
+    post.previa = (camara) => {
+      const sombras = renderer.shadowMap, pendiente = sombras.needsUpdate;
+      camara.updateMatrixWorld();
+      marco.setFromProjectionMatrix(proyecta.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse));
+      sombras.needsUpdate = false; porDelante = true;
+      for (const e of espejos) if (e.visible && e.layers.test(camara.layers) && marco.intersectsObject(e)) e.onBeforeRender(renderer, escena, camara, e.geometry, e.material as THREE.Material, null!);
+      sombras.needsUpdate = pendiente; porDelante = false;
+    };
     // Cada espejo se estrena aquí y no al llegar a la puerta
     for (const e of espejos) {
       conTienda(() => {

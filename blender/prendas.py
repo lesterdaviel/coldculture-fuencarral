@@ -485,7 +485,7 @@ def inflar(g, p, alto, canal, az):
     panza = np.sqrt(np.clip(1 - (1 - u) ** 2, 0, 1)) * (.86 + .2 * azar + .16 * onda) * (1 + .1 * np.sign(sube) * u)
     frunce = np.sin(s * 6.28 / (.03 + .012 * azar) + 5 * azar + 1.6 * np.sin(s * 40 + f[3])) * np.exp(-((u - .32) / .3) ** 2)
     raja = 1 - 2 * np.abs(np.sin(q[:, 0] * 47 + q[:, 1] * 21 + 2.4 * np.sin(q[:, 1] * 33 + f[4]) + 1.7 * np.sin(q[:, 0] * 19 + f[5]))) ** .6
-    return p + n * (alto * panza + .0042 * frunce + .0016 * raja * u)[:, None]
+    return p + n * (alto * panza + .0017 * frunce + .0009 * raja * u)[:, None]
 
 def rematar(nombre):
     """Devuelve la tela y los herrajes metálicos de una prenda ya simulada."""
@@ -596,17 +596,17 @@ def sombra(p, n, arbol, hueco, rayos=28, lejos=.16):
 # ---------------------------------------------------------------- Ropa doblada
 
 def doblar(nx=72, ns=78, capas=4, hondo=.25, paso=.0142):
-    """Camiseta doblada en cuatro: el torso es un tubo de dos telas que se pliega en zigzag. Se modela, no se simula: tan
-    apretadas, las ocho telas se expulsan entre sí. El centro se hunde, los dobleces abultan y cada vuelta queda un poco movida."""
-    r = paso / 2; tramo = np.linspace(-hondo / 2 + r, hondo / 2 - r, 24); c = []
-    for i in range(capas):
-        z = tramo if i % 2 == 0 else tramo[::-1]; c += [(a, .012 + i * paso) for a in z]
-        if i < capas - 1: a = np.linspace(-np.pi / 2, np.pi / 2, 8)[1:-1]; c += [(z[-1] + np.sign(z[-1]) * r * np.cos(q), .012 + (i + .5) * paso + r * np.sin(q)) for q in a]
+    """Camiseta doblada por la mitad y otra vez por la mitad: delante queda un solo lomo redondo que envuelve a las vueltas de dentro. Se
+    modela, no se simula: tan apretadas, las ocho telas se expulsan entre sí. El centro se hunde y cada vuelta queda un poco movida."""
+    r = paso / 2; R = 1.5 * paso; a0, a1 = -hondo / 2 + r, hondo / 2 - R; y = [.012 + i * paso for i in range(capas)]
+    recta = lambda a, b, h: [(z, h) for z in np.linspace(a, b, 24)]
+    vuelta_ = lambda z, h, radio, lado, baja: [(z + lado * radio * np.cos(q), h + (-1 if baja else 1) * radio * np.sin(q)) for q in np.linspace(-np.pi / 2, np.pi / 2, 12)[1:-1]]
+    c = recta(a0 + .004, a1, y[0]) + vuelta_(a1, (y[0] + y[3]) / 2, R, 1, False) + recta(a1, a0, y[3]) + vuelta_(a0, (y[2] + y[3]) / 2, r, -1, True) + recta(a0, a1, y[2]) + vuelta_(a1, (y[1] + y[2]) / 2, r, 1, True) + recta(a1, a0 + .007, y[1])
     c = repartir(np.array(c), n=ns); tg = unidad(np.gradient(c, axis=0)); nr = np.stack([-tg[:, 1], tg[:, 0]], 1); th = np.arange(nx) / nx * 2 * np.pi; az = np.random.default_rng(6)
-    x = .158 * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** .35; d = .0036 * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** .5; p = np.zeros((len(c), nx, 3)); S = largo(c)
+    x = .158 * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** .35; d = .0062 * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** .6; p = np.zeros((len(c), nx, 3)); S = largo(c)
     for i in range(len(c)): q = c[i] + nr[i] * d[:, None]; p[i] = np.column_stack([x * (1 + .012 * np.sin(S[i] * 9)) + .004 * np.sin(S[i] * 14 + 1), q[:, 1], q[:, 0]])
     n = len(c); capa_ = S / S[-1] * capas; X, Y, Z = p[:, :, 0], p[:, :, 1], p[:, :, 2]; fase = az.uniform(0, 6, 4)
-    Y *= .8 + .2 * np.abs(Z / (hondo / 2)) ** 3; Y += (Y / Y.max()) * (.0022 * np.sin(X * 23 + fase[0]) * np.sin(Z * 15 + fase[1]) + .0013 * np.sin(X * 47 + Z * 31 + fase[2])) - .006 * (Y / Y.max()) * np.abs(X / .16) ** 4
+    Y *= .8 + .2 * np.abs(Z / (hondo / 2)) ** 3; Y += (Y / Y.max()) * (.0024 * np.sin(X * 23 + fase[0]) * np.sin(Z * 15 + fase[1]) + .0019 * np.sin(X * 47 + Z * 31 + 2 * np.sin(Z * 26) + fase[2]) + .001 * np.sin(X * 31 - Z * 83 + 1.6 * np.sin(X * 38) + fase[3])) - .011 * (Y / Y.max()) * np.abs(X / .16) ** 4  # los lados, sin nada dentro, ceden más que el centro
     X += .0045 * np.sin(capa_ * 2.3 + fase[3])[:, None] + .0016 * np.sin(Z * 60 + capa_[:, None] * 4); Z += .005 * np.sin(capa_ * 1.9 + 1)[:, None] * np.cos(X * 9) + .0016 * np.sin(X * 41 + capa_[:, None] * 5); i, j = np.meshgrid(np.arange(n - 1), np.arange(nx), indexing='ij'); i, j = i.ravel(), j.ravel(); k = (j + 1) % nx
     f = np.concatenate([np.stack([i * nx + j, i * nx + k, (i + 1) * nx + k], 1), np.stack([i * nx + j, (i + 1) * nx + k, (i + 1) * nx + j], 1)])
     p = p.reshape(-1, 3)

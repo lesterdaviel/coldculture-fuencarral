@@ -86,7 +86,7 @@ npm run preview   # sirve dist/ tal como quedará publicado
 
 Con `?fecha=2027-12-21` en la dirección se ve el sol real de ese día en Madrid; sin ella, la luz de estudio. En desarrollo, la consola tiene el objeto `cc` para inspeccionar la escena.
 
-Con `?debug` en la dirección aparece el panel de rendimiento. `node herramientas/medir.mjs <url> [movil] [fria] [cpu=4]` repite las mediciones.
+Con `?debug` en la dirección aparece el panel de rendimiento. `node herramientas/medir.mjs <url> [movil] [fria] [cpu=4]` repite las mediciones, y `node herramientas/interior.mjs <url> aperturas|recorrido|gestos|fotos [movil] [cpu=4]`, las del interior ([informe](docs/interior-qa.md)).
 
 Cada `push` a `main` pasa las pruebas, compila y publica `dist/` en GitHub Pages (`.github/workflows/pages.yml`).
 

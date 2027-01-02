@@ -34,7 +34,7 @@ const TELAS = {
     float prieto = smoothstep(0.22, 0.62, hueco); vec4 f = texture2D(tVeta, vArruga * vec2(5.0, 0.7));
     rel.x += prieto * 1.5 * (f.g - 0.5); rel += 0.12 * (veta.g - 0.5);
     diffuseColor.rgb *= (0.96 + 0.08 * veta.g) * mix(0.86, 1.0, orm.r) * (1.0 - 0.2 * prieto);
-    roughnessFactor = clamp(roughnessFactor + 0.1 * prieto + 0.06 * (veta.g - 0.5), 0.25, 0.45);` },
+    roughnessFactor = clamp(roughnessFactor + 0.34 + 0.1 * prieto + 0.1 * (veta.g - 0.5), 0.58, 0.82);` },
   denim: { arruga: 0.12, color: /* glsl */ `
     // Índigo: la urdimbre destiñe por fuera, así que se aclara donde roza, sobre los cantos de cada costura, y a manchas
     float gasto = clamp(junto * (0.1 + 1.3 * smoothstep(0.35, 0.7, veta.g)) + 0.32 * smoothstep(0.5, 0.75, veta.g) - 0.5 * hueco, 0.0, 1.0);
@@ -116,8 +116,8 @@ function tejer(cual: Tela, p: Fis, tinta?: Tinta) {
 export const tela = {
   /** Felpa y camiseta gruesa: mate, con pelusa que solo se enciende al borde. */
   punto: (p: Fis = {}, tinta?: Tinta) => tejer('algodon', { ...piel('punto', 1.35), specularIntensity: 0.55, sheen: 0.3, sheenRoughness: 0.6, sheenColor: '#ffffff', ...p }, tinta),
-  /** Nailon técnico: sin barniz. El brillo es el de los hilos y se estira a lo largo de la trama. */
-  nailon: (p: Fis = {}) => tejer('nailon', { ...piel('nailon', 0.9), ior: 1.58, anisotropy: 0.5, clearcoat: 0.22, clearcoatRoughness: 0.34, sheen: 0.1, sheenRoughness: 0.35, sheenColor: '#ffffff', ...p }),
+  /** Poliamida del plumífero: dieléctrica y mate, como en la ficha oficial. Con barniz o anisotropía parecía cuero. */
+  nailon: (p: Fis = {}) => tejer('nailon', { ...piel('nailon', 0.9), ior: 1.5, sheen: 0.1, sheenRoughness: 0.5, sheenColor: '#ffffff', ...p }),
   denim: (p: Fis = {}) => tejer('denim', { ...pbr('denim', 1), aoMap: null, specularIntensity: 0.6, sheen: 0.1, sheenRoughness: 0.8, sheenColor: '#ffffff', ...p }),
   borrego: (p: Fis = {}) => tejer('borrego', { ...pbr('borrego', 1.3), aoMap: null, sheen: 0.2, sheenRoughness: 0.75, sheenColor: '#ffffff', ...p }),
   lona: (p: Fis = {}) => tejer('lona', { ...piel('lona', 1.1), specularIntensity: 0.5, sheen: 0.1, sheenRoughness: 0.8, sheenColor: '#ffffff', ...p }),
