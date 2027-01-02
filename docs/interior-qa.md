@@ -1,6 +1,6 @@
 # Interior móvil · Informe final
 
-INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`24e191f`). «Después» es la rama local `feat/interior-movil`, sin publicar. Las condiciones y los comandos están en la [medición inicial](interior-baseline.md); las salidas completas, en [medidas/](medidas/).
+INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`24e191f`). «Después» es la rama `feat/interior-movil`. Las condiciones y los comandos están en la [medición inicial](interior-baseline.md); las salidas completas, en [medidas/](medidas/).
 
 **Todo lo «móvil» es emulado en un ordenador. No hay validación en un teléfono físico.** El ordenador trabajaba a la vez en otro render y su carga cambiaba de una prueba a otra, así que solo cuentan las diferencias grandes o las que se repiten.
 

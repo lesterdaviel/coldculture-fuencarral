@@ -1,6 +1,6 @@
 # Progreso · Camino a la versión 1.0
 
-Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Se hicieron en `feat/v1`, ya integrada en `main`. El interior (`ColdCulture-Interior-Movil-Claude.pdf`) está al final, en la rama local `feat/interior-movil`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
+Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Se hicieron en `feat/v1`, ya integrada en `main`. El interior (`ColdCulture-Interior-Movil-Claude.pdf`) está al final, en la rama `feat/interior-movil`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
 
 Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome sin ventana). «Móvil» quiere decir **emulado** en ese ordenador: pantalla, dedo y densidad de un teléfono, pero no su potencia. La única prueba en un teléfono físico es la del 1-1-2027: la persona responsable del proyecto probó la web publicada en su móvil y la encontró fluida. Es una valoración a la vista, sin cifras, en un solo teléfono (modelo sin anotar).
 
@@ -104,9 +104,9 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 
 **Siguiente paso:** probar en el otro sistema móvil, Safari de escritorio y Firefox.
 
-## INTERIOR-01 a 08 · Cerradas el 2-1-2027, en local
+## INTERIOR-01 a 08 · Cerradas el 2-1-2027
 
-Rama `feat/interior-movil`, sin subir ni publicar. Informe: [docs/interior-qa.md](docs/interior-qa.md). Punto de partida: [docs/interior-baseline.md](docs/interior-baseline.md).
+Rama `feat/interior-movil`, publicada con autorización el 2-1-2027. Informe: [docs/interior-qa.md](docs/interior-qa.md). Punto de partida: [docs/interior-baseline.md](docs/interior-baseline.md).
 
 | Fase | Estado |
 |---|---|
