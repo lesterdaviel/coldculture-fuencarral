@@ -2,7 +2,7 @@
 
 INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`24e191f`). «Después» es la rama `feat/interior-movil`. Las condiciones y los comandos están en la [medición inicial](interior-baseline.md); las salidas completas, en [medidas/](medidas/).
 
-**Todo lo «móvil» es emulado en un ordenador. No hay validación en un teléfono físico.** El ordenador trabajaba a la vez en otro render y su carga cambiaba de una prueba a otra, así que solo cuentan las diferencias grandes o las que se repiten.
+**Todas las cifras de «móvil» son emuladas en un ordenador.** En un teléfono físico hay una sola prueba, a la vista: el 2-1-2027 la persona responsable del proyecto abrió la web publicada y la encontró fluida. Modelo y navegador sin anotar, y sin cifras. El ordenador trabajaba a la vez en otro render y su carga cambiaba de una prueba a otra, así que solo cuentan las diferencias grandes o las que se repiten.
 
 ## Resumen de objetivos
 
@@ -16,7 +16,8 @@ INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`
 | Respuesta al gesto ≈ 100 ms | **Cumplido en ordenador. En móvil emulado, 112–130 ms**, que incluyen lo que tarda el dedo en superar el umbral de arrastre |
 | 60 fps | **Casi** en ordenador y móvil emulado: 57–59 de media con mediana de 16,7 ms. **Por debajo** con el procesador ÷4: 33 |
 | Cinco minutos sin degradarse | **Cumplido** en emulación |
-| Calentamiento y fluidez en un teléfono | **Sin medir** |
+| Fluidez en un teléfono | **Fluida a la vista**, en un móvil sin modelo anotado. Sin cifras |
+| Calentamiento en un teléfono | **Sin medir** |
 
 ## Recorrido: antes y después
 
