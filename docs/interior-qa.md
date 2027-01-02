@@ -2,7 +2,7 @@
 
 INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`24e191f`). «Después» es la rama `feat/interior-movil`. Las condiciones y los comandos están en la [medición inicial](interior-baseline.md); las salidas completas, en [medidas/](medidas/).
 
-**Todas las cifras de «móvil» son emuladas en un ordenador.** En un teléfono físico hay una sola prueba, a la vista: el 2-1-2027 la persona responsable del proyecto abrió la web publicada y la encontró fluida. Modelo y navegador sin anotar, y sin cifras. El ordenador trabajaba a la vez en otro render y su carga cambiaba de una prueba a otra, así que solo cuentan las diferencias grandes o las que se repiten.
+**Todas las cifras de «móvil» son emuladas en un ordenador.** En un teléfono físico hay una sola prueba, a la vista: el 2-1-2027 la persona responsable del proyecto abrió la web publicada en un iPhone y la encontró fluida. Modelo exacto y navegador sin anotar, y sin cifras. El ordenador trabajaba a la vez en otro render y su carga cambiaba de una prueba a otra, así que solo cuentan las diferencias grandes o las que se repiten.
 
 ## Resumen de objetivos
 
@@ -16,7 +16,7 @@ INTERIOR-08, 2 de enero de 2027. «Antes» es la versión publicada, `v1.0.0` (`
 | Respuesta al gesto ≈ 100 ms | **Cumplido en ordenador. En móvil emulado, 112–130 ms**, que incluyen lo que tarda el dedo en superar el umbral de arrastre |
 | 60 fps | **Casi** en ordenador y móvil emulado: 57–59 de media con mediana de 16,7 ms. **Por debajo** con el procesador ÷4: 33 |
 | Cinco minutos sin degradarse | **Cumplido** en emulación |
-| Fluidez en un teléfono | **Fluida a la vista**, en un móvil sin modelo anotado. Sin cifras |
+| Fluidez en un teléfono | **Fluida a la vista** en un iPhone. Sin cifras. Android, sin probar |
 | Calentamiento en un teléfono | **Sin medir** |
 
 ## Recorrido: antes y después
@@ -101,7 +101,7 @@ Izquierda, antes; derecha, después. El giro de la vista en las baldas se hace c
 
 ## Pendiente
 
-- **Teléfono físico:** apertura, primer gesto, p95, pausas y calentamiento. Con `?debug` en la dirección se ven las cifras en pantalla; hace falta anotar modelo y navegador. Lo ideal es un Android y un iPhone.
+- **Teléfono físico:** apertura, primer gesto, p95, pausas y calentamiento. Con `?debug` en la dirección se ven las cifras en pantalla; hace falta anotar modelo y navegador. En iPhone ya hay una prueba a la vista; en Android, ninguna.
 - **Safari y Firefox.**
 - **Red móvil real:** todas las cifras usan una red simulada.
 - **Entrada con procesador lento:** entre la fachada y la puerta quedan de 250 a 450 dibujos por fotograma, 23 fps con ÷4. Es el siguiente sitio donde ganar.
