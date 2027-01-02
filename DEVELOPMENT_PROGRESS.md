@@ -1,6 +1,6 @@
 # Progreso · Camino a la versión 1.0
 
-Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Rama de trabajo: `feat/v1`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
+Registro de las fases de `ColdCulture-Prompts-07-21.pdf`. Se hicieron en `feat/v1`, ya integrada en `main`. El interior (`ColdCulture-Interior-Movil-Claude.pdf`) está al final, en la rama local `feat/interior-movil`. Nada se sube, se publica ni se etiqueta sin el visto bueno de la persona responsable.
 
 Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome sin ventana). «Móvil» quiere decir **emulado** en ese ordenador: pantalla, dedo y densidad de un teléfono, pero no su potencia. La única prueba en un teléfono físico es la del 1-1-2027: la persona responsable del proyecto probó la web publicada en su móvil y la encontró fluida. Es una valoración a la vista, sin cifras, en un solo teléfono (modelo sin anotar).
 
@@ -83,7 +83,7 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 
 - **Hecho:** README, imagen para compartir, capturas de ordenador y móvil, aviso de proyecto no oficial, revisión de dependencias, licencias, enlaces, código sin uso y secretos.
 - **Integrado con `main`:** el cambio `dde4a72` (porcentaje de carga, reintento, modo ligero y enlace al portfolio) llegó mientras se trabajaba en esta rama. Se conservan las dos partes; una prenda pedida durante la carga también espera en la portada.
-- **v1.0.0 preparada, sin etiquetar:** versión y [notas](docs/notas-v1.0.0.md) listas. La etiqueta necesita autorización.
+- **v1.0.0 publicada y etiquetada** el 1-1-2027, con autorización. [Notas](docs/notas-v1.0.0.md).
 
 | Criterio de la versión 1.0 | Estado |
 |---|---|
@@ -102,14 +102,21 @@ Las mediciones son de un ordenador (Ryzen 5 5500, Radeon RX 6600, 16 GB, Chrome 
 | Recursos y licencias revisados | Cumplido; queda el uso de la marca (ver README) |
 | Documentación profesional | Cumplido |
 
-**Siguiente paso:** etiquetar v1.0.0 con autorización. Después, probar en el otro sistema móvil, Safari de escritorio y Firefox.
+**Siguiente paso:** probar en el otro sistema móvil, Safari de escritorio y Firefox.
 
-## INTERIOR-01 a 08 · En pausa desde el 2-1-2027
+## INTERIOR-01 a 08 · Cerradas el 2-1-2027, en local
 
-Rama local `feat/interior-movil`, sin subir. El código de las fases 01 a 07 está hecho y guardado; falta cerrar la 08.
+Rama `feat/interior-movil`, sin subir ni publicar. Informe: [docs/interior-qa.md](docs/interior-qa.md). Punto de partida: [docs/interior-baseline.md](docs/interior-baseline.md).
 
-- **Medido** (`docs/medidas/`, «base-v1» es la v1.0.0 y «nueva4» la versión nueva): aperturas, recorridos en móvil emulado y ordenador, y cinco minutos seguidos. También giros de pantalla, vuelta desde segundo plano y entradas repetidas: 257 mallas, 160 texturas y 88 MB en cada vuelta, sin errores.
-- **Aperturas intercaladas, móvil ÷4, caché vacía, mediana de cinco:** LCP 1080 → 1096 ms; maqueta 5298 → 4985 ms.
-- **Posible regresión, sin aclarar:** las mismas aperturas intercaladas a velocidad normal salen peor en la versión nueva: LCP 1424 → 2400 ms y maqueta 4571 → 8052 ms (mediana de cinco). Contradice la tanda ÷4 y puede ser carga ajena del equipo, pero hay que repetirla antes de dar la fase 02 por buena.
-- **Sin medir:** la versión nueva en apaisado ÷4 (la prueba se cortó por tiempo) y cualquier cifra en un teléfono físico.
-- **Siguiente paso:** repetir y aclarar esas aperturas, medir ese apaisado, repetir las fotos finales, montar `docs/capturas/interior-antes-despues.jpg` (ya enlazada en `docs/interior-baseline.md`), escribir `docs/interior-qa.md`, corregir aquí las líneas que dan la v1.0.0 por no etiquetada, añadir `interior.mjs` al README y pasar pruebas y build.
+| Fase | Estado |
+|---|---|
+| 01 Medición inicial | Hecha, con móvil emulado y red simulada |
+| 02 Apertura rápida | Hecha. LCP cumplido; **los 3 s con caché vacía no se alcanzan** (unos 4,5 s, casi todo compilar shaders) |
+| 03 Prendas y perchas | Hecha |
+| 04 Plumífero y tejidos | Hecha |
+| 05 Gorras, accesorios y doblados | Hecha |
+| 06 Luz y sombras de contacto | Hecha, comprobada a tres horas |
+| 07 Selección | Hecha: ratón, teclado y dedo |
+| 08 Validación | Hecha en emulación. **Sin teléfono físico, Safari ni Firefox** |
+
+**Siguiente paso:** cifras en un teléfono real con `?debug`. Después, aligerar la entrada, que es lo más lento con un procesador modesto.
